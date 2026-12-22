@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      - name: Linux packages (ALSA and udev headers, software Vulkan for renderer tests)
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2.9.3
+      - name: Build the release binary
+        run: cargo build --release --locked -p playset
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Smoke test and size
+        shell: bash
+        run: |
+          bin=target/release/playset${{ runner.os == 'Windows' && '.exe' || '' }}
+          "$bin" --version
+          echo "playset release binary, ${{ runner.os }} x86_64: $(wc -c < "$bin" | tr -d ' ') bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      - uses: Swatinem/rust-cache@v2.9.3
+      - name: Build the release binary
+        run: cargo build --release --locked -p playset
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Smoke test and size
+        run: |
+          target/release/playset --version
+          echo "playset release binary, macOS arm64: $(wc -c < target/release/playset | tr -d ' ') bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: ./.github/actions/web-tools
+      - name: Build the web runtime crate
+        run: cargo build --profile wasm --locked -p playset-web --lib --target wasm32-unknown-unknown
+      - name: Build the single-file web runtime
+        if: ${{ hashFiles('web/build.sh') != '' }}
+        run: bash web/build.sh
+      - name: Sizes
+        run: |
+          for f in target/wasm32-unknown-unknown/wasm/playset_web.wasm web/dist/playset-web.html; do
+            if [ -f "$f" ]; then echo "$f: $(wc -c < "$f") bytes, gzip -9 $(gzip -9c "$f" | wc -c) bytes"; fi
+          done | tee -a "$GITHUB_STEP_SUMMARY"

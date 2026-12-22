@@ -422,7 +422,7 @@ pub fn prepare(
         splits: [splits[0], splits[1], splits[2], if cascade_count > 0 { shadow_dist } else { 0.0 }],
         shadow: [1.0 / res, 0.0, 0.035, cascade_count as f32],
         cascade_texel,
-        misc: [lc as f32, env.outline, 0.0, if s.ssao { env.ao.clamp(0.0, 1.0) } else { 0.0 }],
+        misc: [lc as f32, env.outline, cam.far.max(1.0), if s.ssao { env.ao.clamp(0.0, 1.0) } else { 0.0 }],
         grade: [env.exposure, env.saturation, env.contrast, env.vignette],
         lights,
     };

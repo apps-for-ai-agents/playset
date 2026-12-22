@@ -1685,6 +1685,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "playset-scene",
+ "png",
 ]
 
 [[package]]
@@ -1757,9 +1758,12 @@ dependencies = [
  "glam 0.34.4",
  "naga",
  "playset-fx",
+ "playset-mesh",
  "playset-scene",
  "png",
  "pollster",
+ "serde_json",
+ "ttf-parser",
  "web-sys",
  "wgpu",
 ]
@@ -2084,7 +2088,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
