@@ -92,6 +92,7 @@ ops! {
     "seed" => op_seed,
     "rand" => op_rand,
     "names" => op_list_names,
+    "scatter" => op_scatter,
     "light" => op_light,
 }
 
@@ -187,7 +188,7 @@ fn op_goal(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 
 pub const WORLD_OPTS: &[&str] = &[
     "sky", "fog", "ground", "groundSize", "water", "gravity", "killY", "bloom", "outline", "toon", "exposure", "saturation", "contrast", "sun", "ambient", "clouds",
-    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance",
+    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance", "backdrop",
 ];
 
 fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
@@ -281,7 +282,9 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     }
     let gsize = o.num_or(&["groundSize", "size"], 240.0)?;
     let ground = o.take(&["ground", "floor"]).cloned();
+    let backdrop = o.take(&["backdrop"]).cloned();
     o.finish(WORLD_OPTS)?;
+    c.ground_size = gsize;
     let gcolor = match &ground {
         Some(Val::Bool(false)) => None,
         None | Some(Val::Bool(true)) => Some(c.env.ground),
@@ -307,6 +310,16 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         c.env.ground = col;
         c.ground = Some(id);
     }
+    let bstyle = match &backdrop {
+        None | Some(Val::Bool(true)) => if gcolor.is_some() { "mountains".to_string() } else { "none".to_string() },
+        Some(Val::Bool(false)) | Some(Val::Nil) => "none".to_string(),
+        Some(Val::Str(s)) => s.clone(),
+        Some(v) => return Err(format!("g.world: 'backdrop' is true, false or one of mountains, hills, desert, snow, none; got {}.", v.describe())),
+    };
+    if !["mountains", "hills", "desert", "dunes", "snow", "none"].contains(&bstyle.as_str()) {
+        return Err(format!("g.world: unknown backdrop \"{bstyle}\".{} Use mountains, hills, desert, snow or none.", did_you_mean(&bstyle, ["mountains", "hills", "desert", "snow", "none"].into_iter())));
+    }
+    c.backdrop(&bstyle)?;
     Ok(Val::Nil)
 }
 
@@ -1173,10 +1186,16 @@ fn op_list_names(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         "props" => ENTITY_PROPS.iter().map(|s| s.to_string()).collect(),
         "spawn" => crate::spawn::SPAWN_OPTS.iter().map(|s| s.to_string()).collect(),
         "world" => WORLD_OPTS.iter().map(|s| s.to_string()).collect(),
+        "scatter" => crate::scatter::SCATTER_OPTS.iter().map(|s| s.to_string()).collect(),
         "ops" => op_names().iter().map(|s| s.to_string()).collect(),
         other => return Err(format!("names: unknown list \"{other}\".")),
     };
     Ok(Val::List(list.into_iter().map(Val::Str).collect()))
+}
+
+fn op_scatter(c: &mut Core, a: &[Val]) -> Result<Val, String> {
+    let ids = c.scatter(arg(a, 0), arg(a, 1))?;
+    Ok(Val::List(ids.into_iter().map(|i| Val::Num(i.0 as f64)).collect()))
 }
 
 fn op_light(c: &mut Core, a: &[Val]) -> Result<Val, String> {

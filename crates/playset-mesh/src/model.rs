@@ -173,6 +173,37 @@ impl Model {
         }
     }
 
+    pub fn add_mesh(&mut self, mesh: &MeshData, m: glam::Affine3A) {
+        let prim = self.prim;
+        self.prim += 1;
+        let nm = m.matrix3.inverse().transpose();
+        let flip = m.matrix3.determinant() < 0.0;
+        let mut hull = Geo::new();
+        let p = &mut self.parts[self.cur];
+        let base = p.verts.len() as u32;
+        for v in &mesh.vertices {
+            let pos = m.transform_point3(Vec3::from(v.pos));
+            let n = Vec3::from(nm * glam::Vec3A::from(Vec3::from(v.normal))).normalize_or_zero();
+            let mut w = *v;
+            w.pos = pos.to_array();
+            w.normal = n.to_array();
+            p.verts.push(w);
+            p.prim.push(prim);
+            p.noao.push(true);
+            hull.pos.push(pos);
+        }
+        for t in mesh.indices.chunks_exact(3) {
+            if flip {
+                p.idx.extend_from_slice(&[base + t[0], base + t[2], base + t[1]]);
+            } else {
+                p.idx.extend_from_slice(&[base + t[0], base + t[1], base + t[2]]);
+            }
+        }
+        if !hull.pos.is_empty() {
+            self.add_occluders(&hull, prim);
+        }
+    }
+
     fn add_occluders(&mut self, g: &Geo, prim: u32) {
         let (lo, hi) = g.bounds();
         let d = (hi - lo).max(Vec3::splat(0.001));
@@ -224,7 +255,6 @@ impl Model {
         for p in self.parts.iter_mut() {
             for (i, v) in p.verts.iter_mut().enumerate() {
                 if p.noao[i] {
-                    v.mat[3] = 1.0;
                     continue;
                 }
                 let pos = Vec3::from(v.pos);

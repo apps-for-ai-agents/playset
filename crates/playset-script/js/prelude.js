@@ -362,6 +362,7 @@
       if (o && o.data && typeof o.data === "object") e.data = o.data;
       return e;
     },
+    scatter(names, o) { return call(OP.scatter, N(names), opts(o, "g.scatter")).map(E); },
     model(name, parts) { call(OP.model, String(name), N(parts)); return name; },
     find(tag, near) { return E(call(OP.find, String(tag), near === undefined ? null : V(near))); },
     get(tag) { return g.find(tag); },

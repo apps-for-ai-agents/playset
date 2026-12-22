@@ -3,12 +3,14 @@ use playset_scene::MeshData;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod composite;
 pub mod geo;
 pub mod model;
 mod prefabs;
 pub mod rig;
 pub mod util;
 
+pub use composite::{composite, composite_report, Composite, SHAPES};
 pub use rig::{animate_with, pose};
 
 pub type Params = BTreeMap<String, serde_json::Value>;

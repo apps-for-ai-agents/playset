@@ -110,3 +110,7 @@ pub fn water(cx: &mut Ctx) -> Prefab {
     let cells = cx.i("cells", 0) as u32;
     water_prefab(s.x, s.z, cells, col)
 }
+
+pub fn composite(cx: &mut Ctx) -> Prefab {
+    crate::composite::composite_params(cx.p)
+}
