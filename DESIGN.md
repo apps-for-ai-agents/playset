@@ -196,7 +196,47 @@ normalised 0..1 from the top left), `take_new_meshes()`, `all_meshes()`, `take_a
 (`backdrop: "hills" | "desert" | "snow" | false`). `g.scatter(names, {count, area | radius,
 avoid, clear, scale, seed, tag})` places visual-only props, snapped to the ground, away from
 bodies, AI, the player, the spawn point and the track unless `avoid` says otherwise; returns the
-entities (tag `decor`, left out of observations).
+entities (tag `decor`, left out of observations). Scatter never puts props under water.
+
+**Terrain.** `g.world({terrain: "island" | "hills" | "flat"})` builds a heightfield (value-noise
+fBm; island: a shoreline at about 0.4 of the size with beaches, central hills and a sea floor,
+water level 0) as one flat-shaded mesh coloured by height (rock, wet sand, sand, grass) and a
+static heightfield collider tagged `ground`. Size is at least 480 m on an island, grid resolution
+size/3 clamped to 64..200. `terrain_height(x, z)` interpolates the triangles the collider uses.
+This is spine's stand-in until the assets terrain generator lands; the interface (style, size,
+water, paths flattened into it) is meant to map onto it.
+
+**Tracks and races.** `g.track()` on an island rings the island at about 0.78 of its radius
+(wobbled by two sines, pulled in or out to stay 1.3-7 m above water), smooths the height along the
+centreline (moving average over 21 points, at least 0.9 m above water) and flattens the terrain
+under a corridor half a road wide plus 2.4 m, with a 9 m falloff. Road, curbs, 0.42 m barriers
+(tag `wall`, the chase camera rises over them instead of pulling in), checkered start line, a
+grid of 8 slots and the centreline are kept for the race. `g.race({laps, rivals, kart, colors,
+skill, countdown, win, grid, music})` spawns AI karts and the player kart on the grid, freezes
+driving until GO (3-2-1 banners and sfx), tracks every racer by the nearest centreline point in a
+window around the last one, counts laps by sectors (all sectors must be visited), keeps places,
+lap and best times, respawns karts that fall into water, below killY or more than three road
+widths off the road at their last good point, and ends the game with win or lose by place.
+AI drives with look-ahead on the centreline, a lane offset per kart, overtaking (lane shift when a
+kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a mild
+rubber band (0.9..1.1 by progress gap). `Game::bot_input()` falls back to the same driver for the
+player's kart, so the playtester can race without a `g.bot`. Kart juice: drift sparks coloured by
+drift level, boost burst with shake and sfx, skid marks, engine loop pitched by speed, skid loop.
+
+**Sizes and spin.** `size` is the size in metres for every prefab (per axis divided by the
+model's rest bounds; one number sets the longest side). The ramp primitive from assets rises
+toward -Z; core turns it so it rises along +Z. `spin` and `bob` are visual for static and sensor
+entities; on kinematic bodies core moves the body to the same pose each step, so spinning bars
+push players.
+
+**Touch.** Touches are pairs where one side moves (controller, AI, dynamic or kinematic body,
+projectile) and the other is anything with a body that is a sensor or carries a tag; scenery
+(track, walls, terrain, scatter decor) is excluded. Physics contact starts and stops are merged
+with box overlap (OBB test, 0.06 m padding on movers, 0.1 m on tagged static bodies), so standing
+on or walking into a tagged static block fires `onTouch`.
+
+**HUD units.** Spine lays out HUD items in pixels at 720p and multiplies sizes and offsets by 1.5
+in the frame, because the renderer's reference height is 1080.
 
 **Native player.** `playset run game.js [--seed N] [--size WxH] [--title] [--mute] [--frames N
 --shot out.png]`: winit window, renderer on the window surface, fixed 60 Hz with an accumulator
