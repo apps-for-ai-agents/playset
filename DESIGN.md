@@ -217,8 +217,8 @@ Defaults: `speed` 7, `jump_height` 2.2, `air_control` 0.65.
 | surfaces | ice: acceleration x0.12; bouncy: auto jump of 1.6 h | |
 
 Measured: apex error -0.06% (all four tested heights within 2%), 95% speed in 0.13 s, a 90-degree
-turn at full speed in 0.12 s, ledge 2.30 m from standing, gap 4.85 m from a run, step 0.37 m,
-slope 46 degrees; with a double jump and dash the widest gap is 11.0 m.
+turn at full speed in 0.12 s, ledge 2.30 m from standing, gap 4.87 m from a run, step 0.37 m,
+slope 46 degrees; with a double jump and dash the widest gap is 11.1 m.
 
 Moving platforms: before the rapier step the character records the pose of the body under it;
 after the step it applies that body's translation and yaw change, then its own move. A jump keeps
