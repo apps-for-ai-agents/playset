@@ -102,7 +102,7 @@ impl Terrain {
             seed,
             radius,
             entity: None,
-            grass: playset_scene::parse_color("#5fae4a").unwrap(),
+            grass: playset_scene::parse_color("#6a8a3f").unwrap(),
             sand: playset_scene::parse_color("#e8d39a").unwrap(),
         }
     }
@@ -164,11 +164,16 @@ impl Terrain {
     }
 
     pub fn mesh(&self) -> MeshData {
+        fn jitter_of(p: Vec3) -> f32 {
+            let h = (p.x * 12.9898 + p.z * 78.233).sin() * 43758.547;
+            h - h.floor()
+        }
         let n = self.res + 1;
         let mut m = MeshData::default();
         let rock = playset_scene::parse_color("#8a8279").unwrap();
         let wet = playset_scene::parse_color("#c9b27a").unwrap();
-        let grass2 = playset_scene::parse_color("#7cc24f").unwrap();
+        let grass2 = playset_scene::parse_color("#8c9a50").unwrap();
+        let grass3 = playset_scene::parse_color("#557a3a").unwrap();
         let water = self.water.unwrap_or(f32::NEG_INFINITY);
         let mut jit = crate::rng::Rng::new(self.seed ^ 0x7e11a);
         let step = self.size / self.res as f32;
@@ -205,7 +210,11 @@ impl Terrain {
                     } else if self.water.is_some() && h < 1.4 {
                         mix(self.sand, self.grass, (h - 0.9) / 0.5)
                     } else {
-                        mix(self.grass, grass2, var * 0.8)
+                        let fine = fbm(cen.x * 0.45, cen.z * 0.45, self.seed as u32 + 131, 2);
+                        let g = mix(self.grass, grass2, (var * 1.1).clamp(0.0, 1.0));
+                        let g = mix(g, grass3, ((fine - 0.45) * 1.6).clamp(0.0, 0.6));
+                        let lift = 0.94 + 0.12 * jitter_of(cen);
+                        [g[0] * lift, g[1] * lift, g[2] * lift]
                     };
                     let base = m.vertices.len() as u32;
                     for v in [p, q, r] {

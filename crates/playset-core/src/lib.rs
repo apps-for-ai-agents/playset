@@ -133,6 +133,42 @@ pub struct Warning {
     pub message: String,
 }
 
+pub const SKIES: &[&str] = &["day", "golden", "sunset", "night", "overcast", "desert", "snow", "space", "dawn", "cave"];
+
+fn hex_lin(hex: u32) -> [f32; 3] {
+    let f = |c: u32| {
+        let s = c as f32 / 255.0;
+        if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+    };
+    [f((hex >> 16) & 255), f((hex >> 8) & 255), f(hex & 255)]
+}
+
+pub fn env_preset(name: &str) -> Option<Environment> {
+    match name {
+        "golden" | "golden_hour" | "goldenhour" | "afternoon" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(-0.62, -0.34, -0.48).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x4a7fc8),
+                sky_horizon: hex_lin(0xf4d3a6),
+                ground: hex_lin(0x6b8448),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xffc58a),
+                sun_intensity: 3.7,
+                ambient: 0.48,
+                fog_color: hex_lin(0xeed7b8),
+                fog_density: 0.0045,
+                bloom: 0.32,
+                saturation: 1.0,
+                contrast: 1.08,
+                shadow_distance: 110.0,
+                ..base
+            })
+        }
+        _ => playset_scene::presets::environment(name),
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TrackInfo {
     pub centreline: Vec<[f32; 3]>,

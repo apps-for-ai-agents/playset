@@ -194,8 +194,18 @@ pub const WORLD_OPTS: &[&str] = &[
 
 fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     let mut o = Opts::new(arg(a, 0), "g.world")?;
-    if let Some(sky) = o.str(&["sky", "preset", "env", "environment"])? {
-        c.env = presets::environment(sky).ok_or_else(|| format!("g.world: unknown sky \"{sky}\".{} Skies: {}.", did_you_mean(sky, presets::ENVIRONMENTS.iter().copied()), presets::ENVIRONMENTS.join(", ")))?;
+    let sky_given = if let Some(sky) = o.str(&["sky", "preset", "env", "environment"])? {
+        c.env = crate::env_preset(sky).ok_or_else(|| format!("g.world: unknown sky \"{sky}\".{} Skies: {}.", did_you_mean(sky, crate::SKIES.iter().copied()), crate::SKIES.join(", ")))?;
+        true
+    } else {
+        false
+    };
+    if !sky_given {
+        let a0 = arg(a, 0);
+        let land = a0.get("terrain").map(|v| !matches!(v, Val::Bool(false) | Val::Nil)).unwrap_or(false) || a0.get("ground").and_then(Val::str).map(|s| s == "island" || s == "hills").unwrap_or(false);
+        if land {
+            c.env = crate::env_preset("golden").unwrap();
+        }
     }
     if let Some(f) = o.num(&["fog"])? {
         let base = c.env.fog_density.max(0.002);
@@ -328,6 +338,7 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     let gcolor = match &ground {
         Some(Val::Bool(false)) => None,
         None | Some(Val::Bool(true)) => Some(c.env.ground),
+        Some(Val::Str(s)) if s == "grass" => playset_scene::parse_color("#6a8a3f"),
         Some(v) => Some(v.color().ok_or_else(|| format!("g.world: 'ground' must be a colour name, true or false, got {}.", v.describe()))?),
     };
     if let Some(gid) = c.ground.take() {
@@ -1238,7 +1249,7 @@ fn op_list_names(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         "sfx" => playset_audio::Mixer::sfx_names().iter().map(|s| s.to_string()).collect(),
         "music" => playset_audio::Mixer::music_styles().iter().map(|s| s.to_string()).collect(),
         "fx" => playset_fx::Fx::preset_names().iter().map(|s| s.to_string()).collect(),
-        "sky" => presets::ENVIRONMENTS.iter().map(|s| s.to_string()).collect(),
+        "sky" => crate::SKIES.iter().map(|s| s.to_string()).collect(),
         "colors" => presets::NAMED_COLORS.iter().map(|(n, _)| n.to_string()).collect(),
         "ease" => crate::tween::EASE_NAMES.iter().map(|s| s.to_string()).collect(),
         "control" => crate::world::CtrlKind::NAMES.iter().map(|s| s.to_string()).collect(),

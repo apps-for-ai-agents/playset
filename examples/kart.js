@@ -1,5 +1,5 @@
 g.title("Island Kart", { goal: "Finish the 3-lap race around the island in first place" })
-g.world({ sky: "day", terrain: "island" })
+g.world({ terrain: "island" })
 g.track()
 g.race({ laps: 3, rivals: 5, music: "racing" })
 g.scatter(["palm", "tree", "pine", "bush", "rock"], { count: 260 })

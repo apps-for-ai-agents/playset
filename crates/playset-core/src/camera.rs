@@ -54,6 +54,7 @@ pub struct CamRig {
     pub ahead: Vec3,
     pub init: bool,
     pub ground_y: f32,
+    pub kick: f32,
 }
 
 impl Default for CamRig {
@@ -78,6 +79,7 @@ impl Default for CamRig {
             ahead: Vec3::ZERO,
             init: false,
             ground_y: 0.0,
+            kick: 0.0,
         }
     }
 }
@@ -102,7 +104,7 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Follow, Some(CtrlKind::Marble)) => (8.5, 4.2, 58.0),
         (RigKind::Follow, _) => (7.5, 3.4, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
-        (RigKind::Chase, Some(CtrlKind::Kart)) => (7.4, 3.5, 58.0),
+        (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
         (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (11.0, 17.0, 45.0),
@@ -218,8 +220,8 @@ impl Core {
                 rig.yaw = if snap { want } else { rig.yaw + wrap(want - rig.yaw) * damp(4.5, dt) };
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let fwd = -back;
-                let d = rig.distance + speed * 0.04;
-                fov = rig.fov + (speed * 0.35).min(12.0);
+                let d = rig.distance + speed * 0.02;
+                fov = rig.fov + (speed * 0.3).min(9.0);
                 let vdir = Vec3::new(tvel.x, 0.0, tvel.z).normalize_or(fwd);
                 let ahead_dir = (fwd * 0.6 + vdir * 0.4).normalize_or(fwd);
                 let look = tpos + ahead_dir * (rig.distance * 0.7) + Vec3::Y * 1.0;
@@ -254,8 +256,10 @@ impl Core {
                 if let Some(h) = self.physics.raycast(look_goal, to / len, len, excl) {
                     let hit_e = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id));
                     let near = hit_e.map(|e| e.body == crate::world::BodyMode::Static).unwrap_or(false);
-                    let low = hit_e.map(|e| self.has_tag_name(e, "wall")).unwrap_or(false);
+                    let low = hit_e.map(|e| self.has_tag_name(e, "wall") && !e.visible).unwrap_or(false);
+                    let wall = hit_e.map(|e| self.has_tag_name(e, "wall")).unwrap_or(false);
                     if low {
+                    } else if wall {
                         eye_goal.y = eye_goal.y.max(h.point.y + 1.8);
                     } else if near {
                         eye_goal = look_goal + to / len * (h.distance - 0.35).max(2.5);
@@ -264,8 +268,17 @@ impl Core {
             }
         }
         let vert_k = if snap { 1.0 } else { damp(rig.smooth * 0.8, dt) };
+        let kl = if snap { 1.0 } else { damp(rig.smooth * 1.6, dt) };
+        let (eye_goal, look_goal) = if rig.kind == RigKind::Chase && !snap {
+            let hv = Vec3::new(tvel.x, 0.0, tvel.z) * dt;
+            (eye_goal + hv * (1.0 - k) / k.max(1e-4), look_goal + hv * (1.0 - kl) / kl.max(1e-4))
+        } else {
+            (eye_goal, look_goal)
+        };
         rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
-        rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, damp(rig.smooth * 1.6, dt)) };
+        rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, kl) };
+        let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
+        rig.kick = if boosting { (rig.kick + dt / 0.15).min(1.0) } else { (rig.kick - dt / 0.5).max(0.0) };
         rig.fov_cur = if snap { fov } else { rig.fov_cur + (fov - rig.fov_cur) * damp(3.0, dt) };
         if rig.kind != RigKind::Follow && rig.kind != RigKind::Chase && rig.kind != RigKind::Orbit {
             let d = rig.look - rig.eye;
@@ -281,6 +294,6 @@ impl Core {
         let fwd = (look - eye).normalize_or(Vec3::NEG_Z);
         let right = fwd.cross(Vec3::Y).normalize_or(Vec3::X);
         let up = (right.cross(fwd) + right * shake_roll).normalize();
-        Camera { eye: eye.into(), target: look.into(), up: up.into(), fov_y: self.cam.fov_cur.to_radians(), near: 0.1, far: 600.0, ortho_height: 0.0 }
+        Camera { eye: eye.into(), target: look.into(), up: up.into(), fov_y: (self.cam.fov_cur + 9.0 * self.cam.kick * self.cam.kick * (3.0 - 2.0 * self.cam.kick)).to_radians(), near: 0.1, far: 600.0, ortho_height: 0.0 }
     }
 }

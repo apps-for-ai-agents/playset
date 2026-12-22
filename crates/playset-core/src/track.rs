@@ -114,12 +114,20 @@ impl Core {
 
     pub fn build_track(&mut self, opts: &Val) -> Result<Val, String> {
         let mut o = Opts::new(opts, "g.track")?;
-        let width = o.num_or(&["width"], 11.0)?;
+        let width = o.num_or(&["width"], 9.5)?;
         let size = o.num_or(&["size", "radius"], 40.0)?;
         let closed = o.bool(&["closed", "loop"]).unwrap_or(true);
         let walls = o.bool(&["walls", "wall"]).unwrap_or(true);
         let y0 = o.num_or(&["y", "height"], 0.0)?;
-        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#6e6a70").unwrap());
+        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#6b6966").unwrap());
+        let decor = match o.take(&["decor", "decoration", "scenery"]) {
+            None | Some(Val::Nil) => 1.0,
+            Some(Val::Bool(b)) => if *b { 1.0 } else { 0.0 },
+            Some(Val::Num(n)) => n.max(0.0) as f32,
+            Some(v) => return Err(format!("g.track: 'decor' is true, false or a density like 0.5 or 2, got {}.", v.describe())),
+        };
+        let verge = o.bool(&["verge"]).unwrap_or(true);
+        let verge_c = o.color(&["vergeColor"])?.unwrap_or(playset_scene::parse_color("#c7a26c").unwrap());
         let wall_c = o.color(&["wallColor"])?.unwrap_or(playset_scene::parse_color("#f4f4f2").unwrap());
         let _ = &wall_c;
         let curb_a = playset_scene::parse_color("#e5484d").unwrap();
@@ -138,7 +146,7 @@ impl Core {
             None if self.terrain.as_ref().is_some_and(|t| t.style == "island") => self.island_ring(14),
             None => shape_points("oval", size).unwrap(),
         };
-        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points"])?;
+        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points", "decor", "verge", "vergeColor"])?;
         if ctrl.len() < 3 {
             return Err("g.track: needs at least 3 points.".into());
         }
@@ -161,7 +169,7 @@ impl Core {
             }
             let path: Vec<Vec3> = if closed { c.iter().copied().chain(std::iter::once(c[0])).collect() } else { c.clone() };
             if let Some(tm) = self.terrain.as_mut() {
-                tm.flatten_path(&path, width * 0.5 + 2.4, 9.0);
+                tm.flatten_path(&path, width * 0.5 + 5.6, 9.0);
             }
             self.build_terrain();
         }
@@ -176,6 +184,8 @@ impl Core {
         rb.mat = [0.85, 0.0, 0.0, 1.0];
         let mut kb = Builder::new(curb_a);
         let mut wb = Builder::new(wall_c);
+        let mut vb = Builder::new(verge_c);
+        let mut cb = Builder::new(wall_c);
         let segs = if closed { n } else { n - 1 };
         let lift = 0.03;
         for i in 0..segs {
@@ -191,6 +201,16 @@ impl Core {
             let ch = Vec3::Y * 0.06;
             kb.quad_flat(a + li * (hw + cw) + ch, b + lj * (hw + cw) + ch, b + lj * hw + ch, a + li * hw + ch);
             kb.quad_flat(a - li * hw + ch, b - lj * hw + ch, b - lj * (hw + cw) + ch, a - li * (hw + cw) + ch);
+            if verge {
+                let o1 = if walls { hw + cw + 0.9 } else { hw + cw };
+                let o2 = o1 + 3.4;
+                let h = ((i as u32).wrapping_mul(2654435761) >> 24) as f32 / 255.0;
+                let k = 0.92 + 0.1 * h;
+                vb.color = [verge_c[0] * k, verge_c[1] * k, verge_c[2] * k, 1.0];
+                let dv = Vec3::Y * (if self.terrain.is_some() { -0.07 } else { 0.015 });
+                vb.quad_flat(a + li * o2 + dv, b + lj * o2 + dv, b + lj * o1 + dv, a + li * o1 + dv);
+                vb.quad_flat(a - li * o1 + dv, b - lj * o1 + dv, b - lj * o2 + dv, a - li * o2 + dv);
+            }
             if walls {
                 let wc = if (i / 3) % 2 == 0 { wall_c } else { curb_a };
                 wb.color = [wc[0], wc[1], wc[2], 1.0];
@@ -212,6 +232,16 @@ impl Core {
                     } else {
                         wb.quad_flat(pb2, pa2, pa2 + wh, pb2 + wh);
                     }
+                    let ch2 = Vec3::Y * 1.3;
+                    let low = Vec3::Y * -0.3;
+                    if side > 0.0 {
+                        cb.quad_flat(pb + low, pa + low, pa + ch2, pb + ch2);
+                        cb.quad_flat(pa2 + low, pb2 + low, pb2 + ch2, pa2 + ch2);
+                    } else {
+                        cb.quad_flat(pa + low, pb + low, pb + ch2, pa + ch2);
+                        cb.quad_flat(pb2 + low, pa2 + low, pa2 + ch2, pb2 + ch2);
+                    }
+                    cb.quad_flat(pa + ch2, pb + ch2, pb2 + ch2, pa2 + ch2);
                 }
             }
         }
@@ -235,7 +265,14 @@ impl Core {
         self.spawn_mesh_entity("curb", kb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         self.spawn_mesh_entity("start_line", sb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         if walls {
-            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::None, &[], flags::DEFAULT);
+            let wid = self.spawn_mesh_entity("track_wall_body", cb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            if let Some(e) = self.store.get_mut(wid) {
+                e.visible = false;
+            }
+        }
+        if verge {
+            self.spawn_mesh_entity("verge", vb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         }
         let ncp = 8.min(n);
         let cps: Vec<Vec3> = (0..ncp).map(|k| c[k * n / ncp]).collect();
@@ -259,6 +296,10 @@ impl Core {
             grid.push(Val::from(p));
         }
         self.track_grid = grid_v;
+        if decor > 0.0 {
+            let edge = if walls { hw + 1.8 } else { hw + 0.9 };
+            self.trackside(decor, edge)?;
+        }
         let _ = Quat::IDENTITY;
         Ok(Val::map(vec![
             ("id", Val::from(road_id.0)),
