@@ -4,3 +4,4 @@ box-out/
 node_modules/
 *.swp
 .DS_Store
+.local/
