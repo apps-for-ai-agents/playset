@@ -104,7 +104,7 @@ pub fn tools() -> Value {
         {
             "name": "api_search",
             "title": "Search the API",
-            "description": "Finds g.* functions, entity methods and names (prefabs, skies, colours, sounds, effects, controllers, AIs) matching a word. Example: {\"query\": \"camera\"}",
+            "description": "Finds g.* functions, entity methods and names (prefabs, skies, colours, sounds, effects, controllers, AIs) matching a word. A prefab comes with its description, params, size and a g.spawn example; sounds, music, effects and skies with one line each; a theme word (island, space, dungeon, farm, race, castle...) returns its whole kit. Example: {\"query\": \"camera\"}",
             "inputSchema": obj(json!({"query": {"type": "string"}}), &["query"]),
             "annotations": {"readOnlyHint": true}
         },
@@ -292,6 +292,137 @@ fn name_lists() -> Vec<(&'static str, Vec<String>)> {
 }
 
 fn api_search(q: &str) -> String {
+    const SKY: &[(&str, &str)] = &[
+        ("day", "clear blue sky, high white sun, light haze"),
+        ("golden", "the default: low warm sun, long shadows, golden light"),
+        ("sunset", "orange horizon under a violet-blue sky, low sun from the side"),
+        ("night", "dark blue sky with stars and dim moonlight; lamps and glowing things stand out"),
+        ("overcast", "grey cloud cover, soft flat light, thicker fog"),
+        ("desert", "pale sandy horizon, strong hot sun, light haze"),
+        ("snow", "cold pale-blue sky, bright soft light, misty distance"),
+        ("space", "black sky full of stars, no fog, bright sun: for space games"),
+        ("dawn", "pink horizon and soft low morning sun"),
+        ("cave", "near-black surroundings, dim light, dense fog: for caves and dungeons"),
+    ];
+    const MUSIC: &[(&str, &str)] = &[
+        ("upbeat", "bright major-key pop loop, 124 bpm: platformers, collectathons"),
+        ("chiptune", "fast 8-bit arcade loop, 150 bpm: retro and arcade games"),
+        ("cozy", "warm gentle major loop, 96 bpm: farming, villages, puzzles"),
+        ("lofi", "slow relaxed beat, 80 bpm: chill and idle games"),
+        ("racing", "driving minor-key loop, 150 bpm: races and chases"),
+        ("tense", "dark suspense loop, 96 bpm: stealth, timers, danger"),
+        ("epic", "heroic minor-key loop, 100 bpm: adventures, battles, space"),
+        ("spooky", "eerie minor loop, 108 bpm: dungeons, ghosts, night levels"),
+        ("boss", "fast aggressive loop, 168 bpm: boss fights and final waves"),
+        ("calm", "slow soft major loop, 72 bpm: exploring, menus, sea and snow"),
+        ("win", "short victory stinger, plays once"),
+        ("lose", "short defeat stinger, plays once"),
+    ];
+    const SFX: &[(&str, &str)] = &[
+        ("jump", "springy jump"),
+        ("double_jump", "higher second jump in the air"),
+        ("land", "soft thud on landing"),
+        ("step", "footstep"),
+        ("coin", "bright pickup chime for coins"),
+        ("gem", "sparkling chime for gems; rises with pitch"),
+        ("pickup", "generic item pickup"),
+        ("powerup", "rising power-up sweep"),
+        ("heal", "gentle healing shimmer"),
+        ("hit", "punchy impact when something is struck"),
+        ("hurt", "player takes damage"),
+        ("death", "character dies or is knocked out"),
+        ("explosion", "big boom"),
+        ("small_explosion", "small pop-boom for little blasts"),
+        ("laser", "sci-fi laser zap"),
+        ("shoot", "gunshot or blaster shot"),
+        ("shotgun", "heavy spread shot"),
+        ("click", "UI click"),
+        ("select", "UI confirm"),
+        ("back", "UI cancel or back"),
+        ("win", "victory jingle"),
+        ("lose", "defeat jingle"),
+        ("whoosh", "fast air swoosh: dashes, boost pads, passing objects"),
+        ("dash", "quick dash burst"),
+        ("splash", "water splash"),
+        ("bounce", "rubbery bounce"),
+        ("boing", "cartoon spring boing: springs and trampolines"),
+        ("boost", "engine boost surge"),
+        ("countdown", "countdown beep before a start"),
+        ("go", "start signal after the countdown"),
+        ("alarm", "warning alarm"),
+        ("magic", "magical sparkle cast"),
+        ("door", "door opening"),
+        ("chest", "treasure chest opening"),
+        ("build", "construction thunk when something is built"),
+        ("place", "placing an object or tile"),
+        ("harvest", "picking a crop"),
+        ("water_pour", "watering can pour"),
+        ("plant", "planting a seed in soil"),
+        ("swing", "weapon swing through the air"),
+        ("bow", "bow string release"),
+        ("cannon", "heavy cannon blast"),
+        ("enemy_die", "enemy defeated"),
+        ("level_up", "level-up fanfare"),
+        ("ui_hover", "faint UI hover tick"),
+        ("error", "error buzz for a refused action"),
+        ("pop", "light pop: bubbles, balloons, small pickups"),
+        ("punch", "fist punch impact"),
+        ("throw", "throwing an object"),
+        ("unlock", "lock or gate opening"),
+        ("checkpoint", "checkpoint reached"),
+        ("tick", "clock tick for timers"),
+    ];
+    const FX: &[(&str, &str)] = &[
+        ("explosion", "fireball burst with smoke and flying debris"),
+        ("dust", "small dust puff at the feet"),
+        ("sparkle", "twinkling star sparkles: pickups, magic, rewards"),
+        ("smoke", "rising smoke plume (continuous)"),
+        ("confetti", "colourful confetti shower: wins and celebrations"),
+        ("splash", "water splash droplets"),
+        ("fire", "burning flames (continuous): campfires, torches, burning things"),
+        ("embers", "drifting glowing embers (continuous)"),
+        ("magic", "swirling magic motes"),
+        ("hit", "impact burst where something is struck"),
+        ("coin_burst", "gold coin spray for scoring or loot"),
+        ("trail", "fading trail behind a moving thing (continuous)"),
+        ("skid", "tyre smoke from skidding (continuous)"),
+        ("boost", "speed boost streaks (continuous)"),
+        ("snow", "falling snowflakes"),
+        ("rain", "falling rain"),
+        ("leaves", "drifting leaves"),
+        ("heal", "rising green healing glow"),
+        ("shockwave", "expanding ground ring"),
+        ("debris", "chunks and shards flying apart"),
+        ("puff", "soft cloud puff: appear, vanish, poof"),
+        ("death", "defeat burst when a character dies"),
+        ("jump", "dust kick on take-off"),
+        ("land", "dust ring on landing"),
+        ("pickup", "sparkle pop when an item is collected"),
+        ("portal", "swirling portal glow"),
+        ("spark", "metal sparks: scraping, hits on armour"),
+        ("drift_sparks", "kart drift sparks from the rear wheels (per step)"),
+        ("boost_flame", "exhaust flame while boosting (per step)"),
+        ("speed_lines", "radial speed streaks at the camera (per step)"),
+        ("exhaust", "idle exhaust puffs"),
+        ("dirt", "dirt spray off the track edge"),
+    ];
+    const KITS: &[(&str, &str)] = &[
+        ("island islands beach tropical sky_island floating", "floating_island palm platform rock bush grass flowers cloud boat water coin gem | sky golden day sunset | music upbeat cozy | sfx jump land coin gem splash whoosh | fx splash leaves sparkle dust"),
+        ("space spaceship galaxy asteroid asteroids planet stars sci-fi scifi", "spaceship asteroid planet satellite space_station robot portal gem | sky space | music epic tense boss | sfx laser shoot explosion small_explosion boost alarm powerup | fx explosion debris spark shockwave boost_flame portal"),
+        ("dungeon dungeons crawler crypt catacomb cave", "dungeon_floor pillar torch chest door key skeleton ghost bat slime golem knight crate barrel spikes button portal | sky cave night | music spooky tense boss | sfx door chest unlock swing hit hurt enemy_die pickup | fx fire embers hit death magic smoke dust"),
+        ("farm farming garden crops harvest", "wheat carrot pumpkin soil watering_can scarecrow barn fence windmill well chicken cow sheep pig hut | sky golden day | music cozy calm | sfx plant water_pour harvest place coin | fx leaves dust sparkle splash"),
+        ("winter snowy ice christmas", "snowman ice_block pine penguin rock house | sky snow | music calm cozy | sfx step whoosh | fx snow puff"),
+        ("sea ocean underwater reef", "fish coral boat water rock palm | sky day | music calm | sfx splash pop | fx splash"),
+        ("race racing kart karts car cars", "kart car truck checkpoint traffic_cone tyres flag ramp | sky day sunset | music racing | sfx countdown go boost whoosh hit | fx drift_sparks boost_flame speed_lines exhaust dirt skid spark"),
+        ("castle medieval knight kingdom", "castle_wall castle_tower tower knight wizard bridge flag cannon house market_stall well | sky golden | music epic | sfx swing hit cannon bow | fx smoke explosion"),
+        ("desert canyon western", "cactus mesa arch_rock rock_tall rock_flat dead_tree | sky desert | music tense | sfx step whoosh | fx dust"),
+        ("forest woods woodland", "tree pine birch bush mushroom log stump flowers grass rock fox bunny bear | sky day dawn | music cozy calm | fx leaves"),
+        ("defense towers tower_defense td", "tower_arrow tower_cannon tower_magic creep coin | music tense epic | sfx build place shoot cannon enemy_die coin | fx explosion hit coin_burst debris"),
+        ("sports football soccer golf bowling", "ball goal bowling_pin golf_flag golf_hole domino plank target | music upbeat | sfx bounce hit click win | fx confetti"),
+        ("village town city", "house house_tall hut lamp bench sign fence market_stall well windmill bridge | sky golden | music cozy | sfx step door | fx leaves"),
+        ("platformer platform jumping", "platform spring coin gem star heart key checkpoint flag spikes button slime | music chiptune upbeat | sfx jump double_jump land coin boing | fx jump land coin_burst sparkle"),
+        ("spooky halloween haunted ghosts", "ghost bat skeleton pumpkin dead_tree lamp torch | sky night | music spooky | sfx magic | fx magic smoke"),
+    ];
     let q = q.trim().to_lowercase();
     let words: Vec<&str> = q.split_whitespace().collect();
     if words.is_empty() {
@@ -301,24 +432,144 @@ fn api_search(q: &str) -> String {
         let l = s.to_lowercase();
         words.iter().all(|w| l.contains(w))
     };
-    let mut out = String::new();
+    let infos = playset_mesh::prefab_info();
+    let aliases = playset_mesh::prefab_aliases();
+    let prefab_line = |name: &str| -> Option<String> {
+        let info = infos.iter().find(|i| i.name == name)?;
+        let mut s = format!("{} ({}): {}", info.name, info.category, info.about);
+        if !info.params.is_empty() {
+            s.push_str(&format!("; params {}", info.params));
+        }
+        if info.name != "composite" {
+            if let Some(p) = playset_mesh::prefab(name, &playset_mesh::Params::new()) {
+                let (lo, hi) = p.bounds();
+                let d = hi - lo;
+                let about = info.about.to_lowercase();
+                let at = if ["pivot", "bottom at", "top at", "top is", "centred", "centered"].iter().any(|k| about.contains(k)) {
+                    String::new()
+                } else if lo.y >= 0.05 {
+                    format!(", it floats {:.1} m above at", lo.y)
+                } else if lo.y > -0.2 {
+                    ", at is the base".to_string()
+                } else if hi.y.abs() < 0.05 {
+                    ", at is the top".to_string()
+                } else if (lo.y + hi.y).abs() < 0.1 * d.y.max(0.5) {
+                    ", at is the centre".to_string()
+                } else {
+                    format!(", at is {:.1} m above the bottom", -lo.y)
+                };
+                s.push_str(&format!(". g.spawn(\"{name}\", {{ at: [0, 0, 0], size: {:.1} }})  // as built {:.1} x {:.1} x {:.1} m (w h d){at}", d.max_element(), d.x, d.y, d.z));
+            }
+        }
+        Some(s)
+    };
+    let named = |kind: &str, name: &str| -> Option<String> {
+        let (table, call): (&[(&str, &str)], String) = match kind {
+            "sky" => (SKY, format!("g.world({{ sky: \"{name}\" }})")),
+            "music" => (MUSIC, format!("g.music(\"{name}\")")),
+            "sfx" => (SFX, format!("g.sfx(\"{name}\")")),
+            _ => (FX, format!("g.fx(\"{name}\", pos)")),
+        };
+        table.iter().find(|(n, _)| *n == name).map(|(_, d)| format!("{kind} {name}: {d}. {call}"))
+    };
+    let engine = playset_playtest::check::Names::engine();
+    let kinds: [(&str, &[&str], &Vec<&str>); 4] = [
+        ("sky", &["sky", "skies"], &engine.skies),
+        ("music", &["music", "song", "songs"], &engine.music),
+        ("sfx", &["sfx", "sound", "sounds"], &engine.sfx),
+        ("fx", &["fx", "effect", "effects", "particles"], &engine.fx),
+    ];
+    let mut out: Vec<String> = Vec::new();
+    let push = |out: &mut Vec<String>, l: String| {
+        if !out.contains(&l) {
+            out.push(l);
+        }
+    };
+    if let Some(n) = playset_mesh::resolve_name(&words.join("_")) {
+        if let Some(l) = prefab_line(n) {
+            push(&mut out, l);
+        }
+    }
+    for (keys, members) in KITS {
+        let picked = words.iter().any(|w| keys.split_whitespace().any(|k| k == *w || (w.len() >= 4 && (w.starts_with(k) || k.starts_with(w)))));
+        if !picked {
+            continue;
+        }
+        push(&mut out, format!("kit {}:", keys.split_whitespace().next().unwrap_or("")));
+        let mut kind = "prefab";
+        for tok in members.split_whitespace() {
+            match tok {
+                "|" => {}
+                "sky" | "music" | "sfx" | "fx" => kind = tok,
+                n if kind == "prefab" => {
+                    if let Some(l) = prefab_line(n) {
+                        push(&mut out, l);
+                    }
+                }
+                n => {
+                    if let Some(l) = named(kind, n) {
+                        push(&mut out, l);
+                    }
+                }
+            }
+        }
+    }
     let fns: Vec<String> = api_entries().into_iter().filter(|(s, _)| hit(s)).map(|(s, _)| s).collect();
-    for f in fns.iter().take(40) {
-        out.push_str(&format!("{f}\n"));
+    for f in fns.iter().take(20) {
+        push(&mut out, f.clone());
+    }
+    let kind_word = |ws: &[&str]| words.len() == 1 && ws.contains(&words[0]);
+    if kind_word(&["prefab", "prefabs", "models", "model"]) {
+        push(&mut out, format!("prefabs: {}", infos.iter().map(|i| i.name).collect::<Vec<_>>().join(", ")));
+    } else {
+        let mut extra: Vec<&str> = Vec::new();
+        let mut shown = 0;
+        for i in &infos {
+            let al: Vec<&str> = aliases.iter().filter(|(_, t)| *t == i.name).map(|(a, _)| *a).collect();
+            if !hit(&format!("{} {} {} {}", i.name, i.category, i.about, al.join(" "))) {
+                continue;
+            }
+            if shown < 20 {
+                if let Some(l) = prefab_line(i.name) {
+                    push(&mut out, l);
+                }
+                shown += 1;
+            } else {
+                extra.push(i.name);
+            }
+        }
+        if !extra.is_empty() {
+            push(&mut out, format!("more prefabs: {}", extra.join(", ")));
+        }
+    }
+    for (kind, ws, names) in &kinds {
+        let all = kind_word(ws);
+        for n in names.iter() {
+            if let Some(l) = named(kind, n) {
+                if all || hit(&l[..l.rfind(". ").unwrap_or(l.len())]) {
+                    push(&mut out, l);
+                }
+            } else if all || hit(n) {
+                push(&mut out, format!("{kind} {n}"));
+            }
+        }
     }
     for (kind, names) in name_lists() {
+        if matches!(kind, "prefabs" | "skies" | "sounds" | "music" | "effects") {
+            continue;
+        }
         let m: Vec<&String> = names.iter().filter(|n| hit(n)).collect();
         if hit(kind) {
-            out.push_str(&format!("{kind}: {}\n", names.join(", ")));
+            push(&mut out, format!("{kind}: {}", names.join(", ")));
         } else if !m.is_empty() {
-            out.push_str(&format!("{kind}: {}\n", m.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
+            push(&mut out, format!("{kind}: {}", m.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
         }
     }
     if let Some((p, g)) = find_guide(None) {
         let mut n = 0;
         for (i, l) in g.lines().enumerate() {
-            if hit(l) && n < 12 {
-                out.push_str(&format!("{}:{}: {}\n", p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(), i + 1, l.trim()));
+            if hit(l) && n < 8 {
+                push(&mut out, format!("{}:{}: {}", p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(), i + 1, l.trim()));
                 n += 1;
             }
         }
@@ -332,7 +583,12 @@ fn api_search(q: &str) -> String {
             None => format!("nothing matches \"{q}\". Try spawn, camera, world, tune, onTouch, ui, sfx, track."),
         };
     }
-    out
+    if out.len() > 60 {
+        let more = out.len() - 58;
+        out.truncate(58);
+        out.push(format!("... {more} more lines; add a word to narrow the search"));
+    }
+    out.join("\n") + "\n"
 }
 
 pub fn input_at(script: &str, frame: u64) -> Option<playset_scene::Input> {
