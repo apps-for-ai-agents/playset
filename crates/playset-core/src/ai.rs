@@ -293,9 +293,9 @@ impl Core {
                         let tp = pts[(best + look.max(1)) % n];
                         let to = flat(tp - pos).normalize_or_zero();
                         let f = flat(fwd).normalize_or_zero();
-                        let cross = f.cross(to).y;
-                        let ang = f.dot(to).clamp(-1.0, 1.0).acos() * cross.signum();
-                        let steer = (-ang * 2.2).clamp(-1.0, 1.0);
+                        let side = to.dot(f.cross(Vec3::Y));
+                        let ang = side.atan2(to.dot(f));
+                        let steer = (ang * 2.2).clamp(-1.0, 1.0);
                         let corner = (1.0 - ang.abs() / 1.2).clamp(0.45, 1.0);
                         kart = Some((steer, (ai.skill * corner).clamp(0.2, 1.0)));
                         want = to;
@@ -343,10 +343,10 @@ impl Core {
             if ai.face {
                 if let Some(fd) = face_dir {
                     if fd.length_squared() > 1e-6 {
-                        let target_yaw = (-fd.x).atan2(-fd.z);
+                        let target_yaw = fd.x.atan2(fd.z);
                         let cur = {
-                            let f = rot * Vec3::NEG_Z;
-                            (-f.x).atan2(-f.z)
+                            let f = rot * Vec3::Z;
+                            f.x.atan2(f.z)
                         };
                         let mut dy = target_yaw - cur;
                         while dy > std::f32::consts::PI {

@@ -641,7 +641,7 @@ fn op_look_at(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     let pos = c.store.get(id).unwrap().pos;
     let d = Vec3::new(t.x - pos.x, 0.0, t.z - pos.z);
     if d.length_squared() > 1e-6 {
-        let yaw = (-d.x).atan2(-d.z);
+        let yaw = d.x.atan2(d.z);
         c.move_entity(id, pos, Some(Quat::from_rotation_y(yaw)));
     }
     Ok(Val::Nil)
