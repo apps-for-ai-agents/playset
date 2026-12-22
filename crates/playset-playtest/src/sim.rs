@@ -88,6 +88,8 @@ pub enum Event {
     Interact { id: u32 },
     Win { message: String },
     Lose { message: String },
+    Lap { n: u32 },
+    Fell { id: u32 },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -104,11 +106,24 @@ pub struct Obs {
     pub player: Option<u32>,
     pub camera_follow: Option<u32>,
     pub camera: Option<Camera>,
+    pub input_yaw: Option<f32>,
     pub entities: Vec<Ent>,
     pub events: Vec<Event>,
 }
 
 impl Obs {
+    pub fn to_input(&self, dir: Vec3) -> [f32; 2] {
+        match self.input_yaw {
+            Some(yaw) => {
+                let fwd = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
+                let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+                let d = Vec3::new(dir.x, 0.0, dir.z);
+                let d = if d.length() > 1.0 { d.normalize() } else { d };
+                [d.dot(right), d.dot(fwd)]
+            }
+            None => move_input(dir, self.camera.as_ref()),
+        }
+    }
     pub fn ent(&self, id: u32) -> Option<&Ent> {
         self.entities.iter().find(|e| e.id == id)
     }
@@ -242,23 +257,110 @@ pub struct GameSim {
     pub game: playset_script::Game,
 }
 
+fn body_of(s: &str) -> Body {
+    match s {
+        "static" => Body::Static,
+        "dynamic" => Body::Dynamic,
+        "kinematic" => Body::Kinematic,
+        "sensor" => Body::Sensor,
+        _ => Body::None,
+    }
+}
+
+pub fn ent_of(e: &playset_core::EntityObs) -> Ent {
+    let yaw = e.yaw;
+    Ent {
+        id: e.id,
+        prefab: e.prefab.clone(),
+        tags: e.tags.clone(),
+        pos: Vec3::from(e.pos),
+        vel: Vec3::from(e.vel),
+        fwd: Vec3::new(-yaw.sin(), 0.0, -yaw.cos()),
+        half: Vec3::from(e.half_extents),
+        body: body_of(&e.body),
+        controller: e.controller.clone(),
+        ai: e.ai.clone(),
+        grounded: e.grounded,
+        health: e.health,
+        line: e.line,
+    }
+}
+
+pub fn event_of(ev: &playset_core::GameEvent, score: f64) -> Option<Event> {
+    let a = ev.a.unwrap_or(0);
+    let b = ev.b.unwrap_or(0);
+    Some(match ev.kind.as_str() {
+        "spawned" => Event::Spawned { id: a },
+        "destroyed" => Event::Destroyed { id: a },
+        "touch" => Event::Touch { a, b },
+        "score" => Event::Score { delta: ev.value, total: score },
+        "hit" => Event::Hit { target: a, amount: ev.value as f32 },
+        "died" => Event::Died { id: a },
+        "fell" => Event::Fell { id: a },
+        "checkpoint" => Event::Checkpoint { index: ev.value as u32 },
+        "lap" => Event::Lap { n: ev.value as u32 },
+        "metric" => Event::Metric { name: ev.text.clone(), value: ev.value },
+        "interact" => Event::Interact { id: a },
+        "wave" => Event::Wave { n: ev.value as u32 },
+        "win" => Event::Win { message: ev.text.clone() },
+        "lose" => Event::Lose { message: ev.text.clone() },
+        _ => return None,
+    })
+}
+
+pub fn obs_of(o: &playset_core::Observation, camera: Camera) -> Obs {
+    let s = &o.status;
+    Obs {
+        frame: s.frame,
+        time: s.time,
+        won: s.won,
+        lost: s.lost,
+        message: s.message.clone(),
+        score: s.score,
+        health: s.health,
+        lives: Some(s.lives as f32),
+        wave: None,
+        player: o.player,
+        camera_follow: o.camera_follow,
+        camera: Some(camera),
+        input_yaw: Some(o.camera_yaw),
+        entities: o.entities.iter().map(ent_of).collect(),
+        events: o.events.iter().filter_map(|e| event_of(e, s.score)).collect(),
+    }
+}
+
 impl Sim for GameSim {
     fn step(&mut self, input: &Input) -> Result<(), SimError> {
-        self.game.step(input).map_err(|e| SimError::parse(&e))
+        self.game.step(input).map_err(|e| SimError::parse(&e.to_string()))
     }
     fn observe(&self) -> Obs {
-        let s = self.game.status();
-        let f = self.game.frame();
-        Obs {
-            frame: s.frame,
-            time: s.time,
-            won: s.won,
-            lost: s.lost,
-            message: s.message.clone(),
-            score: s.score,
-            camera: Some(f.camera),
-            ..Obs::default()
-        }
+        let core = &self.game.core;
+        obs_of(&core.observe(), core.last_camera)
+    }
+    fn tunables(&self) -> Vec<Tunable> {
+        self.game
+            .core
+            .tunables
+            .iter()
+            .map(|t| Tunable { name: t.name.clone(), value: t.value, min: t.min.unwrap_or(t.default * 0.25), max: t.max.unwrap_or(t.default * 2.0), line: t.line })
+            .collect()
+    }
+    fn track(&self) -> Option<Track> {
+        self.game.core.track.as_ref().map(|t| Track {
+            centre: t.centreline.iter().map(|p| Vec3::from(*p)).collect(),
+            width: t.width,
+            closed: t.closed,
+            checkpoints: t.checkpoints.iter().map(|p| Vec3::from(*p)).collect(),
+        })
+    }
+    fn goal_text(&self) -> Option<String> {
+        self.game.core.goal.clone()
+    }
+    fn warnings(&self) -> Vec<Warning> {
+        self.game.core.warnings.iter().map(|w| Warning { line: w.line, message: w.message.clone() }).collect()
+    }
+    fn gravity(&self) -> f32 {
+        self.game.core.gravity
     }
 }
 
@@ -272,15 +374,18 @@ impl GameLoader {
         let source = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         Ok(GameLoader { path: path.to_string(), source })
     }
+    pub fn load_game(&self, opts: &LoadOpts) -> Result<playset_script::Game, SimError> {
+        let _ = (&opts.tunables, &opts.overrides);
+        playset_script::Game::load(&self.source, opts.seed).map_err(|e| SimError::parse(&e.to_string()))
+    }
 }
 
 impl Loader for GameLoader {
     fn load(&self, opts: &LoadOpts) -> Result<Box<dyn Sim>, SimError> {
-        let game = playset_script::Game::load(&self.source, opts.seed).map_err(|e| SimError::parse(&e))?;
-        Ok(Box::new(GameSim { game }))
+        Ok(Box::new(GameSim { game: self.load_game(opts)? }))
     }
     fn label(&self) -> String {
-        self.path.clone()
+        std::path::Path::new(&self.path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| self.path.clone())
     }
     fn source(&self) -> Option<&str> {
         Some(&self.source)

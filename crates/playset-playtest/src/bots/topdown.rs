@@ -1,5 +1,5 @@
 use super::{alive_targets, goals, xz, Bot, Ctx, GiveUp, Progress};
-use crate::sim::{move_input, Obs};
+use crate::sim::Obs;
 use crate::world::{World, INTERACT};
 use glam::Vec3;
 use playset_scene::Input;
@@ -79,7 +79,7 @@ impl Bot for TopDown {
         let way = self.path.first().copied().unwrap_or(tpos);
         let mut dir = xz(way - pos).normalize_or_zero();
         dir = super::rotate_y(dir, (ctx.rng.normal() * ctx.skill.aim_noise_deg * 0.3).to_radians());
-        input.move_dir = move_input(dir, seen.camera.as_ref());
+        input.move_dir = seen.to_input(dir);
         input
     }
 }

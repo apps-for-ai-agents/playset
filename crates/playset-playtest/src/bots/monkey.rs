@@ -1,5 +1,5 @@
 use super::{Bot, Ctx};
-use crate::sim::{move_input, Obs};
+use crate::sim::Obs;
 use crate::world::World;
 use glam::Vec3;
 use playset_scene::Input;
@@ -44,7 +44,7 @@ impl Bot for Monkey {
             self.buttons = (ctx.rng.chance(0.35), ctx.rng.chance(0.4), ctx.rng.chance(0.15), ctx.rng.chance(0.1));
             self.pointer = if ctx.rng.chance(0.3) { Some([ctx.rng.f32(), ctx.rng.f32()]) } else { None };
         }
-        input.move_dir = move_input(self.dir, seen.camera.as_ref());
+        input.move_dir = seen.to_input(self.dir);
         input.jump = self.buttons.0 && ctx.rng.chance(0.5);
         input.fire = self.buttons.1;
         input.action = self.buttons.2 && ctx.rng.chance(0.2);

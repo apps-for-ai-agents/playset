@@ -1,5 +1,5 @@
 use super::{alive_targets, enemies, goals, xz, Bot, Ctx};
-use crate::sim::{move_input, Obs};
+use crate::sim::Obs;
 use crate::world::World;
 use glam::Vec3;
 use playset_scene::Input;
@@ -77,12 +77,12 @@ impl Bot for TwinStick {
             let mut aim = xz(lead - pos).normalize_or_zero();
             let noise = (ctx.rng.normal() * ctx.skill.aim_noise_deg).to_radians();
             aim = super::rotate_y(aim, noise);
-            input.aim = move_input(aim, seen.camera.as_ref());
+            input.aim = seen.to_input(aim);
             input.aim_active = true;
             input.fire = dist < 26.0;
         }
         let m = push.clamp_length_max(1.0);
-        input.move_dir = move_input(if m.length() > 0.15 { m.normalize() * m.length().max(0.6) } else { m }, seen.camera.as_ref());
+        input.move_dir = seen.to_input(if m.length() > 0.15 { m.normalize() * m.length().max(0.6) } else { m });
         let _ = speed;
         input
     }

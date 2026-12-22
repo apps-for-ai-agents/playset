@@ -1,6 +1,6 @@
 use super::{alive_targets, goals, xz, Bot, Ctx, GiveUp, Progress};
 use crate::nav::{Edge, Link};
-use crate::sim::{move_input, Obs};
+use crate::sim::Obs;
 use crate::world::World;
 use glam::Vec3;
 use playset_scene::Input;
@@ -77,7 +77,6 @@ impl Bot for Platformer {
         let mut input = Input::default();
         let Some(me) = seen.player_ent() else { return input };
         let now = seen.time;
-        let cam = seen.camera.as_ref();
         let pos = me.pos;
         let feet = Vec3::new(pos.x, me.bottom(), pos.z);
         let caps = world.caps.clone();
@@ -197,7 +196,7 @@ impl Bot for Platformer {
                 self.jump_hold = 0;
             }
         }
-        input.move_dir = move_input(want, cam);
+        input.move_dir = seen.to_input(want);
         input
     }
 }

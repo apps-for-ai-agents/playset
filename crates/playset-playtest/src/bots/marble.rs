@@ -1,6 +1,6 @@
 use super::{alive_targets, goals, xz, Bot, Ctx, GiveUp, Progress};
 use crate::nav::Link;
-use crate::sim::{move_input, Obs};
+use crate::sim::Obs;
 use crate::world::World;
 use glam::Vec3;
 use playset_scene::Input;
@@ -72,7 +72,7 @@ impl Bot for Marble {
         let v_des = dir * v_des_mag;
         let err = v_des - xz(me.vel);
         let cmd = (err / (vmax * 0.35)).clamp_length_max(1.0);
-        input.move_dir = move_input(cmd, seen.camera.as_ref());
+        input.move_dir = seen.to_input(cmd);
         if jump_edge && me.grounded && caps.as_ref().map(|c| c.jump_height > 0.0).unwrap_or(false) {
             self.hold_jump = 20;
             ctx.jumps += 1;
