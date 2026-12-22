@@ -305,6 +305,10 @@ impl Core {
                 metres = [Some(m.x), Some(m.y), Some(m.z)];
             }
         }
+        if matches!(name, "ramp" | "wedge" | "slope") && metres.iter().all(|m| m.is_none()) && uniform_m.is_none() && scale != Vec3::ONE {
+            metres = [Some(scale.x), Some(scale.y), Some(scale.z)];
+            scale = Vec3::ONE;
+        }
         if let Some(w) = o.num(&["width"])? {
             metres[0] = Some(w);
         }

@@ -127,8 +127,10 @@
 
   function callerLine() {
     const s = new Error().stack || "";
-    const m = /game\.js:(\d+)/.exec(s);
-    return m ? +m[1] : null;
+    const re = /([^\s()\/\\]+\.js):(\d+)/g;
+    let m;
+    while ((m = re.exec(s)) !== null) if (m[1] !== "prelude.js") return +m[2];
+    return null;
   }
 
   function live(id, prop) {

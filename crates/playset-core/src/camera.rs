@@ -116,8 +116,8 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (9.5, 14.5, 45.0),
-        (RigKind::TopDown, _) => (8.5, 12.5, 45.0),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.5, 13.0, 45.0),
+        (RigKind::TopDown, _) => (7.0, 10.0, 45.0),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }

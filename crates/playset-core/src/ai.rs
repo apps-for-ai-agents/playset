@@ -341,9 +341,12 @@ impl Core {
             let mut np = pos + step;
             if ai.ground && step.length_squared() > 0.0 {
                 if let Some(h) = self.physics.raycast(np + Vec3::Y * 1.5, Vec3::NEG_Y, 4.0, self.store.get(id).and_then(|e| e.body_id)) {
-                    let e = self.store.get(id).unwrap();
-                    let foot = e.half.y * e.scale.y - e.center.y * e.scale.y;
-                    np.y = h.point.y + foot.max(0.0);
+                    if self.physics.kind(h.body) == Some(playset_physics::BodyKind::Static) {
+                        let e = self.store.get(id).unwrap();
+                        let foot = e.half.y * e.scale.y - e.center.y * e.scale.y;
+                        let y = h.point.y + foot.max(0.0);
+                        np.y = if y > pos.y { pos.y + (y - pos.y).min(0.6) } else { y };
+                    }
                 }
             }
             let face_dir = face.or(if want.length_squared() > 1e-4 { Some(flat(want)) } else { None });
