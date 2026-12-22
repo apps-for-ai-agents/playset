@@ -1,13 +1,32 @@
+mod check;
+mod clip;
+mod drive;
+mod mcp;
+mod playtest;
 mod run;
+mod shot;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    match args.get(1).map(|s| s.as_str()) {
-        Some("--version") => println!("playset {}", env!("CARGO_PKG_VERSION")),
-        Some("run") => run::main(&args[2..]),
+    let rest = if args.len() > 2 { &args[2..] } else { &[] };
+    let code = match args.get(1).map(|s| s.as_str()) {
+        Some("--version") => {
+            println!("playset {}", env!("CARGO_PKG_VERSION"));
+            0
+        }
+        Some("run") => {
+            run::main(rest);
+            0
+        }
+        Some("check") => check::main(rest),
+        Some("playtest") => playtest::main(rest),
+        Some("shot") => shot::main(rest),
+        Some("clip") => clip::main(rest),
+        Some("mcp") => mcp::main(rest),
         _ => {
             eprintln!("usage: playset <run|check|playtest|shot|clip|export|mcp|new|bench> ...");
-            std::process::exit(2);
+            2
         }
-    }
+    };
+    std::process::exit(code);
 }

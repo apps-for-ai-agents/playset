@@ -893,7 +893,128 @@ interleaved float or a 16-bit WAV (TPDF dither) for clips and previews; commands
 sample-exact times.
 
 ### Agent experience: playtest, MCP, shots and clips
-(owner writes)
+
+The agent cannot watch a game. It gets three things instead: a playtest report that says with
+numbers why the game is unbeatable, boring or broken and what value to change; images (single
+shots, several angles, contact sheets of clips) it can look at; and an MCP server that wraps both.
+Ledge and voxyard showed what works: a verdict with coordinates and numbers, fixes computed by
+re-running with changed parameters, every tool returning the check result, inline PNGs.
+
+#### Pieces
+
+| where | what |
+|---|---|
+| `playset-playtest::sim` | `Sim` trait (step with `Input`, observe, script bot) and `Obs`, the playtester's own view of a step: status, entities with tags, positions, sizes, body kinds, controllers, and the step's events. `GameSim` adapts `playset_script::Game`; tests use a small mock world. |
+| `playset-playtest::world` | static facts read once after load: surfaces (tops of static colliders), obstacle grid, track centreline, player capabilities, pickups, goals, enemies, interactables, build spots. |
+| `playset-playtest::bots` | one bot per controller type plus the explorer and the game's own `g.bot`. Bots only return `Input`. |
+| `playset-playtest::run` | one headless run (seed, bot, skill, tunables, physics overrides) and the per-run trace summary; the thread pool that runs many. |
+| `playset-playtest::analyse` | turns run summaries into findings with numbers. |
+| `playset-playtest::fix` | sweeps tunables and physics overrides, re-runs, states the value that works. |
+| `playset-playtest::report` | the text report (one glance, `ledge check` style) and `--json`. |
+| `playset-playtest::check` | static source checks (names, did-you-mean) and the short dynamic run. |
+| `playset-playtest::media` | PNG, GIF (own quantiser and LZW), contact sheet with timestamps, frame statistics, WAV. |
+| `playset/src/{check,playtest,shot,clip,mcp}.rs` | CLI commands and the MCP server; rendering through `playset-render` offscreen, audio through `playset-audio`. |
+
+#### Runs
+
+A run is a pure function of (game source, seed, bot, skill, tunables, overrides). The runner
+loads a fresh `Game` per run inside a worker thread (QuickJS runtimes are not shared), steps it
+at 60 Hz with no rendering, and stops at a win, a loss, a script error, a NaN, or the time limit
+(default 120 s of game time). Workers pull jobs from an atomic counter; results are sorted by job
+index so the report does not depend on thread timing. A default playtest is 8 seeds x 3 skills
+for the main bot, plus 4 explorer runs, plus 4 runs of `g.bot` when the game defines one.
+
+Each run records a compact trace rather than every frame: player position every 0.25 s, every
+event with its time, score over time, entity counts per tag every second, pickups taken, the
+furthest progress, stretches with no score or event, stuck spells, falls, damage, the closest any
+enemy came, per-step wall time, and the first NaN.
+
+#### Skill
+
+Skill is how a person differs, not a cheat setting. Every bot sees the world through a delay line
+of observations (reaction time: novice 250 ms, good 130 ms, expert 50 ms) and adds noise to what
+it does: aim error (novice 10 degrees, good 4, expert 1), racing line wander (an Ornstein-Uhlenbeck
+offset of 1.2 m, 0.5 m, 0.1 m), jump timing error (novice up to 6 frames early or late), and
+hesitation (novice sometimes lets go of the stick for a moment). The seed drives the noise.
+
+#### Bots
+
+- Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come
+  from the player's measured capabilities (jump height, run speed, gravity): a link exists when the
+  height difference is under the jump height and the horizontal gap is under the ballistic reach
+  for that height difference, with a 10 % margin. A* over surfaces to the next target (nearest
+  reachable pickup, then the goal); the bot runs to the take-off point, jumps toward the landing
+  point and steers in the air. A target it cannot reach for 8 s is given up and recorded.
+- Kart: pure pursuit on the track centreline (from `Game::track()`, else checkpoints in order).
+  Look-ahead grows with speed; target speed for the curvature ahead comes from the kart's minimum
+  turning radius, so it brakes before a corner it cannot take flat out, and drifts when the
+  corner radius is under 1.5 times that radius.
+- Marble: waypoints from the surface path, steered with a velocity controller (desired velocity
+  toward the waypoint, capped by the distance to the next edge, minus current velocity).
+- Twin-stick: moves by weighted repulsion from enemies and walls (kiting) and attraction to
+  pickups when nothing is close, aims at the nearest enemy with lead, fires when the aim error is
+  small.
+- Top-down interact: grid A* over the obstacle footprint to each interactable (tags `interact`,
+  `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
+- Pointer: projects build spots and targets through the game camera and clicks them (tower
+  defense, clickers), with click error and a click rate per skill.
+- Explorer: random held directions and buttons biased toward the least visited cells; finds
+  crashes, NaNs, stuck spots and falls out of the world.
+- Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.
+
+The main bot is chosen from the player's controller; `--bot` overrides it.
+
+#### Findings
+
+Each finding has a severity (error, warning, info), a code, a message with coordinates and
+numbers, the evidence (which runs, seeds, skills) and a fix. Codes: `script_error`, `nan`,
+`no_player`, `no_goal`, `unbeatable`, `too_hard`, `too_easy`, `unreachable`, `never_taken`,
+`stuck`, `fell_out`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
+`impossible_corner`, `entity_leak`, `slow_step`, plus the static `check` codes.
+
+Fixes are computed where possible. A tunable declared with `g.tune` is swept over its range
+(coarse grid, then bisection) with novice and expert runs, and the report names the value that
+puts novice in 40-80 % and expert at 90 % or more. For an unreachable target the run is repeated
+with larger physics overrides (jump height, speed), bisected, and the report says the smallest
+value at which a bot actually takes it. Otherwise the fix names the entity, its spawn line and
+the geometric change (for example "lower it by 1.5 m").
+
+#### Media
+
+Shots render one `Frame` offscreen after N steps driven by a bot or given inputs; `--angle`
+replaces the game camera by a framing computed from the scene bounds (top, side, front, three
+quarter, or several at once). Clips capture every few steps; the GIF encoder builds one global
+palette for the whole clip (median cut over pixels sampled from all frames, then a few k-means
+passes in a perceptual colour space), maps pixels through a 32x32x32 cache with ordered
+dithering (stable between frames, unlike error diffusion), and writes only the changed rectangle
+of each frame, with unchanged pixels transparent. MP4 goes through `ffmpeg` when it exists, with
+the game's audio rendered offline by `playset-audio` into a WAV. Every clip also writes a contact
+sheet PNG (3x2 frames with timestamps), because agents see images, not video.
+
+#### MCP
+
+JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
+Tools take a game path; the agent writes files with its own tools. Every tool returns text first
+(the report), structured JSON second, and images inline as base64 PNG.
+
+| Tool | Does |
+|---|---|
+| `guide` | AGENTS.md found next to the game, the working directory or the binary (or `PLAYSET_GUIDE`); otherwise a short built-in guide generated from the prelude's API and the engine's name lists |
+| `new_game` | writes one of six starters (platformer, kart, marble, twinstick, topdown, pointer); refuses to overwrite unless asked |
+| `check` | static names check, load, spawn checks, 5 s of bot play, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
+| `playtest` | the full playtester; `set` takes g.tune names or physics override keys |
+| `screenshot` | bot plays to `at`, then the game camera or computed angles (overview, top, side, front, player, all = 2x2); saved under `.playset/` next to the game |
+| `clip` | GIF or MP4 plus a 3x2 contact sheet returned inline, and how much the picture moves per frame |
+| `export_web` | runs `playset export` (web agent's command) and relays its output |
+| `api_search` | matches g.* and entity methods parsed from the prelude, name lists and AGENTS.md lines; "did you mean" on no match |
+| `run_steps` | exact inputs (`W60 WJ20 .30`), player position every 0.5 s, events, logs, script errors, optional final frame |
+
+Tool panics are caught and returned as `isError` results so one bad game never kills the session.
+The CLI commands share `drive.rs`: one bot driver (same bots as the playtester at expert skill, or
+the game's own `g.bot`), one offscreen view, the camera angle framing and argument parsing.
+
+The playtester reads geometry from `EntityObs.center` (collider centre) and `half_extents`; `pos`
+is the entity origin (feet for characters), which is what JS sees as `e.pos`.
 
 ### Web runtime and export
 (owner writes)
