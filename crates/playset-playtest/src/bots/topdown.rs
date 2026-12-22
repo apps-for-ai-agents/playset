@@ -78,7 +78,7 @@ impl TopDown {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn fight(&mut self, seen: &Obs, world: &World, ctx: &mut Ctx, w: &crate::sim::WeaponObs, id: u32, at: Vec3, name: String, gap: f32, fwd: Vec3, pos: Vec3) -> Input {
+    fn fight(&mut self, seen: &Obs, ctx: &mut Ctx, w: &crate::sim::WeaponObs, id: u32, at: Vec3, name: String, gap: f32, fwd: Vec3, pos: Vec3) -> Input {
         let mut input = Input::default();
         let now = seen.time;
         self.progress.set(Some(id), now);
@@ -155,7 +155,7 @@ impl Bot for TopDown {
                 .filter(|(e, gap)| *gap < THREAT || target.is_none() && !self.given_up.contains(&e.id) && self.reachable(pos, e))
                 .min_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((e, gap)) = foe {
-                return self.fight(seen, world, ctx, &w, e.id, e.pos, e.label(), gap, me.fwd, pos);
+                return self.fight(seen, ctx, &w, e.id, e.pos, e.label(), gap, me.fwd, pos);
             }
         }
         self.pressed = false;
