@@ -68,6 +68,8 @@ pub struct Sub {
 
 pub const RULE_TAGS: &[&str] = &["pickup", "coin", "goal", "checkpoint", "hazard", "enemy", "bullet"];
 
+pub const SHOT_REACH: f32 = 2.0;
+
 fn obb_overlap(c1: Vec3, r1: Mat3, h1: Vec3, c2: Vec3, r2: Mat3, h2: Vec3) -> bool {
     let a = [r1.x_axis, r1.y_axis, r1.z_axis];
     let b = [r2.x_axis, r2.y_axis, r2.z_axis];
@@ -199,7 +201,12 @@ impl Core {
             mover: bool,
             lo: Vec3,
             hi: Vec3,
+            shot: Option<Option<bool>>,
+            target: Option<bool>,
+            swept: (Vec3, Vec3),
+            reach: (f32, f32),
         }
+        let dt = self.sim_dt;
         let mut boxes: Vec<Box3> = Vec::new();
         for e in self.store.iter() {
             if e.dead || e.taken || e.parent.is_some() {
@@ -215,7 +222,13 @@ impl Core {
             let h = e.half * e.scale.abs() + Vec3::splat(pad);
             let c = e.world_center();
             let wh = e.world_half() + Vec3::splat(pad);
-            boxes.push(Box3 { id: e.id, c, r: Mat3::from_quat(e.rot), h, mover, lo: c - wh, hi: c + wh });
+            let (lo, hi) = (c - wh, c + wh);
+            let shot = e.projectile.as_ref().map(|p| p.owner.map(|o| self.has(o, "player")));
+            let target = (e.health.is_some() && shot.is_none()).then(|| self.has(e.id, "player"));
+            let back = if shot.is_some() { e.vel * dt } else { Vec3::ZERO };
+            let swept = (lo.min(lo - back), hi.max(hi - back));
+            let reach = (lo.y.min(hi.y - SHOT_REACH), hi.y.max(lo.y + SHOT_REACH));
+            boxes.push(Box3 { id: e.id, c, r: Mat3::from_quat(e.rot), h, mover, lo, hi, shot, target, swept, reach });
         }
         let mut now: HashSet<(EntityId, EntityId)> = self.phys_touch.iter().copied().filter(|(a, b)| self.store.get(*a).is_some() && self.store.get(*b).is_some()).collect();
         for i in 0..boxes.len() {
@@ -227,6 +240,18 @@ impl Core {
                     continue;
                 }
                 let (p, q) = (&boxes[i], &boxes[j]);
+                let aimed = match (p.shot, q.target, q.shot, p.target) {
+                    (Some(side), Some(t), _, _) if side != Some(t) => Some((p, q)),
+                    (_, _, Some(side), Some(t)) if side != Some(t) => Some((q, p)),
+                    _ => None,
+                };
+                if let Some((s, t)) = aimed {
+                    let (lo, hi) = s.swept;
+                    if lo.x <= t.hi.x && hi.x >= t.lo.x && lo.z <= t.hi.z && hi.z >= t.lo.z && lo.y <= t.reach.1 && hi.y >= t.reach.0 {
+                        now.insert(pair(p.id, q.id));
+                    }
+                    continue;
+                }
                 if p.lo.x > q.hi.x || p.hi.x < q.lo.x || p.lo.y > q.hi.y || p.hi.y < q.lo.y || p.lo.z > q.hi.z || p.hi.z < q.lo.z {
                     continue;
                 }

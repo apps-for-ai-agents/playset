@@ -10,6 +10,9 @@ struct Entry {
     slug: String,
     title: String,
     prompt: String,
+    followups: Vec<String>,
+    made: String,
+    source: Option<String>,
     cover: Option<String>,
     bytes: usize,
     order: i64,
@@ -56,6 +59,16 @@ fn read_prompt(dir: &Path, meta: &Value) -> String {
     String::new()
 }
 
+fn made_line(meta: &Value) -> String {
+    let (Some(secs), Some(turns)) = (meta["wall_seconds"].as_f64(), meta["agent_turns"].as_i64()) else {
+        return String::new();
+    };
+    let mins = (secs / 60.0).max(1.0).round() as i64;
+    let asks = meta["user_turns"].as_i64().unwrap_or(1);
+    let asks = if asks <= 1 { "one prompt".to_string() } else { format!("{asks} messages") };
+    format!("Made by Claude Code in {mins} min from {asks}, {turns} agent turns.")
+}
+
 fn card(e: &Entry) -> String {
     let cover = match &e.cover {
         Some(c) => format!("<img src=\"{}/{}\" alt=\"\" loading=\"lazy\" decoding=\"async\">", e.slug, html_escape(c)),
@@ -66,12 +79,20 @@ fn card(e: &Entry) -> String {
     } else {
         format!("<blockquote><span class=\"lbl\">Prompt</span>{}</blockquote>", html_escape(&e.prompt).replace('\n', "<br>"))
     };
+    let followups: String = e.followups.iter().map(|f| format!("<blockquote class=\"fu\"><span class=\"lbl\">Follow-up</span>{}</blockquote>", html_escape(f))).collect();
+    let made = match (&e.made, &e.source) {
+        (m, _) if m.is_empty() => String::new(),
+        (m, Some(u)) => format!("<p class=\"made\">{} <a href=\"{}\">transcript</a></p>", html_escape(m), html_escape(u)),
+        (m, None) => format!("<p class=\"made\">{}</p>", html_escape(m)),
+    };
     format!(
-        "<article class=\"card\"><a class=\"cover\" href=\"{slug}/\" aria-label=\"Play {t}\">{cover}<span class=\"go\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.4 0-1.8L8.6 3.7C7.9 3.3 7 3.8 7 4.6z\"/></svg></span></a><div class=\"body\"><h2><a href=\"{slug}/\">{t}</a></h2>{prompt}<div class=\"foot\"><a class=\"play\" href=\"{slug}/\">Play</a><span class=\"size\">{mb:.1} MB, one file</span></div></div></article>",
+        "<article class=\"card\"><a class=\"cover\" href=\"{slug}/\" aria-label=\"Play {t}\">{cover}<span class=\"go\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.4 0-1.8L8.6 3.7C7.9 3.3 7 3.8 7 4.6z\"/></svg></span></a><div class=\"body\"><h2><a href=\"{slug}/\">{t}</a></h2>{prompt}{followups}{made}<div class=\"foot\"><a class=\"play\" href=\"{slug}/\">Play</a><span class=\"size\">{mb:.1} MB, one file</span></div></div></article>",
         slug = e.slug,
         t = html_escape(&e.title),
         cover = cover,
         prompt = prompt,
+        followups = followups,
+        made = made,
         mb = e.bytes as f64 / 1_048_576.0
     )
 }
@@ -121,7 +142,10 @@ pub fn build(games: &Path, out: &Path) -> Result<Vec<String>, String> {
         o.og_image = cover.clone();
         let html = page(&o)?;
         std::fs::write(gdir.join("index.html"), &html).map_err(|e| format!("cannot write {}: {e}", gdir.display()))?;
-        entries.push(Entry { slug, title: o.title.clone(), prompt, cover, bytes: html.len(), order: meta["order"].as_i64().unwrap_or(0) });
+        let followups = meta["followups"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        let made = made_line(&meta);
+        let source = meta["source_url"].as_str().map(str::to_string);
+        entries.push(Entry { slug, title: o.title.clone(), prompt, followups, made, source, cover, bytes: html.len(), order: meta["order"].as_i64().unwrap_or(0) });
     }
     entries.sort_by(|a, b| a.order.cmp(&b.order).then(a.title.to_lowercase().cmp(&b.title.to_lowercase())));
     let cards: String = entries.iter().map(card).collect::<Vec<_>>().join("\n");

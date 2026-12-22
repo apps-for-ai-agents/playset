@@ -13,6 +13,7 @@ pub const STARTERS: &[(&str, &str)] = &[
     ("twinstick", include_str!("../starters/twinstick.js")),
     ("topdown", include_str!("../starters/topdown.js")),
     ("pointer", include_str!("../starters/pointer.js")),
+    ("flyer", include_str!("../starters/flyer.js")),
 ];
 
 fn path_prop() -> Value {
@@ -35,7 +36,7 @@ pub fn tools() -> Value {
         {
             "name": "new_game",
             "title": "New game from a starter",
-            "description": "Writes a small, beatable starter game for a genre to `path` and returns its source. Genres: platformer, kart, marble, twinstick, topdown, pointer. Example: {\"path\": \"games/hop.js\", \"genre\": \"platformer\"}",
+            "description": format!("Writes a small, beatable starter game for a genre to `path` and returns its source. Genres: {}. Example: {{\"path\": \"games/hop.js\", \"genre\": \"platformer\"}}", STARTERS.iter().map(|s| s.0).collect::<Vec<_>>().join(", ")),
             "inputSchema": obj(json!({
                 "path": path_prop(),
                 "genre": {"type": "string", "enum": STARTERS.iter().map(|s| s.0).collect::<Vec<_>>()},

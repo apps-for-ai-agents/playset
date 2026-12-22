@@ -3,6 +3,7 @@ name = "playset"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "Unity for AI agents: a tiny 3D game engine an agent drives to make complete, good-looking browser games."
 
 [[bin]]

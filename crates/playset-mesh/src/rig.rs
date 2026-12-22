@@ -166,9 +166,8 @@ fn biped(part: &str, s: &AnimState, a: &AnimParams, sc: f32, t: f32) -> Mat4 {
             let az = out * ground + air * (up * jump_z + (1.0 - up) * fall_z);
             let mut q = rot(ax, 0.0, az * side);
             if side < 0.0 && act > 0.0 {
-                let k = (act * std::f32::consts::PI).sin();
-                let swing_x = -150.0 * k + 40.0 * (act * std::f32::consts::TAU).sin().max(0.0);
-                q = rot(swing_x, 0.0, -10.0 * k) * q;
+                let p = slash(act);
+                q = rot(p.x, p.y, p.z) * q;
             }
             tr(Vec3::ZERO, q)
         }
@@ -183,6 +182,25 @@ fn biped(part: &str, s: &AnimState, a: &AnimParams, sc: f32, t: f32) -> Mat4 {
         }
         _ => Mat4::IDENTITY,
     }
+}
+
+const SLASH: [(f32, Vec3); 5] = [
+    (0.0, Vec3::ZERO),
+    (0.3, Vec3::new(-20.0, -40.0, -30.0)),
+    (0.5, Vec3::new(-55.0, 40.0, -10.0)),
+    (0.68, Vec3::new(-30.0, 110.0, 0.0)),
+    (1.0, Vec3::ZERO),
+];
+
+fn slash(act: f32) -> Vec3 {
+    for w in SLASH.windows(2) {
+        let ((t0, a), (t1, b)) = (w[0], w[1]);
+        if act <= t1 {
+            let u = smoothstep(t0, t1, act);
+            return a + (b - a) * u;
+        }
+    }
+    Vec3::ZERO
 }
 
 fn quadruped(part: &str, s: &AnimState, a: &AnimParams, sc: f32, t: f32) -> Mat4 {

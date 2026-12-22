@@ -277,12 +277,52 @@ down to 2.5 m below that footing. The player dies at `killY`, or 14 m below its 
 nothing within 200 m beneath; respawn waits 0.55 s, fades out over 0.3 s and in over 0.4 s, and
 the camera snaps to the new spot.
 
+**Shots and small targets.** A projectile against an entity with health on the other side (player
+shots against non-players, enemy shots against the player, ownerless shots against anything) is
+tested with its swept box, from where it was one step ago to where it is, against the target's
+footprint and a vertical span stretched to at least `SHOT_REACH` = 2 m (`lo = min(lo, hi - 2)`,
+`hi = max(hi, lo + 2)`). Other pairs keep the oriented box test. The twinstick robot's muzzle sits
+about 1.05 m up while firing, above the 0.68 m top of a size-1 slime, so shots flew over it: in
+the twinstick starter with size 1 slimes the expert bot won 0/8, and with size 0.6 it won 1/8.
+With the span they win 8/8 at every skill. `crates/playset-script/tests/shots.rs` fires at size
+0.6, 1 and 1.5 slimes straight ahead (each must die) and 2.2 m to the side (each must live).
+
 **Topdown never turns.** The topdown rig keeps the yaw it starts with (the player's facing at
 load, or the previous camera's yaw) and moves the eye by the same offset as the look point, so
 it pans with the target and never rotates, whatever the player aims at. Before, the yaw was read
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+
+**Melee.** `weapon` on a spawn gives an entity a `Weapon` (core `melee.rs`); a `topdown` player
+swings on Space or click (topdown has no jump, so Space was free; E stays the script action key),
+and any armed entity swings from `e.swing()`. A swing lasts 0.3 s and sets `e.action` 0 to 1,
+which drives the biped `arm_r` slash in the rig. At 55 percent it strikes once: every entity with
+health on the other side (player against the rest), within `reach` plus its own footprint
+radius and inside the arc (120 degrees, or anything already overlapping), takes `damage`, a hit
+puff and the usual damage flash and sound; a hit adds a 0.06 s hit-stop. Knockback goes through
+physics for bodies and through a decaying `knock` velocity for AI movers, which stops at static
+walls. Between 30 and 70 percent a trail of soft particles sweeps the arc from the right side to
+the left at chest height, so the swing reads from the topdown camera where the blade itself is
+hidden behind the body. Defaults: sword 1 damage, 1.6 m, 0.38 s; axe, club and hammer 2 damage
+and heavier knockback; spear and staff 2.2 m; dagger 1.2 m and 0.22 s.
+
+**Biped slash.** The rig's `arm_r` used to pitch about X for `action`. The knight holds its
+blade sideways, so that motion spun the blade about its own length and was invisible from above.
+The slash now keys (pitch, yaw, roll) through a wind-up out to the right (-20, -40, -30) at 0.3,
+across the front (-55, 40, -10) at 0.5 and a follow-through to the left (-30, 110, 0) at 0.68,
+then back to rest. A sideways blade (knight) and a forward blade (skeleton) both sweep about 150
+degrees horizontally with it.
+
+**Chasers touch.** A chaser used to stop at the sum of both entities' largest horizontal half
+extents. A skeleton's sword arm made that 1.4 m, so skeletons stopped 0.7 m short of a knight and
+never hurt it. It now uses each box's extent along the line between them, so chasers reach
+contact and the touch rule applies damage. `tests/melee.rs` checks both.
+
+**Flyer starter.** `starters/flyer.js` is a ring run over the island terrain: nine gold rings and
+a lime finish ring 40 m apart along a gentle sine course, a chime that rises in pitch per ring, a
+50 s countdown. `tests/flyer.rs` flies it with a simple autopilot and needs all nine rings and
+the win, with and without boost (29.5 s and 28.1 s).
 
 **Default look.** With no `sky`, worlds use `golden`: sun 16 degrees up, front-right of +Z, warm
 key, cool hemisphere fill. `day`, `overcast` and `dawn` are retuned in core (clear blue zenith,
@@ -573,7 +613,7 @@ rig falls back to `time * speed`. `AnimParams` per prefab hold `stride`, `wheel_
 
 | rig | parts it drives | motion |
 |---|---|---|
-| Biped | body, head, leg_l, leg_r, arm_l, arm_r, cape, tail, wing_l, wing_r | idle breathing and look-around; walk and run blended by speed with stride phase from distance, body bob, lean and twist; jump tuck and fall flail from vertical_speed; `action` swings arm_r (attack) |
+| Biped | body, head, leg_l, leg_r, arm_l, arm_r, cape, tail, wing_l, wing_r | idle breathing and look-around; walk and run blended by speed with stride phase from distance, body bob, lean and twist; jump tuck and fall flail from vertical_speed; `action` swings arm_r in a slash: wind-up to the right, across the front, follow-through to the left (attack) |
 | Quadruped | body, head, neck, tail, leg_fl, leg_fr, leg_bl, leg_br | diagonal gait from distance, head bob, idle grazing, tail wag |
 | Vehicle | body, wheel_fl, wheel_fr, wheel_bl, wheel_br, driver, turret, gun, prop | wheels spin by distance over wheel radius, front wheels steer with `turn` (±24°), body bob, squat on landing, pitch on acceleration, roll into turns, driver leans, turret yaws with turn, prop spins |
 | Flyer | body, wing_l, wing_r, arm_l, arm_r, prop | wing flap, hover bob, tilt into motion |

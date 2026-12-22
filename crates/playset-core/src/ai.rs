@@ -183,8 +183,23 @@ impl Core {
                     if let Some((tp, tid)) = self.resolve_target(&ai.target, pos) {
                         let d = flat(tp - pos);
                         let dist = d.length();
-                        let reach = |e: Option<&crate::world::Entity>| e.map(|e| (e.half.x * e.scale.x).abs().max((e.half.z * e.scale.z).abs())).unwrap_or(0.0);
-                        let contact = if ai.kind == AiKind::Chase { reach(self.store.get(id)) + reach(tid.and_then(|t| self.store.get(t))) } else { 0.0 };
+                        let u = d.normalize_or_zero();
+                        let reach = |e: Option<&crate::world::Entity>| {
+                            e.map(|e| {
+                                let h = e.half * e.scale.abs();
+                                (e.rot * Vec3::X).dot(u).abs() * h.x + (e.rot * Vec3::Z).dot(u).abs() * h.z
+                            })
+                            .unwrap_or(0.0)
+                        };
+                        let capsule = |e: Option<&crate::world::Entity>| match e.and_then(|e| e.ctrl) {
+                            Some(CtrlKind::Platformer) => 0.35,
+                            Some(CtrlKind::TwinStick) | Some(CtrlKind::TopDown) => 0.4,
+                            Some(CtrlKind::Marble) | Some(CtrlKind::Kart) => 0.5,
+                            Some(CtrlKind::Flyer) => 0.6,
+                            _ => 0.0,
+                        };
+                        let target = tid.and_then(|t| self.store.get(t));
+                        let contact = if ai.kind == AiKind::Chase { reach(self.store.get(id)) + reach(target).max(capsule(target)) } else { 0.0 };
                         let engage = if ai.engaged { ai.range * 1.5 } else { ai.range };
                         ai.engaged = dist < engage || ai.kind == AiKind::Follow;
                         if ai.engaged {
@@ -339,7 +354,23 @@ impl Core {
                 }
                 continue;
             }
-            let step = want * speed * dt;
+            let mut knock = self.store.get(id).map(|e| e.knock).unwrap_or(Vec3::ZERO);
+            let knocked = knock.length_squared() > 0.04;
+            let step = if knocked {
+                let len = knock.length() * dt;
+                let body = self.store.get(id).and_then(|e| e.body_id);
+                let wall = self.physics.raycast(pos + Vec3::Y * 0.5, knock / knock.length(), len + 0.4, body).is_some_and(|h| self.physics.kind(h.body) == Some(playset_physics::BodyKind::Static));
+                let s = if wall { Vec3::ZERO } else { flat(knock) * dt };
+                knock = if wall { Vec3::ZERO } else { knock * (-7.0 * dt).exp() };
+                want = Vec3::ZERO;
+                s
+            } else {
+                knock = Vec3::ZERO;
+                want * speed * dt
+            };
+            if let Some(e) = self.store.get_mut(id) {
+                e.knock = knock;
+            }
             let mut np = pos + step;
             if ai.ground && step.length_squared() > 0.0 {
                 if let Some(h) = self.physics.raycast(np + Vec3::Y * 1.5, Vec3::NEG_Y, 4.0, self.store.get(id).and_then(|e| e.body_id)) {
