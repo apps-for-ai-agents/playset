@@ -18,19 +18,19 @@ how the parts work and why.
 
 ## Crates
 
-| crate | what | owner area |
-|---|---|---|
-| `playset-scene` | seam types shared by everyone: `Vertex`, `MeshData`, `Instance`, `Camera`, `Environment` (+ presets, named colors), `PointLight`, `Particle`, `HudItem`, `Frame`, `Input`, `AudioCmd` | lead |
-| `playset-core` | the world: entities, tags, transforms, prefab spawning, physics wiring, controllers, AI behaviours, events, timers, tweens, camera rigs, juice, HUD list, game status; the op table scripts call; produces `Frame` and `AudioCmd`s | spine |
-| `playset-script` | native script host (QuickJS via rquickjs), `prelude.js` (the JS API, shared with the web), `Game` = core + script, the thing the CLI, playtester and MCP use | spine |
-| `playset-physics` | rapier3d wrapper, character/kart/marble/twin-stick/flyer controllers, contacts, ray and overlap queries | physics |
-| `playset-mesh` | procedural low-poly meshes and prefabs (nature, props, buildings, characters, vehicles, game pieces), composite models, tracks, terrain, part animation rigs | assets |
-| `playset-render` | wgpu renderer: lighting, shadows, sky, fog, water, bloom, AO, tone mapping, outlines, particles, HUD text; targets offscreen, a native window and a web canvas (WebGPU or WebGL2) | render |
-| `playset-fx` | particle simulation and particle presets (explosion, dust, sparkle, smoke, confetti, splash, fire, trail...) | render |
-| `playset-audio` | synth sfx presets, generative music, mixer, native output (feature `device`), offline WAV render | audio |
-| `playset-playtest` | headless bots per controller type, tunable sweeps, analysers, reports with numbers and fixes | agentx |
-| `playset-web` | wasm-bindgen runtime: core + renderer + audio in the browser, browser JS runs the game file against the same op table, input, single-file HTML export | web |
-| `playset` | the CLI binary: `run`, `check`, `playtest`, `shot`, `clip`, `export`, `new`, `mcp`, `bench` | spine (run window), agentx (mcp, check, playtest, shot, clip), web (export) |
+| crate | what |
+|---|---|
+| `playset-scene` | seam types shared by everyone: `Vertex`, `MeshData`, `Instance`, `Camera`, `Environment` (+ presets, named colors), `PointLight`, `Particle`, `HudItem`, `Frame`, `Input`, `AudioCmd` |
+| `playset-core` | the world: entities, tags, transforms, prefab spawning, physics wiring, controllers, AI behaviours, events, timers, tweens, camera rigs, juice, HUD list, game status; the op table scripts call; produces `Frame` and `AudioCmd`s |
+| `playset-script` | native script host (QuickJS via rquickjs), `prelude.js` (the JS API, shared with the web), `Game` = core + script, the thing the CLI, playtester and MCP use |
+| `playset-physics` | rapier3d wrapper, character/kart/marble/twin-stick/flyer controllers, contacts, ray and overlap queries |
+| `playset-mesh` | procedural low-poly meshes and prefabs (nature, props, buildings, characters, vehicles, game pieces), composite models, tracks, terrain, part animation rigs |
+| `playset-render` | wgpu renderer: lighting, shadows, sky, fog, water, bloom, AO, tone mapping, outlines, particles, HUD text; targets offscreen, a native window and a web canvas (WebGPU or WebGL2) |
+| `playset-fx` | particle simulation and particle presets (explosion, dust, sparkle, smoke, confetti, splash, fire, trail...) |
+| `playset-audio` | synth sfx presets, generative music, mixer, native output (feature `device`), offline WAV render |
+| `playset-playtest` | headless bots per controller type, tunable sweeps, analysers, reports with numbers and fixes |
+| `playset-web` | wasm-bindgen runtime: core + renderer + audio in the browser, browser JS runs the game file against the same op table, input, single-file HTML export |
+| `playset` | the CLI binary: `run`, `check`, `playtest`, `shot`, `clip`, `export`, `site`, `new`, `mcp` |
 
 Dependencies point one way: `scene` <- `mesh`, `physics`, `fx`, `render`, `audio` <- `core` <-
 `script` <- `playtest` <- `playset`; `web` uses `core`, `render`, `audio`, `mesh`, `fx`, never
@@ -38,9 +38,9 @@ Dependencies point one way: `scene` <- `mesh`, `physics`, `fx`, `render`, `audio
 
 ## Seams
 
-The types in `playset-scene` and the public functions stubbed in each crate on day one are the
-contract between areas. An owner may add to its crate's public API freely. Changing or removing a
-public item other areas use needs a note to the lead first.
+The types in `playset-scene` and each crate's public functions are the contract between crates.
+Adding to a crate's public API is cheap; changing or removing an item other crates use is a
+deliberate, cross-crate change.
 
 - **Render**: `Renderer::upload_mesh(id, &MeshData)` once per mesh, then `Renderer::render(&Frame)`
   each frame; `capture()` returns RGBA8 for screenshots and clips. Meshes carry their colour and
@@ -71,7 +71,7 @@ next tick. Rendering reads `Core::frame()` after a step. Randomness comes only f
 `g.rand` and core's own seeded RNG, so a game run is reproducible from (file, seed, inputs) on one
 platform.
 
-## Script API (direction for the spine; the spine owns the final form)
+## Script API
 
 A game is one file, `game.js`. Top-level code runs once at start and builds the scene; callbacks
 do the rest. The global is `g`. Everything an agent needs is reachable from `g`, options are plain
@@ -203,8 +203,8 @@ fBm; island: a shoreline at about 0.4 of the size with beaches, central hills an
 water level 0) as one flat-shaded mesh coloured by height (rock, wet sand, sand, grass) and a
 static heightfield collider tagged `ground`. Size is at least 480 m on an island, grid resolution
 size/3 clamped to 64..200. `terrain_height(x, z)` interpolates the triangles the collider uses.
-This is spine's stand-in until the assets terrain generator lands; the interface (style, size,
-water, paths flattened into it) is meant to map onto it.
+The interface (style, size, water, paths flattened into it) is meant to map onto a richer terrain
+generator later.
 
 **Tracks and races.** `g.track()` on an island rings the island at about 0.78 of its radius
 (wobbled by two sines, pulled in or out to stay 1.3-7 m above water), smooths the height along the
@@ -511,7 +511,7 @@ degrees, no stall. Jump boosts x1.8 for up to 1.5 s (refills at 0.35 s per secon
 
 `PhysicsWorld::tune(id, name, value)` and `Tuning::{set, get, list}` expose every number above by
 name (`jump_height`, `speed`, `top_speed`, `turn`, `air_control`, `coyote_time`, `drift_grip`...,
-aliases `jump`, `double_jump`, `dash`, `torque`). Script tuning and agentx's sweeps use this.
+aliases `jump`, `double_jump`, `dash`, `torque`). Script tuning and the playtester's sweeps use this.
 
 #### capabilities(): reach measured by simulation
 
@@ -530,9 +530,9 @@ be) and `can_jump(dx, dy)`. Searches bisect 11 to 12 times (2 mm on gaps).
 
 #### Performance
 
-Release build on the box, thread CPU time, best of three runs of 3600 steps (`cargo run --release
--p playset-physics --example bench`; the box is shared and busy, so wall-clock numbers swing up to
-10x):
+Release build on a shared x86_64 Linux server, thread CPU time, best of three runs of 3600 steps
+(`cargo run --release -p playset-physics --example bench`; the server is shared and busy, so
+wall-clock numbers swing up to 10x):
 
 | scene | per step | steps/s | x real time |
 |---|---|---|---|
@@ -1533,7 +1533,7 @@ harness, run scripts, fixture games), `crates/playset/src/export.rs` and `site.r
 playset-web` (opt-level `s`, fat LTO, `panic = abort`; `strip` is turned off for this one build so
 wasm-bindgen can read the target features, wasm-opt strips afterwards), then `wasm-bindgen
 --target no-modules` 0.2.130 (must equal the crate version, pinned with `=0.2.130`), then
-`wasm-opt -Oz` (binaryen 133 via the `wasm-opt` crate on the box, Homebrew 134 on the Mac). It
+`wasm-opt -Oz` (binaryen 133 via the `wasm-opt` crate on Linux, Homebrew 134 on macOS). It
 writes `playset_web_bg.wasm`, its raw-deflate copy, the glue `playset_web.js` and `runtime.json`
 (sizes) into `web/dist/` or `$PLAYSET_WEB_DIST`. `crates/playset/build.rs` embeds whatever is in
 that folder; when it is empty the binary still builds and `playset export` says how to build the
@@ -1608,7 +1608,7 @@ font files are shipped, so there is nothing to license.
   on the right for the actions the game declares, jump largest.
 Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
 
-**Controls hint.** From `Runtime::controls()`: until the spine exposes declared controls it maps
+**Controls hint.** From `Runtime::controls()`: until the core exposes declared controls it maps
 the player's controller kind to labels (platformer run/jump, kart drive/drift/hop, marble
 roll/jump, twinstick move/shoot/dash, topdown move/use, flyer steer/climb/boost). The same labels
 name the touch buttons.
@@ -1638,14 +1638,13 @@ frame time p50/p95/max over N seconds of play with a scripted key sequence, sim 
 average script-step and render CPU time, audio path, game errors with lines, console errors and
 warnings, a page screenshot of the title card and of play, and a readback of the canvas itself
 (`toDataURL` right after the frame is submitted). It also measures an empty page first, so the
-browser's own frame rate in that environment is known. `web/test/run-box.sh` builds, exports
-the fixtures and `examples/*.js`, and runs it on the box; `web/test/run-mac.sh` runs it on the Mac
-through `mac-heavy.sh` with Chrome for Testing headless (Metal).
+browser's own frame rate in that environment is known. We ran it on a Linux server with an
+RTX 3070 and on an M4 Max Mac with Chrome for Testing headless (Metal).
 Profiles: `linux-vulkan` (`--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE,
 DefaultANGLEVulkan --use-vulkan=native --use-angle=vulkan --ignore-gpu-blocklist
 --disable-vulkan-surface --disable-gpu-sandbox`): WebGPU and WebGL2 both run on the RTX 3070, but
-headless frame pacing on the shared box is uneven (an empty page measures 21 to 57 fps) and page
-screenshots come back fully transparent, so on the box trust the canvas readback and read fps
+headless frame pacing on the shared server is uneven (an empty page measures 21 to 57 fps) and page
+screenshots come back fully transparent, so there trust the canvas readback and read fps
 against the baseline; `linux-vulkan-uncapped` adds `--disable-gpu-vsync --disable-frame-rate-limit`
 to measure throughput; `linux-swiftshader` is software WebGL2; `linux-swiftshader-webgpu`
 (`--use-webgpu-adapter=swiftshader`) starts but its frames are not usable; without
