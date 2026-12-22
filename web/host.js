@@ -6,7 +6,7 @@
   const MAX_STEPS = 4
   const P = (globalThis.__playset = {
     state: 'loading', backend: '', adapter: '', audio: '', t: {}, frames: 0, steps: 0,
-    stepMs: 0, renderMs: 0, frameDt: [], errors: [], firstFrameMs: 0, wasmBytes: 0
+    stepMs: 0, renderMs: 0, frameDt: [], errors: [], firstFrameMs: 0, wasmBytes: 0, audioPeak: 0, audioActive: 0
   })
   const params = new URLSearchParams((location.hash || '').slice(1) || (location.search || '').slice(1))
   const meta = readJson('ps-meta') || {}
@@ -474,6 +474,7 @@
         const L = out.getChannelData(0), R = out.getChannelData(1)
         if (dead || paused || !rt) { L.fill(0); R.fill(0); return }
         const buf = rt.audio(out.length)
+        meter(buf)
         for (let i = 0, j = 0; i < out.length; i++, j += 2) { L[i] = buf[j]; R[i] = buf[j + 1] }
       }
       node.connect(audio.gain)
@@ -498,6 +499,13 @@
     })
   }
 
+  function meter(buf) {
+    let peak = 0
+    for (let i = 0; i < buf.length; i += 4) { const v = Math.abs(buf[i]); if (v > peak) peak = v }
+    if (peak > P.audioPeak) P.audioPeak = peak
+    if (peak > 0.001) P.audioActive += buf.length / 2 / (audio.ctx ? audio.ctx.sampleRate : 48000)
+  }
+
   function pumpAudio() {
     if (audio.mode !== 'worklet' || dead || paused || !rt) return
     const target = Math.round(audio.ctx.sampleRate * 0.06)
@@ -506,6 +514,7 @@
     if (ahead >= target) return
     const n = Math.ceil((target - ahead) / 128) * 128
     const buf = rt.audio(n)
+    meter(buf)
     audio.node.port.postMessage(buf, [buf.buffer])
     audio.sent += n
   }

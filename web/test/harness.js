@@ -143,7 +143,7 @@ async function runOne(browser, url, name, backend, o) {
     }
     const rest = o.seconds * 1000 - (Date.now() - t0)
     if (rest > 0) await page.waitForTimeout(rest)
-    const b = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now(), dt: globalThis.__playset.frameDt.slice(-600), stepMs: globalThis.__playset.stepMs, renderMs: globalThis.__playset.renderMs, audio: globalThis.__playset.audio, state: globalThis.__playset.state }))
+    const b = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now(), dt: globalThis.__playset.frameDt.slice(-600), stepMs: globalThis.__playset.stepMs, renderMs: globalThis.__playset.renderMs, audio: globalThis.__playset.audio, audioPeak: globalThis.__playset.audioPeak, audioActive: globalThis.__playset.audioActive, state: globalThis.__playset.state }))
     const secs = (b.t - a.t) / 1000
     r.fps = +((b.f - a.f) / secs).toFixed(1)
     r.steps_per_s = +((b.s - a.s) / secs).toFixed(1)
@@ -151,6 +151,8 @@ async function runOne(browser, url, name, backend, o) {
     r.step_ms = +b.stepMs.toFixed(3)
     r.render_ms = +b.renderMs.toFixed(3)
     r.audio = b.audio
+    r.audio_peak = +(b.audioPeak || 0).toFixed(3)
+    r.audio_sounding_s = +(b.audioActive || 0).toFixed(2)
     r.state = b.state
     r.shot_play = path.join(o.out, tag + '-play.png')
     await page.screenshot({ path: r.shot_play })
@@ -278,7 +280,7 @@ async function main() {
       r.html_bytes = fs.statSync(p).size
       results.push(r)
       const errs = r.console_errors.length + r.page_errors.length
-      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs, 'restarts ' + (r.restarts || 0), 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '')].join('  '))
+      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-') + (r.audio_peak ? ' peak ' + r.audio_peak : ''), 'state ' + r.state, 'errors ' + errs, 'restarts ' + (r.restarts || 0), 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '')].join('  '))
       for (const e of r.game_errors) console.log('    game error: ' + e.kind + ': ' + e.message + (e.line ? ' (' + e.file + ':' + e.line + ':' + e.col + ')' : ''))
       for (const e of r.console_errors.slice(0, 5)) console.log('    console.error: ' + e.slice(0, 300))
       for (const e of r.page_errors.slice(0, 5)) console.log('    pageerror: ' + e.slice(0, 300))
