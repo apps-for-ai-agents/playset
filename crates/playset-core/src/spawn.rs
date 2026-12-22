@@ -9,7 +9,7 @@ use playset_scene::{flags, MeshData, MeshId};
 use crate::ai::Ai;
 use crate::meshgen;
 use crate::val::{did_you_mean, rot_from_val, Opts, Val};
-use crate::world::{BodyMode, CtrlKind, Entity, EntityId, VisualPart};
+use crate::world::{BodyMode, CtrlKind, Entity, EntityId, Skel, VisualPart};
 use crate::Core;
 
 #[derive(Clone, Debug)]
@@ -27,10 +27,9 @@ pub enum LocalShape {
 #[derive(Clone, Debug)]
 pub struct PartEntry {
     pub mesh: MeshId,
-    pub name: String,
-    pub pivot: Vec3,
     pub local: Mat4,
-    pub rig: Rig,
+    pub skel: Option<Rc<Skel>>,
+    pub idx: usize,
     pub flags: u32,
 }
 
@@ -44,6 +43,7 @@ pub struct PrefabEntry {
     pub hi: Vec3,
     pub points: Vec<Vec3>,
     pub tris: Vec<[u32; 3]>,
+    pub sockets: Vec<(String, Vec3)>,
 }
 
 #[derive(Default)]
@@ -153,10 +153,14 @@ impl Core {
         if let Some(model) = self.models.get(name).cloned() {
             let mut parts = Vec::new();
             let mut geo = Vec::new();
+            let mut sockets = Vec::new();
             for mp in model.iter() {
                 for p in &mp.entry.parts {
                     let local = mp.local * p.local;
                     parts.push(PartEntry { local, ..p.clone() });
+                }
+                for (n, sp) in &mp.entry.sockets {
+                    sockets.push((n.clone(), mp.local.transform_point3(*sp)));
                 }
                 let (lo, hi) = (mp.entry.lo, mp.entry.hi);
                 let corners = [
@@ -186,21 +190,35 @@ impl Core {
                 hi,
                 points: pts,
                 tris: Vec::new(),
+                sockets,
             });
             self.meshes.cache.insert(key, entry.clone());
             return Ok(entry);
         }
         if let Some(p) = playset_mesh::prefab(name, &params) {
+            let rest = p.pose(&playset_mesh::AnimState::default());
+            let animated = p.rig != Rig::None || p.parts.iter().any(|q| matches!(q.name.as_str(), "lid" | "door" | "cap" | "top" | "recoil"));
+            let skel_prefab = playset_mesh::Prefab {
+                parts: p.parts.iter().map(|q| playset_mesh::Part { name: q.name.clone(), mesh: MeshData::default(), pivot: q.pivot }).collect(),
+                collider: p.collider.clone(),
+                rig: p.rig,
+                flags: p.flags,
+                anim: p.anim,
+                sockets: p.sockets.clone(),
+            };
+            let skel = Rc::new(Skel { prefab: skel_prefab, rest: rest.clone(), animated });
+            let sockets: Vec<(String, Vec3)> = p.sockets.iter().map(|s| (s.name.clone(), Vec3::from(s.pos))).collect();
             let mut parts = Vec::new();
             let mut geo = Vec::new();
-            for part in p.parts {
-                geo.push((part.mesh.clone(), Mat4::IDENTITY));
+            for (i, part) in p.parts.into_iter().enumerate() {
+                let m = rest.get(i).copied().unwrap_or(Mat4::from_translation(part.pivot));
+                geo.push((part.mesh.clone(), m));
                 let id = self.meshes.add(part.mesh);
-                parts.push(PartEntry { mesh: id, name: part.name, pivot: part.pivot, local: Mat4::IDENTITY, rig: p.rig, flags: p.flags });
+                parts.push(PartEntry { mesh: id, local: Mat4::IDENTITY, skel: Some(skel.clone()), idx: i, flags: p.flags });
             }
             let (lo, hi, pts, tris) = collect_geometry(&geo);
             let shape = hint_to_shape(&p.collider);
-            let entry = Rc::new(PrefabEntry { parts, shape, rig: p.rig, flags: p.flags, lo, hi, points: pts, tris });
+            let entry = Rc::new(PrefabEntry { parts, shape, rig: p.rig, flags: p.flags, lo, hi, points: pts, tris, sockets });
             self.meshes.cache.insert(key, entry.clone());
             return Ok(entry);
         }
@@ -209,7 +227,7 @@ impl Core {
             let (lo, hi, pts, tris) = collect_geometry(&[(mesh.clone(), Mat4::IDENTITY)]);
             let id = self.meshes.add(mesh);
             let entry = Rc::new(PrefabEntry {
-                parts: vec![PartEntry { mesh: id, name: "body".into(), pivot: Vec3::ZERO, local: Mat4::IDENTITY, rig: Rig::None, flags: flags::DEFAULT }],
+                parts: vec![PartEntry { mesh: id, local: Mat4::IDENTITY, skel: None, idx: 0, flags: flags::DEFAULT }],
                 shape,
                 rig: Rig::None,
                 flags: flags::DEFAULT,
@@ -217,6 +235,7 @@ impl Core {
                 hi,
                 points: pts,
                 tris,
+                sockets: Vec::new(),
             });
             self.meshes.cache.insert(key, entry.clone());
             return Ok(entry);
@@ -225,8 +244,14 @@ impl Core {
         let mut all: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
         let models: Vec<String> = self.models.keys().cloned().collect();
         all.extend(models.iter().map(|s| s.as_str()));
-        let hint = did_you_mean(name, all.iter().copied());
-        Err(format!("g.spawn: unknown prefab \"{name}\".{hint} Built-in prefabs: {}. Make your own with g.model(name, parts).", all.join(", ")))
+        let mut hint = did_you_mean(name, all.iter().copied());
+        if hint.is_empty() {
+            let sug = playset_mesh::suggest(name);
+            if !sug.is_empty() {
+                hint = format!(" Closest: {}.", sug.join(", "));
+            }
+        }
+        Err(format!("g.spawn: unknown prefab \"{name}\".{hint} Run g.names(\"prefabs\") for the list ({} built in), or make your own with g.model(name, parts).", all.len()))
     }
 
     pub fn default_color(&self, name: &str) -> [f32; 3] {
@@ -309,7 +334,17 @@ impl Core {
         }
         e.flags = entry.flags;
         for p in &entry.parts {
-            e.visual.push(VisualPart { mesh: p.mesh, local: p.local, pivot: p.pivot, name: p.name.clone(), rig: p.rig, flags: p.flags, tint: [1.0; 4] });
+            e.visual.push(VisualPart { mesh: p.mesh, local: p.local, skel: p.skel.clone(), idx: p.idx, flags: p.flags, tint: [1.0; 4] });
+        }
+        for (n, sp) in &entry.sockets {
+            match n.as_str() {
+                "light" => {
+                    e.light_off = *sp;
+                    e.light = Some(([1.0, 0.62, 0.3], 2.6, 7.0));
+                }
+                "muzzle" => e.muzzle = Some(*sp),
+                _ => {}
+            }
         }
         e.center = (entry.lo + entry.hi) * 0.5;
         e.half = ((entry.hi - entry.lo) * 0.5).max(Vec3::splat(0.05));
@@ -354,7 +389,7 @@ impl Core {
                 ),
                 _ => ([1.0, 0.8, 0.5], 2.0, 6.0),
             };
-            e.light = Some((c, i, r));
+            e.light = if matches!(v, Val::Bool(false)) { None } else { Some((c, i, r)) };
         }
         e.label = o.str(&["label"])?.map(|s| s.to_string());
         e.show_bar = o.bool(&["bar"]).unwrap_or(false);

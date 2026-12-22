@@ -420,7 +420,7 @@ fn op_alive(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 
 pub const ENTITY_PROPS: &[&str] = &[
     "pos", "x", "y", "z", "vel", "rot", "yaw", "scale", "color", "emissive", "visible", "health", "maxHealth", "tags", "prefab", "grounded", "speed", "state", "forward",
-    "home", "body", "ai", "dead", "line", "value", "label", "spin", "bob", "worldPos",
+    "home", "body", "ai", "dead", "line", "value", "label", "spin", "bob", "worldPos", "action", "muzzle",
 ];
 
 impl Core {
@@ -467,6 +467,8 @@ impl Core {
             "label" => Val::from(e.label.clone()),
             "spin" => Val::from(e.spin.y),
             "bob" => Val::from(e.bob),
+            "action" | "open" => Val::from(e.action),
+            "muzzle" => Val::from(self.world_matrix(id).transform_point3(e.muzzle.unwrap_or(Vec3::new(0.0, e.center.y + e.half.y * 0.3, e.half.z + 0.3)))),
             other => return Err(format!("entity has no property '{other}'.{} Properties: {}.", did_you_mean(other, ENTITY_PROPS.iter().copied()), ENTITY_PROPS.join(", "))),
         })
     }
@@ -522,6 +524,7 @@ impl Core {
                     "value" => e.pickup_value = v.f32().ok_or_else(|| bad("a number"))?,
                     "spin" => e.spin = if let Val::Num(n) = v { Vec3::new(0.0, *n as f32, 0.0) } else { v.vec3().unwrap_or(Vec3::ZERO) },
                     "bob" => e.bob = v.f32().unwrap_or(0.0),
+                    "action" | "open" => e.action = if let Val::Bool(b) = v { if *b { 1.0 } else { 0.0 } } else { v.f32().unwrap_or(0.0) },
                     "life" => e.life = v.f32(),
                     "light" => {
                         e.light = match v {
@@ -531,7 +534,7 @@ impl Core {
                         }
                     }
                     other => {
-                        let settable = ["pos", "x", "y", "z", "vel", "rot", "scale", "color", "emissive", "visible", "health", "maxHealth", "label", "bar", "value", "spin", "bob", "life", "light"];
+                        let settable = ["pos", "x", "y", "z", "vel", "rot", "scale", "color", "emissive", "visible", "health", "maxHealth", "label", "bar", "value", "spin", "bob", "life", "light", "action"];
                         return Err(format!("cannot set e.{other}.{} Settable: {}. Keep your own values in e.data.", did_you_mean(other, settable.iter().copied()), settable.join(", ")));
                     }
                 }

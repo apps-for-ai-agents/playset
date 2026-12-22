@@ -578,9 +578,8 @@ impl Core {
             if kinematic_ai {
                 if let Some(e) = self.store.get_mut(id) {
                     e.vel = (e.pos - e.prev_pos) / dt.max(1e-5);
-                    if e.vel.length_squared() > 1e-4 {
-                        e.anim_time += dt;
-                    }
+                    e.anim_dist += Vec3::new(e.vel.x, 0.0, e.vel.z).length() * dt;
+                    e.anim_time += dt;
                 }
                 continue;
             }
@@ -611,6 +610,7 @@ impl Core {
             }
             e.turn = dy / dt.max(1e-5);
             e.anim_time += dt;
+            e.anim_dist += if e.ctrl.is_some() { e.ctrl_state.speed.abs() } else { Vec3::new(v.x, 0.0, v.z).length() } * dt;
         }
         for (id, vy) in landed {
             let k = (-vy / 14.0).clamp(0.12, 0.45);
