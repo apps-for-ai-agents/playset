@@ -160,6 +160,27 @@ impl Mb {
 
 const MAT: [f32; 4] = [0.8, 0.0, 0.0, 1.0];
 
+fn lit_windows(mut m: MeshData) -> MeshData {
+    let warm = [1.0, 0.62, 0.3];
+    for v in &mut m.vertices {
+        if v.mat[2] > 0.01 && v.mat[2] < 0.2 && v.color[2] > v.color[0] {
+            v.color = [warm[0], warm[1], warm[2], v.color[3]];
+            v.mat[2] = 1.6;
+        }
+    }
+    m
+}
+
+fn pf(name: &str, params: serde_json::Value) -> MeshData {
+    let mut p = playset_mesh::Params::new();
+    if let serde_json::Value::Object(m) = params {
+        for (k, v) in m {
+            p.insert(k, v);
+        }
+    }
+    playset_mesh::prefab(name, &p).unwrap_or_else(|| panic!("prefab {name}")).merged()
+}
+
 fn inst(mesh: u32, pos: Vec3, rot_y: f32, scale: f32, fl: u32) -> Instance {
     Instance {
         mesh,
@@ -322,14 +343,17 @@ fn island_scene() -> Scene {
         mix4(grass, grass2, var)
     };
     meshes.push((1, terrain(64.0, 80, &island_height, &colf)));
-    meshes.push((2, tree_round(5, "grass", "forest")));
-    meshes.push((3, tree_round(9, "lime", "grass")));
-    meshes.push((4, tree_pine(4)));
-    meshes.push((5, rock(11, "stone")));
-    meshes.push((6, rock(17, "slate")));
-    meshes.push((7, hut()));
+    meshes.push((2, pf("tree", serde_json::json!({"seed": 5}))));
+    meshes.push((3, pf("tree", serde_json::json!({"seed": 9, "variant": 1}))));
+    meshes.push((4, pf("pine", serde_json::json!({"seed": 4}))));
+    meshes.push((5, pf("rock", serde_json::json!({"seed": 11}))));
+    meshes.push((6, pf("boulder", serde_json::json!({"seed": 17}))));
+    meshes.push((7, pf("hut", serde_json::json!({"seed": 2}))));
     meshes.push((8, dock()));
-    meshes.push((9, boat()));
+    meshes.push((9, pf("boat", serde_json::json!({"color": "white"}))));
+    meshes.push((10, pf("bush", serde_json::json!({"seed": 3}))));
+    meshes.push((11, pf("flowers", serde_json::json!({"seed": 8}))));
+    meshes.push((12, pf("palm", serde_json::json!({"seed": 1}))));
     let mut fr = Frame::default();
     fr.env = presets::environment("sunset").unwrap();
     fr.env.water_level = Some(0.0);
@@ -354,6 +378,22 @@ fn island_scene() -> Scene {
         fr.instances.push(inst(kind, Vec3::new(x, h - 0.1, z), rng.range(0.0, 6.28), s, flags::DEFAULT | flags::WIND));
         placed.push(Vec3::new(x, h, z));
     }
+    for _ in 0..30 {
+        let x = rng.range(-12.0, 12.0);
+        let z = rng.range(-12.0, 12.0);
+        let h = island_height(x, z);
+        if !(0.7..3.0).contains(&h) || (x - 1.0).powi(2) + (z - 4.5).powi(2) < 9.0 {
+            continue;
+        }
+        let k = if rng.f() < 0.55 { 10 } else { 11 };
+        fr.instances.push(inst(k, Vec3::new(x, h - 0.05, z), rng.range(0.0, 6.28), rng.range(0.8, 1.2), flags::DEFAULT | flags::WIND));
+    }
+    for (x, z) in [(-11.0, 6.0), (9.5, 8.0), (-6.0, 10.5)] {
+        let h = island_height(x, z);
+        if h > 0.2 {
+            fr.instances.push(inst(12, Vec3::new(x, h - 0.1, z), rng.range(0.0, 6.28), 1.0, flags::DEFAULT | flags::WIND));
+        }
+    }
     for _ in 0..14 {
         let a = rng.range(0.0, 6.28);
         let r = rng.range(9.0, 14.5);
@@ -368,6 +408,7 @@ fn island_scene() -> Scene {
     fr.instances.push(inst(7, Vec3::new(hx, island_height(hx, hz) - 0.05, hz), 0.35, 1.0, flags::DEFAULT));
     fr.instances.push(inst(8, Vec3::new(6.5, 0.0, 11.0), 0.6, 1.0, flags::DEFAULT));
     fr.instances.push(inst(9, Vec3::new(10.2, 0.02, 14.5), 1.9, 1.0, flags::DEFAULT));
+    fr.env.sun_dir = Vec3::new(-0.26, -0.27, 0.927).normalize().to_array();
     fr.camera = Camera { eye: [27.0, 9.5, 33.0], target: [0.0, 2.2, 0.0], up: [0.0, 1.0, 0.0], fov_y: 38f32.to_radians(), near: 0.3, far: 800.0, ortho_height: 0.0 };
     fr.time = 3.0;
     Scene { meshes, frame: fr }
@@ -446,30 +487,15 @@ fn track_scene() -> Scene {
     meshes.push((1, mb.m));
     let mut g = Mb::default();
     let gc = col("grass");
-    let gc2 = mix4(col("grass"), col("lime"), 0.4);
-    let cells = 40;
-    for j in 0..cells {
-        for i in 0..cells {
-            let x0 = -100.0 + i as f32 * 5.0;
-            let z0 = -100.0 + j as f32 * 5.0;
-            let c = mix4(gc, gc2, if (i + j) % 2 == 0 { 0.0 } else { 0.35 });
-            g.quad(Vec3::new(x0, 0.0, z0), Vec3::new(x0, 0.0, z0 + 5.0), Vec3::new(x0 + 5.0, 0.0, z0 + 5.0), Vec3::new(x0 + 5.0, 0.0, z0), c, [0.95, 0.0, 0.0, 1.0]);
-        }
-    }
+    g.quad(Vec3::new(-300.0, 0.0, -300.0), Vec3::new(-300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, -300.0), gc, [0.95, 0.0, 0.0, 1.0]);
     meshes.push((2, g.m));
-    meshes.push((3, kart_mesh("crimson")));
-    meshes.push((4, kart_mesh("blue")));
-    meshes.push((5, tree_round(21, "grass", "forest")));
-    meshes.push((6, tree_pine(8)));
-    let mut tire = Mb::default();
-    for k in 0..3 {
-        tire.cyl(Vec3::new(0.0, k as f32 * 0.32, 0.0), 0.45, 0.45, 0.3, 10, if k % 2 == 0 { col("charcoal") } else { col("white") }, MAT, true);
-    }
-    meshes.push((7, tire.m));
-    let mut cone = Mb::default();
-    cone.boxm(Vec3::new(0.0, 0.03, 0.0), Vec3::new(0.3, 0.03, 0.3), col("orange"), MAT);
-    cone.cyl(Vec3::new(0.0, 0.06, 0.0), 0.22, 0.03, 0.6, 10, col("orange"), [0.5, 0.0, 0.0, 1.0], false);
-    meshes.push((8, cone.m));
+    meshes.push((3, pf("kart", serde_json::json!({"color": "crimson"}))));
+    meshes.push((4, pf("kart", serde_json::json!({"color": "blue", "seed": 2}))));
+    meshes.push((5, pf("tree", serde_json::json!({"seed": 21}))));
+    meshes.push((6, pf("pine", serde_json::json!({"seed": 8}))));
+    meshes.push((7, pf("tyres", serde_json::json!({}))));
+    meshes.push((8, pf("traffic_cone", serde_json::json!({}))));
+    meshes.push((10, pf("bush", serde_json::json!({"seed": 5}))));
     let mut arch = Mb::default();
     arch.boxm(Vec3::new(-6.6, 2.5, 0.0), Vec3::new(0.35, 2.5, 0.35), col("white"), MAT);
     arch.boxm(Vec3::new(6.6, 2.5, 0.0), Vec3::new(0.35, 2.5, 0.35), col("white"), MAT);
@@ -478,6 +504,7 @@ fn track_scene() -> Scene {
 
     let mut fr = Frame::default();
     fr.env = presets::environment("day").unwrap();
+    fr.env.ground = [gc[0], gc[1], gc[2]];
     fr.instances.push(inst(2, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
     fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
     let tk = 0.62f32;
@@ -499,7 +526,8 @@ fn track_scene() -> Scene {
         let d = (pt(t + 0.01) - p).normalize();
         let sd = d.cross(Vec3::Y).normalize();
         let pos = p + sd * off;
-        let k = if rng.f() < 0.5 { 5 } else { 6 };
+        let roll = rng.f();
+        let k = if roll < 0.4 { 5 } else if roll < 0.75 { 6 } else { 10 };
         fr.instances.push(inst(k, pos, rng.range(0.0, 6.28), rng.range(0.8, 1.5), flags::DEFAULT | flags::WIND));
     }
     for i in 0..10 {
@@ -554,8 +582,8 @@ fn house(wall: &str, roof: &str, seed: u64) -> MeshData {
 fn night_scene() -> Scene {
     let mut meshes = Vec::new();
     let mut g = Mb::default();
-    let gc = mix4(col("grass"), col("forest"), 0.5);
-    g.quad(Vec3::new(-80.0, 0.0, -80.0), Vec3::new(-80.0, 0.0, 80.0), Vec3::new(80.0, 0.0, 80.0), Vec3::new(80.0, 0.0, -80.0), gc, [0.95, 0.0, 0.0, 1.0]);
+    let gc = mix4(mix4(col("grass"), col("forest"), 0.6), col("slate"), 0.35);
+    g.quad(Vec3::new(-300.0, 0.0, -300.0), Vec3::new(-300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, -300.0), gc, [0.95, 0.0, 0.0, 1.0]);
     meshes.push((1, g.m));
     let mut road = Mb::default();
     road.quad(Vec3::new(-3.0, 0.02, -60.0), Vec3::new(-3.0, 0.02, 60.0), Vec3::new(3.0, 0.02, 60.0), Vec3::new(3.0, 0.02, -60.0), col("slate"), [0.6, 0.0, 0.0, 1.0]);
@@ -564,17 +592,14 @@ fn night_scene() -> Scene {
         road.quad(Vec3::new(-0.12, 0.03, z), Vec3::new(-0.12, 0.03, z + 2.2), Vec3::new(0.12, 0.03, z + 2.2), Vec3::new(0.12, 0.03, z), col("cream"), [0.6, 0.0, 0.0, 1.0]);
     }
     meshes.push((2, road.m));
-    let palette = [("cream", "crimson"), ("sand", "navy"), ("white", "teal"), ("rose", "charcoal"), ("cream", "brown"), ("sky", "slate")];
-    for (i, (w, r)) in palette.iter().enumerate() {
-        meshes.push((10 + i as u32, house(w, r, 31 + i as u64 * 7)));
+    let palette = ["crimson", "navy", "teal", "charcoal", "brown", "slate"];
+    for (i, r) in palette.iter().enumerate() {
+        let name = if i % 3 == 2 { "house_tall" } else { "house" };
+        meshes.push((10 + i as u32, lit_windows(pf(name, serde_json::json!({"seed": 31 + i * 7, "color": r})))));
     }
-    let mut lamp = Mb::default();
-    lamp.cyl(Vec3::ZERO, 0.09, 0.07, 3.2, 6, col("charcoal"), [0.5, 0.6, 0.0, 1.0], true);
-    lamp.boxm(Vec3::new(0.35, 3.15, 0.0), Vec3::new(0.4, 0.04, 0.04), col("charcoal"), MAT);
-    lamp.blob(Vec3::new(0.7, 2.98, 0.0), Vec3::splat(0.17), 1, 0.0, 1, [1.0, 0.75, 0.4, 1.0], [1.0, 0.75, 0.4, 1.0], [0.3, 0.0, 2.5, 1.0]);
-    meshes.push((20, lamp.m));
-    meshes.push((21, tree_round(13, "forest", "forest")));
-    meshes.push((22, tree_pine(19)));
+    meshes.push((20, pf("lamp", serde_json::json!({}))));
+    meshes.push((21, pf("tree", serde_json::json!({"seed": 13}))));
+    meshes.push((22, pf("pine", serde_json::json!({"seed": 19}))));
     let mut fr = Frame::default();
     fr.env = presets::environment("night").unwrap();
     fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
@@ -592,8 +617,8 @@ fn night_scene() -> Scene {
                 let p = Vec3::new(side * 3.8, 0.0, z + 3.5);
                 let rot = if side > 0.0 { std::f32::consts::PI } else { 0.0 };
                 fr.instances.push(inst(20, p, rot, 1.0, flags::DEFAULT));
-                let bulb = p + Vec3::new(-side * 0.7, 2.9, 0.0);
-                fr.lights.push(PointLight { pos: bulb.to_array(), color: [1.0, 0.68, 0.38], intensity: 9.0, range: 11.0 });
+                let bulb = p + Vec3::new(0.0, 3.25, 0.0);
+                fr.lights.push(PointLight { pos: bulb.to_array(), color: [1.0, 0.62, 0.32], intensity: 6.5, range: 12.0 });
             }
         }
     }
@@ -613,26 +638,15 @@ fn fx_scene() -> Scene {
     let mut meshes = Vec::new();
     let mut g = Mb::default();
     let gc = col("grass");
-    let gc2 = mix4(col("grass"), col("lime"), 0.3);
-    for j in 0..30 {
-        for i in 0..30 {
-            let x0 = -60.0 + i as f32 * 4.0;
-            let z0 = -60.0 + j as f32 * 4.0;
-            let c = mix4(gc, gc2, if (i + j) % 2 == 0 { 0.0 } else { 0.4 });
-            g.quad(Vec3::new(x0, 0.0, z0), Vec3::new(x0, 0.0, z0 + 4.0), Vec3::new(x0 + 4.0, 0.0, z0 + 4.0), Vec3::new(x0 + 4.0, 0.0, z0), c, [0.95, 0.0, 0.0, 1.0]);
-        }
-    }
+    g.quad(Vec3::new(-300.0, 0.0, -300.0), Vec3::new(-300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, -300.0), gc, [0.95, 0.0, 0.0, 1.0]);
     meshes.push((1, g.m));
-    let mut crate_m = Mb::default();
-    crate_m.boxm(Vec3::new(0.0, 0.5, 0.0), Vec3::splat(0.5), col("wood"), MAT);
-    meshes.push((2, crate_m.m));
-    let mut post = Mb::default();
-    post.cyl(Vec3::ZERO, 0.25, 0.3, 0.5, 8, col("stone"), MAT, true);
-    meshes.push((3, post.m));
-    meshes.push((4, tree_round(77, "grass", "forest")));
-    meshes.push((5, tree_pine(61)));
+    meshes.push((2, pf("crate", serde_json::json!({}))));
+    meshes.push((3, pf("rock_flat", serde_json::json!({"seed": 4}))));
+    meshes.push((4, pf("tree", serde_json::json!({"seed": 77}))));
+    meshes.push((5, pf("pine", serde_json::json!({"seed": 61}))));
     let mut fr = Frame::default();
     fr.env = presets::environment("day").unwrap();
+    fr.env.ground = [gc[0], gc[1], gc[2]];
     fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
     for (x, z) in [(-7.0, -3.0), (-6.0, -4.0), (8.0, -5.0), (2.5, -6.0)] {
         fr.instances.push(inst(2, Vec3::new(x, 0.0, z), 0.3, 1.0, flags::DEFAULT));
@@ -642,6 +656,9 @@ fn fx_scene() -> Scene {
     for _ in 0..24 {
         let a = rng.range(0.0, 6.28);
         let r = rng.range(14.0, 30.0);
+        if (a.sin() * r - 8.0) > 0.0 {
+            continue;
+        }
         fr.instances.push(inst(4 + (rng.f() * 2.0) as u32, Vec3::new(a.cos() * r, 0.0, a.sin() * r - 8.0), rng.range(0.0, 6.0), rng.range(0.9, 1.4), flags::DEFAULT | flags::WIND));
     }
     let mut fx = Fx::new(9);
@@ -672,6 +689,103 @@ fn fx_scene() -> Scene {
     fr.lights.push(PointLight { pos: [-4.5, 1.4, 1.5], color: [1.0, 0.6, 0.3], intensity: 6.0, range: 7.0 });
     fr.camera = Camera { eye: [0.0, 5.0, 15.0], target: [0.0, 1.2, 0.0], up: [0.0, 1.0, 0.0], fov_y: 50f32.to_radians(), near: 0.2, far: 400.0, ortho_height: 0.0 };
     fr.time = 2.5;
+    Scene { meshes, frame: fr }
+}
+
+fn hud_scene() -> Scene {
+    use playset_fx::{EmitOpts, Fx};
+    use playset_scene::{Anchor, HudItem};
+    let mut sc = track_scene();
+    let fr = &mut sc.frame;
+    let red = fr.instances[2].model;
+    let blue = fr.instances[3].model;
+    let red_m = glam::Mat4::from_cols_array_2d(&red);
+    let blue_m = glam::Mat4::from_cols_array_2d(&blue);
+    let rp = red_m.w_axis.truncate();
+    let rf = red_m.z_axis.truncate().normalize();
+    let bp = blue_m.w_axis.truncate();
+    sc.meshes.push((20, pf("coin", serde_json::json!({}))));
+    let mut fx = Fx::new(3);
+    let d = EmitOpts::default();
+    fx.start("boost", rp - rf * 1.1 + Vec3::Y * 0.45, &EmitOpts { dir: Some(-rf), ..Default::default() }, 0.0);
+    fx.start("skid", rp - rf * 0.9 + red_m.x_axis.truncate().normalize() * 0.6, &d, 0.0);
+    for i in 0..5 {
+        let p = rp + rf * (9.0 + i as f32 * 3.2) + Vec3::Y * 0.9;
+        fr.instances.push(inst(20, p, i as f32 * 0.7, 1.0, flags::DEFAULT));
+    }
+    let dt = 1.0 / 60.0;
+    for step in 0..70 {
+        if step == 52 {
+            fx.emit("coin_burst", rp + rf * 5.5 + Vec3::Y * 1.0, &d);
+        }
+        fx.update(dt);
+    }
+    fx.particles(&mut fr.particles);
+    let white = [1.0, 1.0, 1.0, 1.0];
+    let soft = [1.0, 1.0, 1.0, 0.8];
+    let gold = [1.0, 0.72, 0.18, 1.0];
+    let t = |text: &str, anchor: Anchor, offset: [f32; 2], size: f32, color: [f32; 4]| HudItem::Text { text: text.into(), anchor, offset, size, color, shadow: true, align: anchor };
+    fr.hud = vec![
+        HudItem::WorldText { pos: (bp + Vec3::Y * 1.9).to_array(), text: "Pip".into(), size: 22.0, color: white },
+        HudItem::WorldBar { pos: (bp + Vec3::Y * 1.55).to_array(), width: 1.2, value: 0.62, color: [0.35, 0.75, 1.0, 1.0] },
+        HudItem::WorldText { pos: (rp + rf * 5.5 + Vec3::Y * 2.0).to_array(), text: "+100".into(), size: 34.0, color: gold },
+        t("LAP", Anchor::TopLeft, [30.0, 22.0], 17.0, soft),
+        t("2/3", Anchor::TopLeft, [28.0, 40.0], 46.0, white),
+        t("1:23.45", Anchor::Top, [0.0, 22.0], 38.0, white),
+        t("POS", Anchor::TopRight, [-30.0, 22.0], 17.0, soft),
+        t("1st", Anchor::TopRight, [-28.0, 40.0], 46.0, gold),
+        HudItem::Rect { anchor: Anchor::BottomRight, offset: [-24.0, -24.0], size: [300.0, 118.0], color: [0.02, 0.03, 0.08, 0.45], radius: 18.0 },
+        t("87", Anchor::BottomRight, [-150.0, -62.0], 58.0, white),
+        t("km/h", Anchor::BottomRight, [-48.0, -70.0], 20.0, soft),
+        HudItem::Bar { anchor: Anchor::BottomRight, offset: [-48.0, -40.0], size: [252.0, 16.0], value: 0.72, color: [1.0, 0.55, 0.15, 1.0], back: [0.02, 0.02, 0.03, 0.55], radius: 8.0 },
+        t("BOOST", Anchor::BottomLeft, [30.0, -58.0], 17.0, soft),
+        HudItem::Bar { anchor: Anchor::BottomLeft, offset: [30.0, -30.0], size: [210.0, 18.0], value: 0.4, color: [0.4, 0.9, 0.5, 1.0], back: [0.02, 0.02, 0.03, 0.55], radius: 9.0 },
+        HudItem::Text { text: "Final lap!".into(), anchor: Anchor::Center, offset: [0.0, -150.0], size: 58.0, color: gold, shadow: true, align: Anchor::Center },
+        HudItem::Text { text: "Coins x12  Best 1:21.07".into(), anchor: Anchor::Top, offset: [0.0, 66.0], size: 21.0, color: soft, shadow: true, align: Anchor::Top },
+    ];
+    sc
+}
+
+fn bench_scene() -> Scene {
+    use playset_fx::{EmitOpts, Fx};
+    let mut meshes = Vec::new();
+    let mut g = Mb::default();
+    let gc = col("grass");
+    g.quad(Vec3::new(-300.0, 0.0, -300.0), Vec3::new(-300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, 300.0), Vec3::new(300.0, 0.0, -300.0), gc, [0.95, 0.0, 0.0, 1.0]);
+    meshes.push((1, g.m));
+    let kinds = ["tree", "pine", "rock", "crate", "bush", "coin", "barrel", "house"];
+    for (i, k) in kinds.iter().enumerate() {
+        meshes.push((2 + i as u32, pf(k, serde_json::json!({"seed": i}))));
+    }
+    let mut fr = Frame::default();
+    fr.env = presets::environment("day").unwrap();
+    fr.env.ground = [gc[0], gc[1], gc[2]];
+    fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
+    let mut rng = Rng(11);
+    let n = 45;
+    for j in 0..n {
+        for i in 0..n {
+            let x = (i as f32 - n as f32 * 0.5) * 4.0 + rng.range(-1.0, 1.0);
+            let z = (j as f32 - n as f32 + 4.0) * 4.0 + rng.range(-1.0, 1.0);
+            let k = 2 + (rng.f() * kinds.len() as f32) as u32 % kinds.len() as u32;
+            let f = if k <= 3 || k == 6 { flags::DEFAULT | flags::WIND } else { flags::DEFAULT };
+            fr.instances.push(inst(k, Vec3::new(x, 0.0, z), rng.range(0.0, 6.28), if k == 9 { 0.5 } else { rng.range(0.8, 1.2) }, f));
+        }
+    }
+    let mut fx = Fx::new(5);
+    let d = EmitOpts::default();
+    for i in 0..16 {
+        let p = Vec3::new(-30.0 + i as f32 * 4.0, 0.5, -10.0 - (i % 4) as f32 * 6.0);
+        fx.start(if i % 2 == 0 { "fire" } else { "magic" }, p, &d, 0.0);
+    }
+    fx.start("snow", Vec3::new(0.0, 0.0, -20.0), &EmitOpts { scale: 2.5, ..Default::default() }, 0.0);
+    let dt = 1.0 / 60.0;
+    for _ in 0..240 {
+        fx.update(dt);
+    }
+    fx.particles(&mut fr.particles);
+    fr.camera = Camera { eye: [0.0, 14.0, 22.0], target: [0.0, 0.0, -30.0], up: [0.0, 1.0, 0.0], fov_y: 55f32.to_radians(), near: 0.2, far: 600.0, ortho_height: 0.0 };
+    fr.time = 3.0;
     Scene { meshes, frame: fr }
 }
 
@@ -730,6 +844,8 @@ fn main() {
             "track" => track_scene(),
             "night" => night_scene(),
             "fx" => fx_scene(),
+            "hud" => hud_scene(),
+            "bench" => bench_scene(),
             _ => {
                 eprintln!("unknown scene {name}");
                 continue;

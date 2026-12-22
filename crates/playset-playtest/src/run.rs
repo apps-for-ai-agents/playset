@@ -1,0 +1,483 @@
+use crate::bots::{self, kart::Route, BotKind, Ctx, GiveUp};
+use crate::sim::{Event, LoadOpts, Loader, Obs, SimError, Warning};
+use crate::skill::{Eyes, Rng, Skill};
+use crate::world::{Genre, World, ENEMY, PICKUP};
+use glam::Vec3;
+use playset_scene::Input;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RunSpec {
+    pub index: usize,
+    pub bot: BotKind,
+    pub skill: Skill,
+    pub seed: u64,
+    pub max_time: f32,
+    pub tunables: BTreeMap<String, f64>,
+    pub overrides: BTreeMap<String, f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Outcome {
+    Won,
+    Lost,
+    Timeout,
+    Error,
+    Nan,
+}
+
+impl Outcome {
+    pub fn name(self) -> &'static str {
+        match self {
+            Outcome::Won => "won",
+            Outcome::Lost => "lost",
+            Outcome::Timeout => "timeout",
+            Outcome::Error => "error",
+            Outcome::Nan => "nan",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Spell {
+    pub at: Vec3,
+    pub start: f32,
+    pub len: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RunResult {
+    pub spec: RunSpec,
+    pub outcome: Outcome,
+    pub time: f32,
+    pub message: String,
+    pub score: f64,
+    pub error: Option<SimError>,
+    pub path: Vec<(f32, Vec3)>,
+    pub progress: f32,
+    pub progress_at: Vec3,
+    pub pickups_total: usize,
+    pub pickups_taken: Vec<u32>,
+    pub gave_up: Vec<GiveUp>,
+    pub quiet: Spell,
+    pub idle_time: f32,
+    pub stuck: Vec<Spell>,
+    pub fell: Option<(f32, Vec3, Vec3)>,
+    pub damage: Vec<(f32, f32)>,
+    pub enemy_min_dist: Option<f32>,
+    pub enemies_seen: usize,
+    pub counts: BTreeMap<String, Vec<u32>>,
+    pub total_counts: Vec<u32>,
+    pub step_us_mean: f32,
+    pub step_us_max: f32,
+    pub steps: u64,
+    pub nan: Option<(f32, String)>,
+    pub waves: Vec<(u32, f32)>,
+    pub loss_at: Option<Vec3>,
+    pub score_times: Vec<(f32, f64)>,
+    pub warnings: Vec<Warning>,
+    pub jumps: u32,
+    pub script_bot: bool,
+    pub laps: u32,
+}
+
+impl RunResult {
+    fn empty(spec: RunSpec) -> RunResult {
+        RunResult {
+            spec,
+            outcome: Outcome::Timeout,
+            time: 0.0,
+            message: String::new(),
+            score: 0.0,
+            error: None,
+            path: Vec::new(),
+            progress: 0.0,
+            progress_at: Vec3::ZERO,
+            pickups_total: 0,
+            pickups_taken: Vec::new(),
+            gave_up: Vec::new(),
+            quiet: Spell::default(),
+            idle_time: 0.0,
+            stuck: Vec::new(),
+            fell: None,
+            damage: Vec::new(),
+            enemy_min_dist: None,
+            enemies_seen: 0,
+            counts: BTreeMap::new(),
+            total_counts: Vec::new(),
+            step_us_mean: 0.0,
+            step_us_max: 0.0,
+            steps: 0,
+            nan: None,
+            waves: Vec::new(),
+            loss_at: None,
+            score_times: Vec::new(),
+            warnings: Vec::new(),
+            jumps: 0,
+            script_bot: false,
+            laps: 0,
+        }
+    }
+    pub fn won(&self) -> bool {
+        self.outcome == Outcome::Won
+    }
+}
+
+fn finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn noisy(mut input: Input, rng: &mut Rng, deg: f32) -> Input {
+    if deg > 0.0 {
+        let a = (rng.normal() * deg).to_radians();
+        let (s, c) = a.sin_cos();
+        let [x, y] = input.move_dir;
+        input.move_dir = [x * c - y * s, x * s + y * c];
+    }
+    input
+}
+
+struct ProgressMeter {
+    route: Option<Route>,
+    seg: Option<usize>,
+    lap_s: f32,
+    laps: u32,
+    start_cost: Option<f32>,
+    genre: Genre,
+}
+
+impl ProgressMeter {
+    fn new(world: &World) -> ProgressMeter {
+        let route = if world.genre == Genre::Kart || (world.track.is_some() && world.goals.is_empty()) {
+            let r = Route::new(world.route(), world.track.as_ref().map(|t| t.closed).unwrap_or(false));
+            if r.len > 1.0 {
+                Some(r)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        ProgressMeter { route, seg: None, lap_s: 0.0, laps: 0, start_cost: None, genre: world.genre }
+    }
+
+    fn measure(&mut self, obs: &Obs, world: &World, taken: usize) -> Option<f32> {
+        for e in &obs.events {
+            if let Event::Metric { name, value } = e {
+                if name == "progress" {
+                    return Some(*value as f32);
+                }
+            }
+        }
+        let me = obs.player_ent()?;
+        if let Some(r) = &self.route {
+            let (seg, s, _) = r.project(me.pos, self.seg, 10);
+            if let Some(prev) = self.seg {
+                if r.closed && prev + 3 > r.segs() && seg < 3 {
+                    self.laps += 1;
+                }
+            }
+            self.seg = Some(seg);
+            self.lap_s = s;
+            return Some((self.laps as f32 * r.len + s) / r.len.max(1.0));
+        }
+        if let Some(g) = world.goals.first() {
+            let cost = goal_cost(world, me.pos, me.bottom(), me.half, g.pos, g.half);
+            let start = *self.start_cost.get_or_insert(cost.max(0.1));
+            return Some((1.0 - cost / start).clamp(0.0, 1.0));
+        }
+        if !world.pickups.is_empty() {
+            return Some(taken as f32 / world.pickups.len() as f32);
+        }
+        let _ = self.genre;
+        None
+    }
+}
+
+pub fn goal_cost(world: &World, pos: Vec3, feet_y: f32, half: Vec3, gpos: Vec3, ghalf: Vec3) -> f32 {
+    if let Some(c) = world.caps.as_ref() {
+        let feet = Vec3::new(pos.x, feet_y, pos.z);
+        if let Some(s) = world.nav.surface_at(feet).or_else(|| world.nav.nearest_surface(feet)) {
+            let touch = world.nav.touch_set(gpos, ghalf, half, c);
+            if touch.contains(&s) {
+                return (gpos - pos).length();
+            }
+            if let Some(path) = world.nav.path(s, &touch) {
+                let mut cost = 0.0;
+                let mut at = pos;
+                for e in &path {
+                    cost += (e.from_pt - at).length() + (e.to_pt - e.from_pt).length();
+                    at = e.to_pt;
+                }
+                return cost + (gpos - at).length();
+            }
+            if let Some(&t) = touch.first() {
+                let ts = &world.nav.surfaces[t];
+                return (ts.centre() - pos).length() * 1.5 + 20.0;
+            }
+        }
+    }
+    (gpos - pos).length()
+}
+
+pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult {
+    let mut res = RunResult::empty(spec.clone());
+    let opts = LoadOpts { seed: spec.seed, tunables: spec.tunables.clone(), overrides: spec.overrides.clone() };
+    let mut sim = match loader.load(&opts) {
+        Ok(s) => s,
+        Err(e) => {
+            res.outcome = Outcome::Error;
+            res.message = e.message.clone();
+            res.error = Some(e);
+            return res;
+        }
+    };
+    res.warnings = sim.warnings();
+    let dt = sim.dt();
+    let skill = spec.skill.params();
+    let mut ctx = Ctx { rng: Rng::new(spec.seed ^ ((spec.skill as u64 + 1) << 32) ^ ((spec.bot as u64 + 7) << 40)), skill, dt, gave_up: Vec::new(), jumps: 0 };
+    let mut bot = bots::make(spec.bot);
+    let mut eyes = Eyes::new(skill.reaction_frames);
+    let mut script_queue: std::collections::VecDeque<Input> = std::collections::VecDeque::new();
+    let mut meter = ProgressMeter::new(world);
+    let pickup_ids: HashSet<u32> = world.pickups.iter().map(|p| p.id).collect();
+    res.pickups_total = pickup_ids.len();
+    let mut alive_pickups = pickup_ids.clone();
+    let max_steps = (spec.max_time / dt).ceil() as u64;
+    let mut obs = sim.observe();
+    let mut last_event_t = 0.0f32;
+    let mut last_score = obs.score;
+    let mut last_health = obs.health;
+    let mut total_us = 0f64;
+    let mut window: Vec<(f32, Vec3, f32)> = Vec::new();
+    let mut stuck_open: Option<Spell> = None;
+    let mut last_ground = world.start;
+    let mut fell_since: Option<(f32, Vec3, Vec3)> = None;
+    let mut enemies_ids: HashSet<u32> = HashSet::new();
+    let mut input = Input::default();
+    let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
+    for step in 0..max_steps {
+        let seen_owned;
+        let seen: &Obs = {
+            let mut delayed = eyes.see(obs.clone()).clone();
+            if let (Some(pid), Some(me)) = (obs.player, obs.player_ent()) {
+                if let Some(slot) = delayed.entities.iter_mut().find(|e| e.id == pid) {
+                    *slot = me.clone();
+                } else {
+                    delayed.entities.push(me.clone());
+                }
+                delayed.player = Some(pid);
+            }
+            delayed.camera = obs.camera;
+            delayed.time = obs.time;
+            seen_owned = delayed;
+            &seen_owned
+        };
+        if spec.bot == BotKind::Script {
+            match sim.bot_input() {
+                Some(Ok(i)) => {
+                    res.script_bot = true;
+                    script_queue.push_back(i);
+                    while script_queue.len() > skill.reaction_frames.max(1) {
+                        input = noisy(script_queue.pop_front().unwrap(), &mut ctx.rng, skill.aim_noise_deg * 0.5);
+                    }
+                }
+                Some(Err(e)) => {
+                    res.outcome = Outcome::Error;
+                    res.message = e.message.clone();
+                    res.error = Some(e);
+                    res.time = obs.time;
+                    break;
+                }
+                None => input = Input::default(),
+            }
+        } else {
+            input = bot.act(seen, world, &mut ctx);
+        }
+        let t0 = Instant::now();
+        let r = sim.step(&input);
+        let us = t0.elapsed().as_secs_f64() * 1e6;
+        total_us += us;
+        res.step_us_max = res.step_us_max.max(us as f32);
+        res.steps = step + 1;
+        if let Err(e) = r {
+            res.outcome = Outcome::Error;
+            res.message = e.message.clone();
+            res.error = Some(e);
+            res.time = obs.time;
+            break;
+        }
+        obs = sim.observe();
+        let now = obs.time;
+        for ev in &obs.events {
+            match ev {
+                Event::Score { .. } | Event::Hit { .. } | Event::Died { .. } | Event::Checkpoint { .. } | Event::Interact { .. } => last_event_t = now,
+                Event::Destroyed { id } => {
+                    if alive_pickups.remove(id) {
+                        res.pickups_taken.push(*id);
+                        last_event_t = now;
+                    }
+                }
+                Event::Wave { n } => {
+                    res.waves.push((*n, now));
+                    last_event_t = now;
+                }
+                _ => {}
+            }
+        }
+        if obs.score != last_score {
+            res.score_times.push((now, obs.score));
+            last_score = obs.score;
+            last_event_t = now;
+        }
+        if let (Some(a), Some(b)) = (last_health, obs.health) {
+            if b < a - 1e-4 {
+                res.damage.push((now, a - b));
+                last_event_t = now;
+            }
+        }
+        last_health = obs.health;
+        if now - last_event_t > res.quiet.len {
+            res.quiet = Spell { at: last_ground, start: last_event_t, len: now - last_event_t };
+        }
+        if step % 15 == 0 && !alive_pickups.is_empty() {
+            let present: HashSet<u32> = obs.entities.iter().filter(|e| e.has_any(PICKUP)).map(|e| e.id).collect();
+            let gone: Vec<u32> = alive_pickups.iter().filter(|id| !present.contains(id)).copied().collect();
+            for id in gone {
+                alive_pickups.remove(&id);
+                res.pickups_taken.push(id);
+                last_event_t = now;
+            }
+        }
+        if let Some(me) = obs.player_ent() {
+            if !finite(me.pos) || !finite(me.vel) {
+                res.outcome = Outcome::Nan;
+                res.nan = Some((now, format!("player position {:?} velocity {:?}", me.pos, me.vel)));
+                res.time = now;
+                break;
+            }
+            let hs = Vec3::new(me.vel.x, 0.0, me.vel.z).length();
+            if hs < 0.3 && me.vel.y.abs() < 0.3 {
+                res.idle_time += dt;
+            }
+            if me.grounded {
+                last_ground = me.pos;
+                fell_since = None;
+            }
+            if me.pos.y < fall_y && fell_since.is_none() && res.fell.is_none() {
+                fell_since = Some((now, last_ground, me.pos));
+            }
+            if let Some((t, from, at)) = fell_since {
+                if now - t > 2.0 && !obs.lost && !obs.won {
+                    res.fell = Some((t, from, at));
+                }
+            }
+            if step % 15 == 0 {
+                res.path.push((now, me.pos));
+                let push = input.move_dir[0].abs() + input.move_dir[1].abs() > 0.5;
+                window.push((now, me.pos, if push { 1.0 } else { 0.0 }));
+                while window.first().is_some_and(|w| now - w.0 > 3.0) {
+                    window.remove(0);
+                }
+                let span = window.first().map(|w| now - w.0).unwrap_or(0.0);
+                let moved = window.iter().map(|w| (w.1 - me.pos).length()).fold(0.0, f32::max);
+                let pushing = window.iter().map(|w| w.2).sum::<f32>() / window.len().max(1) as f32;
+                if span > 2.7 && moved < 1.0 && pushing > 0.7 {
+                    match stuck_open.as_mut() {
+                        Some(s) => s.len = now - s.start,
+                        None => stuck_open = Some(Spell { at: me.pos, start: now - span, len: span }),
+                    }
+                } else if let Some(s) = stuck_open.take() {
+                    res.stuck.push(s);
+                }
+                if let Some(p) = meter.measure(&obs, world, res.pickups_taken.len()) {
+                    if p > res.progress + 1e-4 {
+                        res.progress = p;
+                        res.progress_at = me.pos;
+                    }
+                }
+            }
+            if step % 5 == 0 {
+                for e in obs.entities.iter().filter(|e| e.has_any(ENEMY)) {
+                    enemies_ids.insert(e.id);
+                    let d = (e.pos - me.pos).length() - e.half.max_element() - me.half.max_element();
+                    res.enemy_min_dist = Some(res.enemy_min_dist.map_or(d, |m: f32| m.min(d)));
+                }
+            }
+        }
+        if step % 60 == 0 {
+            res.total_counts.push(obs.entities.len() as u32);
+            let mut by: BTreeMap<&str, u32> = BTreeMap::new();
+            for e in &obs.entities {
+                let k = e.tags.first().map(|s| s.as_str()).unwrap_or(e.prefab.as_str());
+                *by.entry(k).or_insert(0) += 1;
+            }
+            let n = res.total_counts.len();
+            for (k, v) in by {
+                let series = res.counts.entry(k.to_string()).or_insert_with(|| vec![0; n - 1]);
+                series.resize(n - 1, 0);
+                series.push(v);
+            }
+            for series in res.counts.values_mut() {
+                series.resize(n, 0);
+            }
+        }
+        if obs.won || obs.lost {
+            res.outcome = if obs.won { Outcome::Won } else { Outcome::Lost };
+            res.message = obs.message.clone();
+            res.time = now;
+            if obs.lost {
+                res.loss_at = obs.player_ent().map(|p| p.pos);
+            }
+            break;
+        }
+        res.time = now;
+    }
+    if let Some(s) = stuck_open.take() {
+        res.stuck.push(s);
+    }
+    if res.outcome == Outcome::Won {
+        res.progress = res.progress.max(1.0);
+    }
+    res.score = obs.score;
+    res.laps = meter.laps;
+    res.enemies_seen = enemies_ids.len();
+    res.step_us_mean = if res.steps > 0 { (total_us / res.steps as f64) as f32 } else { 0.0 };
+    res.gave_up = ctx.gave_up;
+    res.jumps = ctx.jumps;
+    let mut w = sim.warnings();
+    for x in w.drain(..) {
+        if !res.warnings.contains(&x) {
+            res.warnings.push(x);
+        }
+    }
+    res
+}
+
+pub fn threads() -> usize {
+    std::env::var("PLAYSET_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16))
+}
+
+pub fn run_many(loader: &dyn Loader, world: &World, specs: &[RunSpec], threads: usize) -> Vec<RunResult> {
+    let next = AtomicUsize::new(0);
+    let out: Mutex<Vec<(usize, RunResult)>> = Mutex::new(Vec::with_capacity(specs.len()));
+    std::thread::scope(|scope| {
+        for _ in 0..threads.max(1).min(specs.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                if i >= specs.len() {
+                    break;
+                }
+                let r = run_one(loader, world, &specs[i]);
+                out.lock().unwrap().push((i, r));
+            });
+        }
+    });
+    let mut v = out.into_inner().unwrap();
+    v.sort_by_key(|x| x.0);
+    v.into_iter().map(|x| x.1).collect()
+}

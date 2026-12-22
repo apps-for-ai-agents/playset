@@ -21,3 +21,6 @@ web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
 png = "0.18"
 naga = { version = "31", features = ["wgsl-in", "glsl-out"] }
 playset-fx = { workspace = true }
+playset-mesh = { workspace = true }
+serde_json = { workspace = true }
+ttf-parser = "0.25"

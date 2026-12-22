@@ -1,5 +1,6 @@
 mod builtin;
 mod gpu;
+mod hud;
 mod prep;
 
 pub use prep::{MESH_CUBE, MESH_SHARD};
@@ -55,6 +56,10 @@ impl Renderer {
         let height = canvas.height().max(1);
         let inner = gpu::Gpu::new_canvas(canvas, width, height, opts).await?;
         Ok(Renderer { width, height, stats: FrameStats::default(), inner })
+    }
+
+    pub fn measure_text(&self, text: &str, size_px_at_1080: f32) -> [f32; 2] {
+        self.inner.measure_text(text, size_px_at_1080)
     }
 
     pub fn backend_name(&self) -> String {
