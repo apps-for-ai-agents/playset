@@ -6,7 +6,7 @@ for (const x of [-3, 3]) g.spawn("bench", { at: [x, 0, 5], rot: x < 0 ? 90 : -90
 const spots = [[10, 10], [-10, 10], [10, -10], [-10, -10]]
 for (const [x, z] of spots) {
   g.spawn("block", { at: [x * 0.5, 0.75, z], scale: [6, 1.5, 1] })
-  g.spawn("lamp", { at: [x, 0, z], tag: "interact", body: "sensor" })
+  g.spawn("lamp", { at: [x, 0, z], tag: "interact" })
 }
 let lit = 0
 g.onTouch("player", "interact", (p, lamp) => {

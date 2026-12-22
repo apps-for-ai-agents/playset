@@ -180,9 +180,11 @@ impl Core {
             let mut kart: Option<(f32, f32)> = None;
             match ai.kind {
                 AiKind::Chase | AiKind::Flee | AiKind::Follow => {
-                    if let Some((tp, _)) = self.resolve_target(&ai.target, pos) {
+                    if let Some((tp, tid)) = self.resolve_target(&ai.target, pos) {
                         let d = flat(tp - pos);
                         let dist = d.length();
+                        let reach = |e: Option<&crate::world::Entity>| e.map(|e| (e.half.x * e.scale.x).abs().max((e.half.z * e.scale.z).abs())).unwrap_or(0.0);
+                        let contact = if ai.kind == AiKind::Chase { reach(self.store.get(id)) + reach(tid.and_then(|t| self.store.get(t))) } else { 0.0 };
                         let engage = if ai.engaged { ai.range * 1.5 } else { ai.range };
                         ai.engaged = dist < engage || ai.kind == AiKind::Follow;
                         if ai.engaged {
@@ -190,7 +192,7 @@ impl Core {
                             match ai.kind {
                                 AiKind::Flee => want = -dir,
                                 _ => {
-                                    if dist > ai.stop.max(0.05) {
+                                    if dist > ai.stop.max(0.05).max(contact) {
                                         want = dir;
                                         if ai.kind == AiKind::Follow {
                                             speed *= ((dist - ai.stop) / 2.0).clamp(0.2, 1.6);

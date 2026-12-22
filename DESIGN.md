@@ -218,7 +218,7 @@ for the race. `decor` (default 1) walks the centreline every 2.4 m / density and
 (palms or trees, the odd house or hut facing the road) further out, skipping water and other parts
 of the track, so near objects stream past at speed. Land worlds default to the `golden` sky (low
 warm sun, cool ambient, warm fog, saturation 1.0), which core defines on top of the scene presets. `g.race({laps, rivals, kart, colors,
-skill, countdown, win, grid, music})` (rival skill defaults to a spread from 0.73 to 0.88) spawns AI karts and the player kart on the grid, freezes
+skill, countdown, win, grid, music})` (rival skill defaults to a spread from 0.76 to 0.9) spawns AI karts and the player kart on the grid, freezes
 driving until GO (3-2-1 banners and sfx), tracks every racer by the nearest centreline point in a
 window around the last one, counts laps by sectors (all sectors must be visited), keeps places,
 lap and best times, respawns karts that fall into water, below killY or more than three road

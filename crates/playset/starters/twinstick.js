@@ -16,7 +16,7 @@ function spawnWave() {
   wave++
   for (let i = 0; i < 2 + wave * 2; i++) {
     const a = (i / (2 + wave * 2)) * Math.PI * 2
-    g.spawn("slime", { at: [Math.cos(a) * 9, 0, Math.sin(a) * 9], tag: "enemy", ai: { type: "chase", speed: enemySpeed }, health: 2 })
+    g.spawn("slime", { at: [Math.cos(a) * 9, 0, Math.sin(a) * 9], size: 1.5, tag: "enemy", ai: { type: "chase", speed: enemySpeed }, health: 2 })
   }
   g.banner("Wave " + wave)
 }
