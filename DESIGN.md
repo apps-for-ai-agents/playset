@@ -277,6 +277,16 @@ down to 2.5 m below that footing. The player dies at `killY`, or 14 m below its 
 nothing within 200 m beneath; respawn waits 0.55 s, fades out over 0.3 s and in over 0.4 s, and
 the camera snaps to the new spot.
 
+**Shots and small targets.** A projectile against an entity with health on the other side (player
+shots against non-players, enemy shots against the player, ownerless shots against anything) is
+tested with its swept box, from where it was one step ago to where it is, against the target's
+footprint and a vertical span stretched to at least `SHOT_REACH` = 2 m (`lo = min(lo, hi - 2)`,
+`hi = max(hi, lo + 2)`). Other pairs keep the oriented box test. The twinstick robot's muzzle sits
+about 1.05 m up while firing, above the 0.68 m top of a size-1 slime, so shots flew over it: in
+the twinstick starter with size 1 slimes the expert bot won 0/8, and with size 0.6 it won 1/8.
+With the span they win 8/8 at every skill. `crates/playset-script/tests/shots.rs` fires at size
+0.6, 1 and 1.5 slimes straight ahead (each must die) and 2.2 m to the side (each must live).
+
 **Topdown never turns.** The topdown rig keeps the yaw it starts with (the player's facing at
 load, or the previous camera's yaw) and moves the eye by the same offset as the look point, so
 it pans with the target and never rotates, whatever the player aims at. Before, the yaw was read

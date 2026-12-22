@@ -17,7 +17,7 @@ g.spawn("block", { at: [0, 1, 19], size: [7, 0.5, 0.5], color: "crimson", body: 
 g.spawn("block", { at: [11, 0, 21], size: [12, 1, 8] })
 g.spawn("ramp", { at: [21, 1, 21], size: [8, 1.5, 8], rot: 90 })
 g.spawn("block", { at: [29, 1.5, 21], size: [8, 1, 8] })
-g.spawn("cylinder", { at: [29, 2.5, 21], scale: [2.5, 0.2, 2.5], color: "gold", tag: "goal" })
+g.spawn("cylinder", { at: [29, 2.5, 21], scale: [2.5, 0.2, 2.5], color: "gold", glow: 1, tag: "goal" })
 g.spawn("flag", { at: [30.5, 2.5, 23] })
 
 for (let i = 0; i < 3; i++) g.spawn("gem", { at: [0, 1.2, 15 + i * 2], tag: "pickup" })
