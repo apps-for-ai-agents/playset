@@ -11,4 +11,4 @@ notes and appends the SHA-256 checksums of every asset.
 First release.
 
 - `playset` binary for Linux x86_64, Windows x86_64, macOS arm64 and macOS x86_64.
-- `playset-web.html`, the single-file web runtime.
+- `playset export` turns a game into one self-contained web page (WebGPU with a WebGL2 fallback); the web runtime is built into every binary.
