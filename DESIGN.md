@@ -741,7 +741,13 @@ plus `Instance.emissive` (hit flashes); both feed bloom. Point lights fall off a
 `intensity / (d^2 + 1)` times a smooth window to `range`, so intensity is roughly brightness at
 1 m. Every lit surface gets world-space macro variation (low-frequency value and hue noise over
 tens of metres) plus fine grain, so a large flat plane never reads as one flat colour or shows a
-repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). `flags::WIND`
+repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). Albedos
+whose green clearly dominates (grass, leaves, terrain) are pulled toward grey and warmed toward
+olive in the shader, in proportion to how green they are, so pure palette greens such as
+`#5fae4b` render as the soft yellow-green of the island shot rather than neon; reds, blues,
+greys and skin tones are untouched. The day preset also uses a slightly warmer sun and neutral
+saturation (1.0). The ambient sky term is clamped to blue so a pink sunset zenith does not tint
+grey asphalt violet. `flags::WIND`
 sways vertices by height; `flags::UNLIT` skips lighting.
 
 Sky and fog (`sky.wgsl`, `common.wgsl`). The sky is analytic: a three-band gradient (horizon,
@@ -765,7 +771,12 @@ depth fade against the prepass, plus lit cubes and shards drawn as instances. `p
 simulates them (drag, gravity, wind, floor bounce, size and colour curves) and ships 26 presets:
 explosion, dust, sparkle, smoke, confetti, splash, fire, embers, magic, hit, coin_burst, trail,
 skid, boost, snow, rain, leaves, heal, shockwave, debris, puff, death, jump, land, pickup,
-portal. Continuous presets run as emitters (`start`, `move_emitter`, `stop`).
+portal, plus racing presets meant to be emitted every step: `drift_sparks` (tinted per drift
+tier), `boost_flame` (exhaust flame, `dir` = backwards), `speed_lines` (emit at the camera with
+`dir` = camera forward; radial streaks for speed feel), `dirt`, `exhaust` and `spark`.
+Continuous presets run as emitters (`start`, `move_emitter`, `stop`) or spawn a step's worth per
+`emit`. Streak particles are stretched along their world velocity and widened across the view
+direction, so streaks flying at the camera read as radial lines.
 
 Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
 the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.
@@ -778,7 +789,8 @@ shapes) that the font lacks. The atlas (1024x356, RLE-packed, about 270 KB) is g
 `cargo run -p playset-render --example font_atlas` and embedded. Text with `shadow: true` gets a
 dark outline and a soft drop shadow; rects are rounded with analytic anti-aliasing; bars have a
 back plate, an inset glossy fill and a soft shadow. `HudItem` sizes and offsets are pixels at a
-1080-pixel-high reference and scale with the window. `WorldText` and `WorldBar` are projected
+1080-pixel-high reference and scale with the window (`h / 1080`, but never below 0.72 when the
+width allows, so a 720p laptop window keeps readable labels; `Renderer::hud_scale()`). `WorldText` and `WorldBar` are projected
 from world positions, shrink a little with distance, fade out beyond 60 m and are drawn far to
 near. All HUD items are one vertex buffer and one draw call. `Renderer::measure_text` gives the
 size of a string for layout.
@@ -794,8 +806,13 @@ frames, showcase scenes of 60-300 instances, before the HUD pass existed):
 | fx (296 particles) | 0.79 ms | 0.45 | 0.04 | 0.02 | 0.15 | 0.09 | 0.05 |
 
 The GPU is shared with other jobs, so single runs vary by up to 4x; these are quiet-machine
-averages. The 2,000-instance plus 2,000-particle benchmark (`showcase bench`) and WebGL2 timings
-on a laptop are still to be measured.
+averages. Stress scene (`showcase --profile --frames 120 bench`: 2,026 instances of 8 prefabs,
+2,102 particles, 19 HUD items, 1080p): 1.55 ms GPU (main 0.95, shadows 0.17, prepass 0.15,
+SSAO 0.14, bloom 0.09, post 0.05, HUD 0.006), 2.7 ms wall per frame including CPU prep and a
+full device sync. The same scene on Metal (Apple M4 Max laptop, debug-opt build): 2.8 ms wall at
+1080p, 2.5 ms at 720p; Metal does not report per-pass timestamps here, so only wall time is
+given. The HUD is one draw call and costs microseconds. Smoke particles use a noise-warped
+gaussian falloff, so puffs have soft, uneven edges rather than a disc outline.
 
 Conventions: meshes are counter-clockwise front faces (the outline pass culls front faces of the
 hull); vertex and environment colours are linear; mesh ids `u32::MAX-3..=u32::MAX` are reserved
