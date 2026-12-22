@@ -35,7 +35,7 @@ impl Zone {
 impl Core {
     fn zone_of_entity(&self, id: EntityId, clear: f32) -> Option<Zone> {
         let e = self.store.get(id)?;
-        if self.ground == Some(id) {
+        if self.ground == Some(id) || e.is_scenery() {
             return None;
         }
         let c = e.world_center();

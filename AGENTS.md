@@ -224,6 +224,11 @@ g.after(3, () => g.banner("Hurry!"))
 g.off(h)                                                  // remove any handler or timer
 ```
 
+Touch works between anything that moves (controllers, AI, dynamic bodies, projectiles) and any
+tagged entity, solid or not: a static `block` tagged `"button"` fires `onTouch` when the player
+stands on it or walks into it. Two static things never touch each other. Use `body: "sensor"` for
+zones the player should pass through.
+
 Handlers run at the start of the next step, never in the middle of physics, so spawning or
 destroying inside a handler is always safe. `g.every(secs, fn, times)` stops after `times`.
 
@@ -334,7 +339,8 @@ g.onUpdate(() => {
 ```
 
 `g.ui.*` is immediate: call it every update. Anchors: `top-left`, `top`, `top-right`, `left`,
-`center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `x`, `y` offsets in pixels at 720p.
+`center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `x`, `y` offsets and `size` in pixels
+at 720p (scaled with the window).
 The score, health, lives, timer, title card and end card are drawn for you (`g.hud` toggles).
 
 ## Input

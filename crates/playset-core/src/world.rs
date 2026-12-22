@@ -236,6 +236,9 @@ impl Entity {
         let f = self.rot * Vec3::Z;
         f.x.atan2(f.z)
     }
+    pub fn is_scenery(&self) -> bool {
+        self.decor || matches!(self.prefab.as_str(), "track" | "track_wall" | "curb" | "start_line" | "terrain" | "ground")
+    }
     pub fn forward(&self) -> Vec3 {
         self.rot * Vec3::Z
     }

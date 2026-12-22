@@ -108,6 +108,22 @@ impl Core {
             f.fade = [0.02, 0.02, 0.05, self.fade_a.max(f.fade[3])];
         }
         self.build_hud(&mut f.hud, 0.0);
+        const K: f32 = 1.5;
+        for h in f.hud.iter_mut() {
+            match h {
+                playset_scene::HudItem::Text { offset, size, .. } => {
+                    *offset = [offset[0] * K, offset[1] * K];
+                    *size *= K;
+                }
+                playset_scene::HudItem::Rect { offset, size, radius, .. } | playset_scene::HudItem::Bar { offset, size, radius, .. } => {
+                    *offset = [offset[0] * K, offset[1] * K];
+                    *size = [size[0] * K, size[1] * K];
+                    *radius *= K;
+                }
+                playset_scene::HudItem::WorldText { size, .. } => *size *= K,
+                playset_scene::HudItem::WorldBar { .. } => {}
+            }
+        }
         f
     }
 }
