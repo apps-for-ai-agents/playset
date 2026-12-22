@@ -61,7 +61,7 @@ fn agx(c: vec3<f32>, sat: f32, power: f32) -> vec3<f32> {
 fn neutral(c_in: vec3<f32>) -> vec3<f32> {
     var c = c_in;
     let start = 0.8 - 0.04;
-    let desat = 0.15;
+    let desat = 0.04;
     let x = min(c.r, min(c.g, c.b));
     var offset = 0.04;
     if (x < 0.08) {
@@ -79,6 +79,22 @@ fn neutral(c_in: vec3<f32>) -> vec3<f32> {
     return mix(c, vec3<f32>(new_peak), gg);
 }
 
+fn sat_knee(pc: vec3<f32>) -> vec3<f32> {
+    let mx = max(pc.r, max(pc.g, pc.b));
+    let mn = min(pc.r, min(pc.g, pc.b));
+    if (mx < 1e-4) {
+        return pc;
+    }
+    let s = (mx - mn) / mx;
+    let knee = 0.7;
+    if (s <= knee) {
+        return pc;
+    }
+    let t = (s - knee) / (1.0 - knee);
+    let s2 = knee + (1.0 - knee) * 0.5 * t * (2.0 - t);
+    return vec3<f32>(mx) - (vec3<f32>(mx) - pc) * (s2 / s);
+}
+
 fn aces(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
     let b = 0.03;
@@ -92,6 +108,12 @@ fn to_srgb(c: vec3<f32>) -> vec3<f32> {
     let lo = c * 12.92;
     let hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
     return select(hi, lo, c <= vec3<f32>(0.0031308));
+}
+
+fn from_srgb(c: vec3<f32>) -> vec3<f32> {
+    let lo = c / 12.92;
+    let hi = pow((max(c, vec3<f32>(0.0)) + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(hi, lo, c <= vec3<f32>(0.04045));
 }
 
 fn hash12p(p: vec2<f32>) -> f32 {
@@ -134,6 +156,7 @@ fn fs_post(in: FullOut) -> @location(0) vec4<f32> {
     let vig = 1.0 - vignette * smoothstep(0.45, 1.15, r) * 0.9;
     c = c * vig;
     c = mix(c, pp.fade.rgb, clamp(pp.fade.a, 0.0, 1.0));
+    c = from_srgb(sat_knee(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)))));
     if (pp.opts.x > 0.5) {
         c = to_srgb(c);
     }

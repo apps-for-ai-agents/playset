@@ -907,6 +907,9 @@ Frame, in order (`render(&Frame)`):
 5. Main pass, 4x MSAA into Rgba16Float: opaque meshes, inverted-hull outlines (`flags::OUTLINE`
    or `env.outline`; hull normals are smoothed per position so hard-edged meshes outline
    cleanly), sky behind everything, water, transparent meshes, particles. Resolved to HDR.
+   When the frame has glass (`flags::GLASS`), the pass stops after water, the resolved HDR is
+   copied to a scene texture, and a second pass (same MSAA colour and depth, loaded) draws the
+   glass, then transparent meshes and particles. Frames without glass keep the single pass.
 6. Bloom: 6-level mip chain, 13-tap downsample with Karis average and a soft threshold on the
    first level, tent upsample added back up the chain.
 7. Post: exposure, tone mapping, grading (saturation, contrast as an S-curve, warmth), vignette,
@@ -918,7 +921,9 @@ specular from `Vertex.mat` (roughness, metallic), optional toon ramp (`env.toon`
 hemisphere from the sky colours with a cool tint: the up-facing part leans to the zenith colour,
 so shadows read cool against a warm sun, as in A Short Hike or Tiny Glade at sunset. A small sky
 reflection and a rim term keep dark sides readable. Emissive is `Vertex.mat[2]` (windows, lamps)
-plus `Instance.emissive` (hit flashes); both feed bloom. Point lights fall off as
+plus `Instance.emissive` (`glow` in scripts, hit flashes); both feed bloom. Instance glow takes
+the hue of the albedo scaled to full brightness, so a gold pad glows gold and a cyan gem glows
+cyan; only an albedo pushed above 1 (the hit flash raises the tint to 2.5) glows toward white. Point lights fall off as
 `intensity / (d^2 + 1)` times a smooth window to `range`, so intensity is roughly brightness at
 1 m. Every lit surface gets world-space macro variation (low-frequency value and hue noise over
 tens of metres) plus fine grain, so a large flat plane never reads as one flat colour or shows a
@@ -928,7 +933,11 @@ olive in the shader, in proportion to how green they are, so pure palette greens
 `#5fae4b` render as the soft yellow-green of the island shot rather than neon; reds, blues,
 greys and skin tones are untouched. The day preset also uses a slightly warmer sun and neutral
 saturation (1.0). The ambient sky term is clamped to blue so a pink sunset zenith does not tint
-grey asphalt violet. `flags::WIND`
+grey asphalt violet. When the camera looks steeply down (topdown, twinstick, high follow
+cameras; from about 33 degrees below the horizon, fully at 53), the sun used for shading and
+shadows is lifted to at least 50 degrees elevation, with 15 % less intensity and 10 % more sky
+fill, so a low golden-hour sun does not cover the play area in long shadows. The sky still uses
+the scene's own sun. `flags::WIND`
 sways vertices by height; `flags::UNLIT` skips lighting.
 
 Sky and fog (`sky.wgsl`, `common.wgsl`). The sky is analytic: a three-band gradient (horizon,
@@ -961,7 +970,24 @@ direction, so streaks flying at the camera read as radial lines.
 
 Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
 the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.
-AgX and ACES stay available in `RenderOptions::tonemap`.
+AgX and ACES stay available in `RenderOptions::tonemap`. The Neutral highlight desaturation is
+lowered to 0.04 (Khronos uses 0.15), so glowing colours keep their hue and only far
+over-exposed highlights drift to white. After grading, a saturation knee in sRGB space keeps
+the hue and the brightest channel and eases HSV saturation above 0.7 toward a ceiling of 0.85:
+an agent's `#b04a2c` canyon rock under a sunset stays terracotta instead of reaching pure red,
+and saturated blues and greens stop at the same ceiling.
+
+Glass (`fs_glass`, `glass: true` in scripts, `flags::GLASS`). The surface is treated as a ball
+lens around the point one bounding radius behind it: the view ray refracts in (IOR 1.5), crosses
+the chord, refracts out, and lands on the scene behind at the depth found in the prepass; that
+point is projected and the copied scene is sampled there, so a marble shows the world inverted
+and magnified. The transmitted light is tinted by the albedo hue, more strongly through the
+thicker middle (Beer-Lambert style), and dimmed by Fresnel. Added on top: sky reflection by
+Fresnel, a sharp sun highlight that respects shadows, a faint albedo rim and a soft glint on the
+side away from the sun. Samples that would land on something in front of the glass fall back to
+the straight-through pixel. Glass casts a normal shadow, is not in the prepass (so SSAO and
+soft particles see through it), and works on WebGL2 (`tests/gl_backend.rs` checks a green wall
+shows through a glass cube on Vulkan and on GL).
 
 HUD (`hud.rs`, `hud.wgsl`). Text is one signed-distance-field atlas of Fredoka (SIL Open Font
 License 1.1, `assets/fonts/OFL.txt`; variable font baked at weight 600) with Latin-1, common

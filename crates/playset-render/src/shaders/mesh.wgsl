@@ -123,8 +123,71 @@ fn shade(albedo_in: vec3<f32>, n_in: vec3<f32>, world: vec3<f32>, mat: vec4<f32>
         col = col + (dcol * pd + pspec) * lt.color_int.rgb * lt.color_int.w * att;
     }
     let em = mat.z * 3.0;
-    col = col + albedo * em + (albedo * 0.5 + vec3<f32>(0.5)) * emissive_inst * 2.0;
+    col = col + albedo * em + glow_color(albedo) * emissive_inst * 2.0;
     return col;
+}
+
+fn glow_color(albedo: vec3<f32>) -> vec3<f32> {
+    let mx = max(albedo.r, max(albedo.g, albedo.b));
+    let hue = albedo / max(mx, 0.02);
+    return mix(hue * 0.9 + vec3<f32>(0.1), vec3<f32>(1.0), clamp(mx - 1.0, 0.0, 1.0));
+}
+
+@fragment
+fn fs_glass(in: VOut) -> @location(0) vec4<f32> {
+    let v = normalize(g.cam_pos.xyz - in.world);
+    var n = normalize(in.normal);
+    if (dot(n, v) < 0.0) {
+        n = -n;
+    }
+    let ndv = clamp(dot(n, v), 0.0, 1.0);
+    let base = in.color.rgb;
+    let mx = max(base.r, max(base.g, base.b));
+    let hue = mix(vec3<f32>(1.0), base / max(mx, 0.02), 0.6);
+    let rad = max(in.extra.z, 0.05);
+    let cen = in.world - n * rad;
+    let ior = 1.5;
+    let d1 = refract(-v, n, 1.0 / ior);
+    let t = max(-2.0 * dot(in.world - cen, d1), 0.0);
+    let p2 = in.world + d1 * t;
+    let n2 = normalize(p2 - cen);
+    var d2 = refract(d1, -n2, ior);
+    if (dot(d2, d2) < 1e-4) {
+        d2 = reflect(d1, -n2);
+    }
+    let here = in.clip.xy * g.screen.zw;
+    let back_d = linear_scene_depth(vec2<i32>(in.clip.xy));
+    let s = clamp(back_d - view_depth_of(p2), 0.3, 40.0);
+    let q = p2 + d2 * s;
+    let cq = g.view_proj * vec4<f32>(q, 1.0);
+    var uv = here;
+    if (cq.w > 0.01) {
+        uv = clamp(vec2<f32>(cq.x / cq.w * 0.5 + 0.5, 0.5 - cq.y / cq.w * 0.5), vec2<f32>(0.002), vec2<f32>(0.998));
+        let pix = vec2<i32>(uv * g.screen.xy);
+        if (linear_scene_depth(pix) < view_depth_of(in.world) - 0.05) {
+            uv = here;
+        }
+    }
+    let behind = textureSampleLevel(scene_tex, lin_samp, uv, 0.0).rgb;
+    let path = t / (2.0 * rad);
+    let tint = pow(hue, vec3<f32>(0.6 + 1.2 * path)) * (0.82 + 0.15 * min(mx, 1.0));
+    let fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+    let edge = pow(1.0 - ndv, 2.0);
+    let r = reflect(-v, n);
+    let env = sky_base(normalize(vec3<f32>(r.x, max(r.y, -0.2), r.z)));
+    let l = g.sun_dir.xyz;
+    let h = normalize(v + l);
+    let ndh = max(dot(n, h), 0.0);
+    let ndl = max(dot(n, l), 0.0);
+    let shadow = sun_shadow(in.world, n, in.clip.xy);
+    let sun_e = g.sun_color.rgb * g.sun_dir.w;
+    let spec = min(pow(ndh, 900.0) * 60.0 + pow(ndh, 90.0) * 1.2, 40.0) * ndl * shadow;
+    var col = behind * tint * (1.0 - fres) * (1.0 - 0.3 * edge);
+    col = col + env * fres * 0.9 + sun_e * spec * 0.25;
+    col = col + base * edge * hemi_ambient(n) * 0.3;
+    col = col + hue * sun_e * pow(max(dot(n, -l), 0.0), 3.0) * 0.08 * shadow;
+    col = col + glow_color(base) * in.extra.x * 1.2;
+    return vec4<f32>(apply_fog(col, in.world), 1.0);
 }
 
 @fragment

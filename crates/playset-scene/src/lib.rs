@@ -51,6 +51,8 @@ pub mod flags {
     pub const OUTLINE: u32 = 8;
     pub const WIND: u32 = 16;
     pub const WATER: u32 = 32;
+    pub const FLAT: u32 = 64;
+    pub const GLASS: u32 = 128;
     pub const DEFAULT: u32 = CAST_SHADOW | RECEIVE_SHADOW;
 }
 

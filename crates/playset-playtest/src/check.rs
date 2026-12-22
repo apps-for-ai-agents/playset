@@ -20,7 +20,7 @@ pub const AIS: &[&str] = &["chase", "patrol", "wander", "path", "turret", "racer
 pub const SPAWN_OPTS: &[&str] = &[
     "at", "pos", "color", "colour", "scale", "size", "rot", "rotation", "yaw", "tag", "tags", "control", "ai", "body", "mass", "data", "speed", "jump",
     "health", "static", "sensor", "params", "target", "path", "range", "emissive", "shadow", "name", "friction", "bounce", "gravity", "label", "parent",
-    "radius", "height", "width", "depth", "length", "kind", "variant", "seed", "flip", "spin", "bob", "glow", "light", "text", "solid", "trigger",
+    "radius", "height", "width", "depth", "length", "kind", "variant", "seed", "flip", "spin", "bob", "glow", "light", "text", "solid", "trigger", "glass",
 ];
 
 pub fn edit_distance(a: &str, b: &str) -> usize {
