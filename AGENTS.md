@@ -163,6 +163,8 @@ best lap, position and speed, respawns karts that fall into water or leave the t
 sparks, boost flames, engine and skid sounds, and ends with a win or lose card that shows the
 place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
 
+Boost pads: `g.race({ ..., boosts: 6 })` (or `g.track({ boosts: [0.2, 0.55] })`, lap fractions) lays glowing chevron pads on the centreline, turned along the track, on the straightest stretch near each spot; any kart that drives over one gets a boost with flames, a whoosh and a camera kick. Don't build your own from discs.
+
 `g.track` shapes: `oval`, `circle`, `figure8`, `bean`, `square`, `island`, or `points: [[x, z], ...]`.
 By default a track is 9.5 m wide with low barriers, a dirt verge and dense roadside decoration
 (`decor: false` turns it off, `decor: 2` doubles it). On land (`terrain`) the sky defaults to `golden`.

@@ -26,6 +26,7 @@ pub(crate) struct Kart {
     steer: f32,
     throttle: f32,
     wall_hit: f32,
+    wall_normal: Vec3,
     just_jumped: bool,
     just_landed: bool,
     knock_t: f32,
@@ -61,6 +62,7 @@ impl Kart {
             steer: 0.0,
             throttle: 0.0,
             wall_hit: 0.0,
+            wall_normal: Vec3::ZERO,
             just_jumped: false,
             just_landed: false,
             knock_t: 0.0,
@@ -105,6 +107,7 @@ impl Kart {
             drift_level: self.drift_level,
             drift_dir: self.drift_dir,
             wall_hit: self.wall_hit,
+            wall_normal: self.wall_normal,
             surface: self.surface,
             throttle: self.throttle,
             ..Default::default()
@@ -273,11 +276,12 @@ impl Kart {
 
     pub fn post_step(&mut self, w: &mut PhysicsWorld, id: u32, _dt: f32) {
         self.wall_hit = 0.0;
+        self.wall_normal = Vec3::ZERO;
         let Some(center) = w.collider_center(id) else { return };
         let mut best: Option<(f32, Vec3)> = None;
         for (p, _) in w.wall_contacts(id) {
-            let Some(n) = (center - p).try_normalize() else { continue };
-            if n.y > 0.55 {
+            let Some(n) = horizontal(center - p).try_normalize() else { continue };
+            if (center - p).normalize_or_zero().y > 0.55 {
                 continue;
             }
             let vin = self.pre_v.dot(n);
@@ -285,29 +289,59 @@ impl Kart {
                 best = Some((vin, n));
             }
         }
-        let Some((vin, n)) = best else { return };
-        if vin > -0.8 {
+        let Some((_, n)) = best else { return };
+        self.wall_normal = n;
+        let ph = horizontal(self.pre_v);
+        let vy = self.pre_v.y;
+        let sp = ph.length();
+        let f = yaw_dir(self.heading);
+        let tg = {
+            let t = Vec3::new(-n.z, 0.0, n.x);
+            if t.dot(f) >= 0.0 { t } else { -t }
+        };
+        let into = -f.dot(n);
+        let vin = ph.dot(n);
+        let t = &self.t;
+        let pinned = sp < 3.0 && self.throttle > 0.1 && into > 0.2;
+        if vin > -0.8 && into < 0.4 && !pinned {
+            self.wall_hit = (-vin).max(0.0);
             return;
         }
-        let mut v = self.pre_v - n * vin * (1.0 + self.t.wall_bounce);
-        let vy = v.y;
-        let frac = (-vin / horizontal(self.pre_v).length().max(1e-3)).clamp(0.0, 1.0);
-        v = horizontal(v) * (1.0 - (1.0 - self.t.wall_speed_keep) * frac) + Vec3::Y * vy;
-        self.wall_hit = -vin;
-        if -vin > 4.0 && self.drifting {
-            self.drifting = false;
-            self.drift_level = 0;
-            self.drift_charge = 0.0;
-        }
-        let pv = horizontal(self.pre_v).length();
-        if pv > 1.0 && -vin < 0.6 * pv {
-            let tang = horizontal(v).try_normalize();
-            if let Some(tg) = tang {
-                let f = yaw_dir(self.heading);
-                let ty = if f.dot(tg) >= 0.0 { yaw_of(tg) } else { yaw_of(-tg) };
-                self.heading = wrap_angle(self.heading + wrap_angle(ty - self.heading) * 0.35);
+        let mut v = ph;
+        if vin < 0.0 {
+            self.wall_hit = -vin;
+            let sin_in = (-vin / sp.max(1e-3)).clamp(0.0, 1.0);
+            let along = ph.dot(tg);
+            if sin_in < t.wall_glance && along > 0.0 {
+                let keep = 1.0 - (1.0 - t.wall_speed_keep) * sin_in * sin_in;
+                v = tg * along * keep + n * (-vin * t.wall_bounce * 0.3).min(1.5);
+            } else {
+                v = ph - n * vin * (1.0 + t.wall_bounce);
+                v = v * (1.0 - (1.0 - t.wall_speed_keep) * sin_in);
+            }
+            if -vin > 4.0 && self.drifting {
+                self.drifting = false;
+                self.drift_level = 0;
+                self.drift_charge = 0.0;
             }
         }
+        if into > 0.0 {
+            let ang = into.clamp(0.0, 1.0).asin();
+            let steep = ang > t.wall_glance.asin();
+            let k = if steep { 0.3 } else { 0.75 };
+            let ty = yaw_of(tg);
+            let d = wrap_angle(ty - self.heading);
+            self.heading = wrap_angle(self.heading + d * k);
+            if !steep {
+                let fwd = yaw_dir(self.heading);
+                let s = v.length();
+                let along = v.dot(tg).max(0.0);
+                if along > 0.5 && s > 0.5 {
+                    v = (fwd * along + n * v.dot(n).max(0.0)).normalize_or_zero() * s;
+                }
+            }
+        }
+        let v = v + Vec3::Y * vy;
         if let Some(rb) = w.entries.get(&id).and_then(|e| w.rw.bodies.get_mut(e.handle)) {
             rb.set_linvel(rv(v), true);
         }

@@ -1,5 +1,5 @@
 g.title("Pocket Circuit", { goal: "Win the two-lap race" })
 g.world({ terrain: "island" })
 g.track({ size: 45 })
-g.race({ laps: 2, rivals: 3 })
+g.race({ laps: 2, rivals: 3, boosts: 4 })
 g.scatter(["palm", "tree", "bush", "rock"], { count: 160 })

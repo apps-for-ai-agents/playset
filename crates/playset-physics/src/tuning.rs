@@ -102,6 +102,7 @@ pub struct KartTuning {
     pub offroad_drag: f32,
     pub wall_bounce: f32,
     pub wall_speed_keep: f32,
+    pub wall_glance: f32,
     pub gravity_scale: f32,
     pub tilt_rate: f32,
 }
@@ -137,6 +138,7 @@ impl KartTuning {
             offroad_drag: 14.0,
             wall_bounce: 0.35,
             wall_speed_keep: 0.7,
+            wall_glance: 0.85,
             gravity_scale: 2.0,
             tilt_rate: 12.0,
         }
@@ -346,7 +348,7 @@ impl Tuning {
                 t,
                 name,
                 value,
-                [top_speed, accel, turn, radius, reverse_speed, brake, coast_drag, grip, drift_grip, air_grip, min_turn_speed, high_speed_turn, drift_turn_in, drift_turn_mid, drift_turn_out, drift_min_speed, drift_angle_deg, hop_speed, boost_speed, boost_accel, boost_pad_time, offroad_speed, offroad_drag, wall_bounce, wall_speed_keep, gravity_scale, tilt_rate],
+                [top_speed, accel, turn, radius, reverse_speed, brake, coast_drag, grip, drift_grip, air_grip, min_turn_speed, high_speed_turn, drift_turn_in, drift_turn_mid, drift_turn_out, drift_min_speed, drift_angle_deg, hop_speed, boost_speed, boost_accel, boost_pad_time, offroad_speed, offroad_drag, wall_bounce, wall_speed_keep, wall_glance, gravity_scale, tilt_rate],
                 [],
                 [drift]
             ),

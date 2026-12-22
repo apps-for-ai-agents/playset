@@ -175,6 +175,7 @@ pub struct ControllerState {
     pub invulnerable: bool,
     pub air_jumps_left: u8,
     pub wall_hit: f32,
+    pub wall_normal: Vec3,
     pub surface: Surface,
     pub on_platform: bool,
     pub skidding: bool,

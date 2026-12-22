@@ -242,3 +242,67 @@ fn kart_drifts_with_alt_too() {
     run(&mut w, id, 1, inp(Vec3::Z, false, false));
     assert!(!st(&w, id).drifting && st(&w, id).boost > 0.0);
 }
+
+struct WallRun {
+    keep: f32,
+    along_after: Option<f32>,
+    bounced: bool,
+    stalled: f32,
+}
+
+fn hit_wall_at(deg: f32) -> WallRun {
+    let mut w = flat();
+    ground(&mut w, Vec3::new(6.0, 0.0, -50.0), Vec3::new(7.0, 2.0, 300.0));
+    let id = w.add_controller(kart(), Vec3::ZERO, 0.0);
+    run(&mut w, id, 150, inp(Vec3::Z, false, false));
+    let p = pos(&w, id);
+    let v0 = st(&w, id).speed;
+    let yaw = deg.to_radians();
+    w.set_pose(id, Vec3::new(6.0 - 0.9 - 2.5 * yaw.sin(), p.y, p.z), glam::Quat::from_rotation_y(yaw));
+    w.set_velocity(id, Vec3::new(yaw.sin(), 0.0, yaw.cos()) * v0);
+    let mut hit: Option<u32> = None;
+    let mut out = WallRun { keep: f32::MAX, along_after: None, bounced: false, stalled: 0.0 };
+    for i in 0..240u32 {
+        w.drive(id, &inp(Vec3::Z, false, false));
+        w.step(STEP);
+        let s = st(&w, id);
+        let v = w.velocity(id).unwrap();
+        if hit.is_none() && s.wall_normal != Vec3::ZERO {
+            hit = Some(i);
+        }
+        let Some(h) = hit else { continue };
+        let t = (i - h) as f32 * STEP;
+        let hs = Vec3::new(v.x, 0.0, v.z).length();
+        if t <= 1.0 {
+            out.keep = out.keep.min(hs / v0);
+        }
+        if v.x < -1.0 {
+            out.bounced = true;
+        }
+        if hs < 1.5 {
+            out.stalled += STEP;
+        }
+        if out.along_after.is_none() && s.facing.abs() < 12f32.to_radians() && v.z > 0.6 * v0 {
+            out.along_after = Some(t);
+        }
+        assert!(pos(&w, id).x < 6.0, "{deg} degrees: the kart went through the wall");
+    }
+    assert!(hit.is_some(), "{deg} degrees: never reached the wall");
+    out
+}
+
+#[test]
+fn kart_glances_off_barriers() {
+    for deg in [20.0f32, 40.0, 70.0] {
+        let r = hit_wall_at(deg);
+        println!("{deg} degrees: lowest speed {:.0}% of the speed before, driving along after {:?} s, bounced {}, stalled {:.2} s", r.keep * 100.0, r.along_after, r.bounced, r.stalled);
+        if deg < 60.0 {
+            assert!(r.keep >= 0.6, "{deg} degrees: kept only {:.0}% of the speed", r.keep * 100.0);
+            assert!(r.along_after.is_some_and(|t| t <= 1.0), "{deg} degrees: not driving along the wall within 1 s ({:?})", r.along_after);
+        } else {
+            assert!(r.bounced, "{deg} degrees: did not bounce back");
+            assert!(r.along_after.is_some_and(|t| t <= 1.0), "{deg} degrees: pinned to the wall ({:?})", r.along_after);
+        }
+        assert!(r.stalled < 0.3, "{deg} degrees: stalled for {:.2} s", r.stalled);
+    }
+}
