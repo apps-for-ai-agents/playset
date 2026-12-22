@@ -25,6 +25,7 @@ pub struct Racer {
     pub lane: f32,
     pub stuck: f32,
     pub reverse: f32,
+    pub off_road: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -188,6 +189,7 @@ impl Core {
                 r.last_good = best;
             }
             r.idx = best;
+            r.off_road = off > track.width * 0.5 + 0.6;
             let spd = e.ctrl_state.speed.abs();
             if race.started && r.finished.is_none() && spd < 1.5 && r.reverse <= 0.0 {
                 r.stuck += dt;
@@ -298,9 +300,11 @@ impl Core {
             .filter(|e| e.ctrl == Some(CtrlKind::Kart) && !e.dead)
             .map(|e| (e.id, e.pos, e.forward(), e.ctrl_state, e.ai.is_none() && self.has_tag_name(e, "player")))
             .collect();
+        let top = 24.0f32;
         for (id, pos, fwd, st, player) in karts {
             let right = fwd.cross(Vec3::Y);
             let rear = pos - fwd * 0.9 + Vec3::Y * 0.15;
+            let off_road = self.race.as_ref().and_then(|r| r.racers.iter().find(|x| x.id == id)).map(|x| x.off_road).unwrap_or(false);
             if st.drifting && st.grounded && st.speed > 6.0 {
                 let col = match st.drift_level {
                     0 => [0.85, 0.85, 0.85],
@@ -308,15 +312,33 @@ impl Core {
                     2 => [1.0, 0.6, 0.15],
                     _ => [0.85, 0.35, 1.0],
                 };
-                if self.rng.f32() < 0.6 {
-                    for s in [-0.6f32, 0.6] {
-                        let opts = playset_fx::EmitOpts { color: Some(col), scale: 0.45, count: Some(2), dir: Some(-fwd + Vec3::Y * 0.4) };
-                        self.fx.emit("hit", rear + right * s, &opts);
-                    }
+                for s in [-1.0f32, 1.0] {
+                    let opts = playset_fx::EmitOpts { color: Some(col), scale: 1.0, count: None, dir: Some(-fwd + Vec3::Y * 0.45 + right * 0.25 * s) };
+                    self.fx.emit("drift_sparks", rear + right * 0.6 * s, &opts);
                 }
                 if self.rng.f32() < 0.25 {
                     self.fx_at("skid", rear, None, 0.6);
                 }
+            }
+            if st.boost > 0.05 {
+                for s in [-1.0f32, 1.0] {
+                    let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: None, dir: Some(-fwd) };
+                    self.fx.emit("boost_flame", pos - fwd * 1.05 + Vec3::Y * 0.42 + right * 0.16 * s, &opts);
+                }
+            }
+            if off_road && st.grounded && st.speed.abs() > 4.0 {
+                let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: None, dir: Some(-fwd + Vec3::Y * 0.6) };
+                self.fx.emit("dirt", rear, &opts);
+            }
+            if st.grounded && st.speed.abs() < 2.0 && self.rng.f32() < 0.12 {
+                let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: Some(1), dir: Some(-fwd + Vec3::Y * 0.3) };
+                self.fx.emit("exhaust", pos - fwd * 1.0 + Vec3::Y * 0.35 + right * 0.16, &opts);
+            }
+            if player && (st.speed.abs() > top * 0.85 || st.boost > 0.05) {
+                let cam = &self.cam;
+                let cf = (cam.look - cam.eye).normalize_or(fwd);
+                let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: None, dir: Some(cf) };
+                self.fx.emit("speed_lines", cam.eye, &opts);
             }
             let prev_boost = self.store.get(id).map(|e| e.prev_boost).unwrap_or(0.0);
             if st.boost > 0.05 && prev_boost <= 0.05 {
@@ -325,9 +347,6 @@ impl Core {
                     self.sfx("boost", 0.9, 1.0, 0.0);
                     self.shake(0.12);
                 }
-            }
-            if st.boost > 0.05 && self.rng.f32() < 0.5 {
-                self.fx_at("trail", rear, Some([1.0, 0.55, 0.2]), 0.7);
             }
             if let Some(e) = self.store.get_mut(id) {
                 e.prev_boost = st.boost;

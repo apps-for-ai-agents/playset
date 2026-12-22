@@ -259,6 +259,105 @@ impl Core {
         Ok(out)
     }
 
+    pub fn trackside(&mut self, density: f32, edge: f32) -> Result<usize, String> {
+        let Some(t) = self.track.as_ref() else { return Ok(0) };
+        let mut c: Vec<Vec2> = t.centreline.iter().map(|p| Vec2::new(p[0], p[2])).collect();
+        if t.closed && !c.is_empty() {
+            c.push(c[0]);
+        }
+        let island = self.terrain.as_ref().is_some_and(|t| t.style == "island");
+        let small: Vec<(&str, f32)> = vec![("bush", 4.0), ("grass", 5.0), ("flowers", 3.0), ("rock", 1.6), ("rock_flat", 1.0), ("tyres", 0.7), ("traffic_cone", 0.25), ("sign", 0.15)];
+        let tall: Vec<(&str, f32)> = if island {
+            vec![("palm", 3.0), ("tree", 1.2), ("bush", 1.0), ("house", 0.18), ("hut", 0.22)]
+        } else {
+            vec![("tree", 2.0), ("pine", 1.5), ("birch", 0.8), ("bush", 1.0), ("house", 0.18), ("barn", 0.1)]
+        };
+        let seg_len: Vec<f32> = c.windows(2).map(|w| w[0].distance(w[1])).collect();
+        let total: f32 = seg_len.iter().sum();
+        let dist_to_track = |p: Vec2| -> f32 {
+            let mut best = f32::MAX;
+            for w in c.windows(2) {
+                let ab = w[1] - w[0];
+                let k = ((p - w[0]).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                best = best.min(p.distance(w[0] + ab * k));
+            }
+            best
+        };
+        let mut rng = crate::rng::Rng::new(self.seed ^ 0x7ac5_51de);
+        let pick = |rng: &mut crate::rng::Rng, list: &[(&str, f32)]| -> String {
+            let tot: f32 = list.iter().map(|x| x.1).sum();
+            let mut r = rng.f32() * tot;
+            for (n, w) in list {
+                if r < *w {
+                    return n.to_string();
+                }
+                r -= w;
+            }
+            list[0].0.to_string()
+        };
+        let water = self.terrain.as_ref().and_then(|t| t.water);
+        let mut placed: Vec<(Vec2, f32)> = Vec::new();
+        let step = (2.4 / density.max(0.05)).max(0.4);
+        let mut s = 0.0;
+        let mut seg = 0usize;
+        let mut acc = 0.0;
+        let mut n = 0usize;
+        while s < total {
+            while seg + 1 < seg_len.len() && acc + seg_len[seg] < s {
+                acc += seg_len[seg];
+                seg += 1;
+            }
+            let k = ((s - acc) / seg_len[seg].max(1e-6)).clamp(0.0, 1.0);
+            let base = c[seg].lerp(c[seg + 1], k);
+            let dir = (c[seg + 1] - c[seg]).normalize_or(Vec2::X);
+            let left = Vec2::new(-dir.y, dir.x);
+            for side in [1.0f32, -1.0] {
+                if rng.f32() > 0.85 {
+                    continue;
+                }
+                let is_tall = rng.f32() < 0.22;
+                let name = if is_tall { pick(&mut rng, &tall) } else { pick(&mut rng, &small) };
+                let big = matches!(name.as_str(), "house" | "hut" | "barn");
+                let near = edge + if big { 7.0 } else if is_tall { 2.6 } else { 0.4 };
+                let u = rng.f32();
+                let d = near + u * u * if is_tall { 14.0 } else { 9.0 };
+                let along = (rng.f32() - 0.5) * step;
+                let p = base + left * side * d + dir * along;
+                let r = if big { 4.5 } else if is_tall { 1.2 } else { 0.5 };
+                if dist_to_track(p) < near - 0.3 {
+                    continue;
+                }
+                if placed.iter().any(|(q, qr)| q.distance(p) < (qr + r) * 0.8) {
+                    continue;
+                }
+                let gy = self.ground_at(p.x, p.y);
+                if let Some(w) = water {
+                    if gy < w + 0.35 {
+                        continue;
+                    }
+                }
+                let yaw = if big { (-(left * side)).x.atan2((-(left * side)).y).to_degrees() } else { rng.range(0.0, 360.0) };
+                let sc = rng.range(0.85, 1.25);
+                let so = vec![
+                    ("at".to_string(), Val::List(vec![Val::from(p.x), Val::from(gy), Val::from(p.y)])),
+                    ("rot".to_string(), Val::from(yaw)),
+                    ("scale".to_string(), Val::from(sc)),
+                    ("body".to_string(), Val::Str("none".into())),
+                    ("seed".to_string(), Val::Num((rng.next_u64() % 3) as f64)),
+                    ("tags".to_string(), Val::List(vec![Val::Str("decor".into())])),
+                ];
+                let id = self.spawn(&name, &Val::Map(so))?;
+                if let Some(e) = self.store.get_mut(id) {
+                    e.decor = true;
+                }
+                placed.push((p, r));
+                n += 1;
+            }
+            s += step;
+        }
+        Ok(n)
+    }
+
     pub fn play_extent(&self) -> f32 {
         let mut m: f32 = 20.0;
         for e in self.store.iter() {

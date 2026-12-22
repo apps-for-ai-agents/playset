@@ -1,4 +1,4 @@
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Vec3};
 use std::rc::Rc;
 
 use playset_mesh::AnimState;
