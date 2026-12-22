@@ -287,6 +287,9 @@ pub trait Sim {
     fn static_overlap(&self, _center: Vec3, _half: Vec3) -> Vec<u32> {
         Vec::new()
     }
+    fn shape_points(&self, _id: u32) -> Vec<Vec3> {
+        Vec::new()
+    }
     fn capabilities(&self, ctrl: &ControllerDesc, body_height: f32) -> crate::world::Caps {
         crate::world::measured_caps(ctrl, self.gravity(), body_height)
     }
@@ -510,6 +513,45 @@ impl Sim for GameSim {
     }
     fn sample_tops(&self, id: u32, lo: Vec3, hi: Vec3, nx: usize, nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
         Some(self.game.with_core(|c| sample_tops(c, id, lo, hi, nx, nz)))
+    }
+    fn shape_points(&self, id: u32) -> Vec<Vec3> {
+        self.game.with_core(|c| {
+            let eid = playset_core::world::EntityId(id);
+            let Some(e) = c.store.get(eid) else { return Vec::new() };
+            if !e.visible {
+                return Vec::new();
+            }
+            let world = c.world_matrix(eid);
+            let anim = playset_mesh::AnimState {
+                time: c.time + e.bob_phase,
+                speed: if e.ctrl.is_some() { e.ctrl_state.speed } else { Vec3::new(e.vel.x, 0.0, e.vel.z).length() },
+                vertical_speed: e.vel.y,
+                grounded: e.ctrl_state.grounded || e.ctrl.is_none(),
+                turn: e.turn,
+                action: e.action,
+                distance: e.anim_dist,
+            };
+            let mut posed: Vec<(*const playset_core::world::Skel, Vec<glam::Mat4>)> = Vec::new();
+            let mut out = Vec::new();
+            for p in &e.visual {
+                let pm = match &p.skel {
+                    None => glam::Mat4::IDENTITY,
+                    Some(s) if !s.animated => s.rest.get(p.idx).copied().unwrap_or(glam::Mat4::IDENTITY),
+                    Some(s) => {
+                        let ptr = std::rc::Rc::as_ptr(s);
+                        if !posed.iter().any(|(q, _)| *q == ptr) {
+                            posed.push((ptr, s.prefab.pose(&anim)));
+                        }
+                        posed.iter().find(|(q, _)| *q == ptr).and_then(|(_, v)| v.get(p.idx).copied()).unwrap_or(glam::Mat4::IDENTITY)
+                    }
+                };
+                let Some((_, mesh)) = c.meshes.all.iter().find(|(m, _)| *m == p.mesh) else { continue };
+                let m = world * p.local * pm;
+                let step = (mesh.vertices.len() / 200).max(1);
+                out.extend(mesh.vertices.iter().step_by(step).map(|v| m.transform_point3(Vec3::from(v.pos))));
+            }
+            out
+        })
     }
     fn static_overlap(&self, center: Vec3, half: Vec3) -> Vec<u32> {
         self.game.with_core(|c| {

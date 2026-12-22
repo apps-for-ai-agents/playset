@@ -1296,7 +1296,8 @@ Each finding has a severity (error, warning, info), a code, a message with coord
 numbers, the evidence (which runs, seeds, skills) and a fix. Codes: `script_error`, `nan`,
 `no_player`, `no_goal`, `unbeatable`, `too_hard`, `too_easy`, `unreachable`, `never_taken`,
 `stuck`, `fell_out`, `falls_here`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
-`impossible_corner`, `entity_leak`, `slow_step`, plus the static `check` codes.
+`impossible_corner`, `entity_leak`, `slow_step`, `camera_far`, `camera_close`, plus the static
+`check` codes.
 
 Fixes are computed where possible. A tunable declared with `g.tune` is swept over its range
 (coarse grid, then bisection) with novice and expert runs, and the report names the value that
@@ -1304,6 +1305,37 @@ puts novice in 40-80 % and expert at 90 % or more. For an unreachable target the
 with larger physics overrides (jump height, speed), bisected, and the report says the smallest
 value at which a bot actually takes it. Otherwise the fix names the entity, its spawn line and
 the geometric change (for example "lower it by 1.5 m").
+
+#### Framing: camera_far and camera_close
+
+`framing.rs` measures how tall the player and the enemies look in the game camera. The height is
+the vertical extent, as a fraction of the view height, of the entity's real mesh vertices posed the
+way the renderer poses them (world matrix, part transform, skeleton pose from the same animation
+state), projected with the frame camera (perspective or orthographic). Without mesh access (the mock
+sim) it falls back to the eight corners of the entity box, which overstates a character seen from
+above by about 2x because the box adds height and depth. Only enemies within 1.5 times the
+camera-to-player distance count, so a far slime down a follow camera's corridor is not "too small".
+
+`check` stands still for 3 s after its first 75 steps and takes the median of samples every 15
+steps; `playtest` samples the main bot runs every 60 steps after the first second. Thresholds: the
+player under 1/14 of the view or the median enemy under 1/25 is `camera_far`; the player over 1/3
+is `camera_close`. Sizes are reported in pixels of a 720 px view.
+
+The fix is measured, not guessed. The `g.camera.<rig>(...)` call is found in the source; its
+height and distance (or the measured eye offset when the script leaves them at the default) are
+scaled by the size ratio, the game is loaded with a line-1 prefix that wraps that `g.camera` method
+to force the new values, the player is measured again after 1.5 s idle, and up to two secant steps
+bring it within 8 % of the goal (1/10 for the player, larger when enemies would stay under 1/18;
+1/5 for a close camera). The fix is the rewritten call with the other options kept, for example
+`line 12: g.camera.topdown(player, { height: 10, distance: 4 })  (now height 22, distance 8.5;
+measured with that camera: the robot 70 px, 1/10 of the view, skeletons about 1/10)`. Scaling
+both keeps the camera pitch. A `g.camera.fixed` eye gets a distance to move it, an orthographic
+view a new view height, a game without a camera call an estimated `g.camera.<rig>` line. When the
+player is fine and only enemies are small, the fix is a `size:` on the enemy's spawn line instead.
+
+`shot` appends the same measure for the game camera to its summary line, for example `game
+camera: robot 34 px tall (1/21 of the view), skeletons 39 px (1/19, 2 in view): camera_far (robot
+under 1/14), playset check gives the camera fix`.
 
 #### Media
 

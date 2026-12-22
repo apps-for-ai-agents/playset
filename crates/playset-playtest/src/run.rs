@@ -103,6 +103,14 @@ pub struct RunResult {
     pub launch: Option<(f32, Vec3, f32, Option<f32>)>,
     #[serde(default)]
     pub edge_falls: Vec<EdgeFall>,
+    #[serde(default)]
+    pub frame_player: Vec<f32>,
+    #[serde(default)]
+    pub frame_enemy: Vec<f32>,
+    #[serde(skip)]
+    pub frame_cam: Option<playset_scene::Camera>,
+    #[serde(default)]
+    pub frame_names: (Option<String>, Option<String>),
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -235,6 +243,10 @@ impl RunResult {
             frozen_time: 0.0,
             falls: Vec::new(),
             edge_falls: Vec::new(),
+            frame_player: Vec::new(),
+            frame_enemy: Vec::new(),
+            frame_cam: None,
+            frame_names: (None, None),
             boosts: 0,
             camera: Vec::new(),
             launch: None,
@@ -590,6 +602,25 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 ground_vel = me.vel;
                 fell_since = None;
                 edge_open = false;
+            }
+            if step % 60 == 30 && !frozen && now > 1.0 {
+                if let Some(fr) = crate::framing::measure(&obs, Some(sim.as_ref())) {
+                    if let Some(p) = fr.player {
+                        res.frame_player.push(p);
+                        if res.frame_cam.is_none() {
+                            res.frame_cam = obs.camera.clone();
+                        }
+                    }
+                    if res.frame_enemy.len() < 400 {
+                        res.frame_enemy.extend(fr.enemies.iter().take(16));
+                    }
+                    if res.frame_names.0.is_none() {
+                        res.frame_names.0 = fr.player_name.clone();
+                    }
+                    if res.frame_names.1.is_none() {
+                        res.frame_names.1 = fr.enemy_name.clone();
+                    }
+                }
             }
             if step % 3 == 0 {
                 if let Some(c) = obs.camera.clone() {

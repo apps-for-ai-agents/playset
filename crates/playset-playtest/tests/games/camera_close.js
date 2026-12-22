@@ -1,0 +1,6 @@
+g.title("Close Walk", { goal: "Reach the flag" })
+g.world({ sky: "day", ground: "grass" })
+const hero = g.spawn("hero", { at: [0, 0, 0], control: "platformer", tag: "player" })
+g.camera.follow(hero, { distance: 1.6, height: 0.9 })
+g.spawn("flag", { at: [0, 0, 14], tag: "goal" })
+hero.onTouch("goal", () => g.win("Made it"))
