@@ -12,7 +12,7 @@ fn wheel(m: &mut Model, name: &str, at: Vec3, r: f32, w: f32, rim: Vec3) {
     m.add(cylinder(r * 0.22, w * 0.98, 6).centered(), x, Look::flat(shade(rim, 0.7)).metal(0.6).rough(0.3));
     for k in 0..4 {
         let a = 45.0 + k as f32 * 90.0;
-        m.add(cube(v3(0.02, r * 0.5, r * 0.12)), Xf::atv(at + v3(out * w * 0.44, 0.0, 0.0)).rx(a).t(0.0, r * 0.25, 0.0), Look::flat(shade(rim, 0.6)).no_occ());
+        m.add(cube(v3(0.02, r * 0.5, r * 0.12)), Xf::atv(at + v3(out * w * 0.44, 0.0, 0.0)).rx(a).tl(0.0, r * 0.25, 0.0), Look::flat(shade(rim, 0.6)).no_occ());
     }
 }
 
@@ -242,7 +242,7 @@ pub fn boat(cx: &mut Ctx) -> Prefab {
     m.add(cylinder(0.05, 0.55, 6), Xf::at(0.0, 0.08, -1.98), Look::flat(c(pal::METAL)).metal(0.6));
     m.part("prop", v3(0.0, 0.14, -2.02));
     for k in 0..3 {
-        m.add(cube(v3(0.07, 0.2, 0.02)), Xf::at(0.0, 0.14, -2.02).rz(k as f32 * 120.0).t(0.0, 0.1, 0.0), Look::flat(c(pal::GOLD)).metal(0.8));
+        m.add(cube(v3(0.07, 0.2, 0.02)), Xf::at(0.0, 0.14, -2.02).rz(k as f32 * 120.0).tl(0.0, 0.1, 0.0), Look::flat(c(pal::GOLD)).metal(0.8));
     }
     m.socket("waterline", v3(0.0, 0.3, 0.0));
     m.anim.wheel_radius = 0.3;

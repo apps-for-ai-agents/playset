@@ -47,6 +47,7 @@ fn budget(category: &str, name: &str) -> usize {
         ("vehicle", _) => 2_600,
         ("building", _) => 4_500,
         ("nature", "tree" | "pine" | "palm" | "birch" | "dead_tree") => 400,
+        ("nature", "floating_island") => 2_000,
         ("nature", _) => 600,
         ("primitive", _) => 600,
         (_, "checkpoint" | "well" | "portal") => 1_600,
@@ -88,7 +89,7 @@ fn every_prefab_builds_with_outward_faces_and_budget() {
 #[test]
 fn props_sit_on_the_ground() {
     for i in prefab_info() {
-        if matches!(i.name, "marble" | "ball" | "cloud" | "water" | "composite" | "plane" | "sphere" | "capsule" | "torus" | "coin" | "gem" | "heart" | "key" | "star" | "ghost" | "bat" | "spaceship" | "plane_vehicle" | "soil" | "golf_hole" | "boat" | "creep" | "bridge" | "cliff" | "mountain" | "carrot") {
+        if matches!(i.name, "marble" | "ball" | "cloud" | "water" | "composite" | "plane" | "sphere" | "capsule" | "torus" | "coin" | "gem" | "heart" | "key" | "star" | "ghost" | "bat" | "spaceship" | "plane_vehicle" | "soil" | "golf_hole" | "boat" | "creep" | "bridge" | "cliff" | "mountain" | "carrot" | "floating_island") {
             continue;
         }
         let p = prefab(i.name, &Params::new()).unwrap();

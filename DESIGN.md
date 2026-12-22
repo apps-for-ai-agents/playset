@@ -534,7 +534,7 @@ and cache by `(name, params)`.
 - Every prefab takes `seed` (variation in shape, colour shifts, leaf count, rock jag), `color` (main
   colour) and `size` (a number for uniform scale or `[x,y,z]`). Same seed, same mesh.
 - Triangle budgets, enforced by tests: props 50 to 700, trees under 400, characters under 1,500,
-  vehicles under 2,600, buildings under 4,500.
+  vehicles under 2,600, buildings under 4,500, floating islands under 2,000.
 
 **Look.** One warm palette (`prefabs/pal.rs`): saturated but not neon greens and woods, off-white
 walls, red, blue and purple roofs, gold for pickups. Flat-shaded faces get a per-face brightness and
@@ -560,6 +560,24 @@ rig falls back to `time * speed`. `AnimParams` per prefab hold `stride`, `wheel_
 | Spinner | spin (about Y), rotor (about Z), prop, orbit | steady spin with a gentle bob |
 | Bobber | body | squash and stretch from vertical_speed and `action` |
 | Swayer | crown, sway, cloth | wind sway |
+
+**Animal heroes.** `fox`, `cat`, `dog`, `bunny`, `frog`, `bear`, `penguin`, `duck`, `pig` and
+`panda` are player-grade Biped characters on one shared chibi base (`prefabs/animals.rs`): head
+radius about 0.36 m on a 0.73 m pear body, so the head is about half the 1.3 m height; legs pivot
+at the hips (y 0.30), arms at the shoulders (y 0.60), head at the neck (y 0.69), tail at the rump.
+Each species changes only what reads from a chase camera: ear shape (tall tipped, small pointed,
+floppy, long, round, none), tail (bushy white-tipped, S-curve, cotton, curl, feathers), two-tone
+fur split by face normal (belly, muzzle, face mask) and feet. Eyes are glossy dark ovals with an
+emissive highlight; frog eyes sit on top of the head. All take `color` (main fur or skin) and
+`belly` (second colour); panda takes `accent` for the black. 860 to 1,400 triangles, stride 0.55 m,
+capsule collider 1.3 m by 0.3 m. They read at 1/8 of frame height from behind and from 3/4.
+
+**Floating island.** `floating_island` (alias `island`) has its pivot at the centre of the grass
+top (y = 0) and hangs below it: a grass disc with a noisy rim and a grass lip, then earth and rock
+bands that narrow to an off-centre point, with rock lumps, sometimes a second spike, hanging roots
+and loose floating pebbles. `radius` (default 3) sets the width and `depth` (default radius × 1.0
+to 1.6 by seed) the height of the underside. With `decor` on (default) a radius of 1.8 or more
+usually grows a tree or pine on top, plus rocks, bushes and grass tufts. Collider hint is convex.
 
 Mechanism parts work on any rig and follow `action` (0..1): `lid` opens (chest), `door` swings
 (door; -1..1 picks the direction), `cap` presses (button), `top` extends (spring), `recoil` kicks
@@ -606,7 +624,7 @@ prefab:
   a small magenta box. The model is one merged mesh per part with baked AO across all parts, so a
   40-part composite costs one draw per animated part, not 40 instances.
 
-**Prefab list** (104 names, 75 aliases). `seed`, `color` and `size` apply to every prefab.
+**Prefab list** (115 names, 93 aliases). `seed`, `color` and `size` apply to every prefab.
 
 **primitive** (12)
 
@@ -625,7 +643,7 @@ prefab:
 | `water` | water surface (renderer animates it) | size [x,_,z], cells, color |
 | `composite` | model built from JSON parts [{shape, size, at, rot, color, part}] or embedded prefabs | parts, rig, collider, color, scale |
 
-**nature** (19)
+**nature** (20)
 
 | name | what | params |
 |---|---|---|
@@ -647,6 +665,7 @@ prefab:
 | `stump` | tree stump | seed, color |
 | `cloud` | puffy cloud | seed, color |
 | `mountain` | distant mountain with snow cap | seed, color, snow |
+| `floating_island` | floating island: grass top with an irregular rim, rocky underside tapering to a point, hanging roots; pivot at the centre of the grass rim (top is y=0) | seed, color (grass), earth, rock, radius, depth, decor |
 | `cactus` | saguaro cactus | seed, color |
 
 **prop** (22)
@@ -707,10 +726,20 @@ prefab:
 | `barn` | red barn | color |
 | `market_stall` | market stall with striped awning | color |
 
-**character** (11)
+**character** (21)
 
 | name | what | params |
 |---|---|---|
+| `fox` | chibi fox hero with bushy white-tipped tail (Biped) | color (fur), belly |
+| `cat` | chibi cat hero with curled tail and whiskers (Biped) | color (fur), belly |
+| `dog` | chibi puppy hero with floppy ears and red collar (Biped) | color (fur), belly |
+| `bunny` | chibi bunny hero with long ears (Biped) | color (fur), belly |
+| `frog` | chibi frog hero with big eyes on top (Biped) | color (skin), belly |
+| `bear` | chibi bear hero with round ears (Biped) | color (fur), belly |
+| `penguin` | chibi penguin hero with flipper arms (Biped) | color (back), belly |
+| `duck` | chibi duckling hero with wing arms (Biped) | color (feathers), belly |
+| `pig` | chibi pig hero with snout and curly tail (Biped) | color (skin), belly |
+| `panda` | chibi panda hero (Biped) | color (white fur), accent (black fur) |
 | `hero` | chibi hero (Biped) | color (tunic), hair, skin |
 | `knight` | armoured knight with sword and shield (Biped) | color (plume/cloth) |
 | `robot` | friendly robot (Biped) | color |
@@ -767,7 +796,7 @@ prefab:
 | `domino` | domino tile standing up | color, seed |
 | `plank` | wooden plank | color, length |
 
-Aliases: model→composite, custom→composite, compound→composite, box→block, cube→block, bevel_box→rounded_block, wedge→ramp, ball_primitive→sphere, oak→tree, round_tree→tree, tree_round→tree, fir→pine, pine_tree→pine, spruce→pine, palm_tree→palm, birch_tree→birch, bare_tree→dead_tree, stone→rock, rock_round→rock, slab→rock_flat, spire→rock_tall, cliff_chunk→cliff, grass_tuft→grass, flower→flowers, toadstool→mushroom, box_crate→crate, treasure→chest, goal_flag→flag, arch→checkpoint, start→checkpoint, finish→checkpoint, signpost→sign, lamp_post→lamp, streetlight→lamp, spring_pad→spring, jump_pad→spring, bounce_pad→spring, spike→spikes, trap→spikes, switch→button, teleporter→portal, bullseye→target, cone_traffic→traffic_cone, tyre_stack→tyres, tires→tyres, tire_stack→tyres, cottage→house, townhouse→house_tall, player→hero, character→hero, enemy→slime, blob→slime, boss→golem, go_kart→kart, racer→kart, pickup_truck→truck, airplane→plane_vehicle, aeroplane→plane_vehicle, ship→spaceship, rocket→spaceship, ufo→spaceship, football→ball, soccer_ball→ball, pin→bowling_pin, hole→golf_hole, board→plank, crop→wheat, archer_tower→tower_arrow, cannon_tower→tower_cannon, mage_tower→tower_magic, minion→creep, dirt→soil, stall→market_stall, wall→castle_wall, keep→castle_tower.
+Aliases: island→floating_island, sky_island→floating_island, floating_platform→floating_island, kitten→cat, kitty→cat, puppy→dog, doggo→dog, rabbit→bunny, hare→bunny, bunny_rabbit→bunny, toad→frog, teddy→bear, teddy_bear→bear, duckling→duck, piggy→pig, piglet→pig, panda_bear→panda, little_fox→fox, model→composite, custom→composite, compound→composite, box→block, cube→block, bevel_box→rounded_block, wedge→ramp, ball_primitive→sphere, oak→tree, round_tree→tree, tree_round→tree, fir→pine, pine_tree→pine, spruce→pine, palm_tree→palm, birch_tree→birch, bare_tree→dead_tree, stone→rock, rock_round→rock, slab→rock_flat, spire→rock_tall, cliff_chunk→cliff, grass_tuft→grass, flower→flowers, toadstool→mushroom, box_crate→crate, treasure→chest, goal_flag→flag, arch→checkpoint, start→checkpoint, finish→checkpoint, signpost→sign, lamp_post→lamp, streetlight→lamp, spring_pad→spring, jump_pad→spring, bounce_pad→spring, spike→spikes, trap→spikes, switch→button, teleporter→portal, bullseye→target, cone_traffic→traffic_cone, tyre_stack→tyres, tires→tyres, tire_stack→tyres, cottage→house, townhouse→house_tall, player→hero, character→hero, enemy→slime, blob→slime, boss→golem, go_kart→kart, racer→kart, pickup_truck→truck, airplane→plane_vehicle, aeroplane→plane_vehicle, ship→spaceship, rocket→spaceship, ufo→spaceship, football→ball, soccer_ball→ball, pin→bowling_pin, hole→golf_hole, board→plank, crop→wheat, archer_tower→tower_arrow, cannon_tower→tower_cannon, mage_tower→tower_magic, minion→creep, dirt→soil, stall→market_stall, wall→castle_wall, keep→castle_tower.
 
 **Previews and tests.** `cargo run -p playset-mesh --example sheet -- --out DIR [--mode
 prefabs|seeds|poses] [--only names,categories] [--size 320] [--params JSON]` renders each prefab

@@ -5,6 +5,7 @@ pub(crate) use crate::{ColliderHint, Prefab, PrefabInfo, Rig};
 pub(crate) use glam::{Vec2, Vec3};
 pub(crate) use playset_scene::flags;
 
+mod animals;
 mod buildings;
 mod characters;
 mod kits;
@@ -81,6 +82,7 @@ registry! {
     "stump" "nature" nature::stump, "tree stump", "seed, color";
     "cloud" "nature" nature::cloud, "puffy cloud", "seed, color";
     "mountain" "nature" nature::mountain, "distant mountain with snow cap", "seed, color, snow";
+    "floating_island" "nature" nature::floating_island, "floating island: grass top with an irregular rim, rocky underside tapering to a point, hanging roots; pivot at the centre of the grass rim (top is y=0)", "seed, color (grass), earth, rock, radius, depth, decor";
     "cactus" "nature" nature::cactus, "saguaro cactus", "seed, color";
     "crate" "prop" props::crate_, "wooden crate", "seed, color";
     "barrel" "prop" props::barrel, "wooden barrel", "seed, color";
@@ -120,6 +122,16 @@ registry! {
     "bridge" "building" buildings::bridge, "arched wooden bridge along z", "color, length";
     "barn" "building" buildings::barn, "red barn", "color";
     "market_stall" "building" buildings::market_stall, "market stall with striped awning", "color";
+    "fox" "character" animals::fox, "chibi fox hero with bushy white-tipped tail (Biped)", "color (fur), belly";
+    "cat" "character" animals::cat, "chibi cat hero with curled tail and whiskers (Biped)", "color (fur), belly";
+    "dog" "character" animals::dog, "chibi puppy hero with floppy ears and red collar (Biped)", "color (fur), belly";
+    "bunny" "character" animals::bunny, "chibi bunny hero with long ears (Biped)", "color (fur), belly";
+    "frog" "character" animals::frog, "chibi frog hero with big eyes on top (Biped)", "color (skin), belly";
+    "bear" "character" animals::bear, "chibi bear hero with round ears (Biped)", "color (fur), belly";
+    "penguin" "character" animals::penguin, "chibi penguin hero with flipper arms (Biped)", "color (back), belly";
+    "duck" "character" animals::duck, "chibi duckling hero with wing arms (Biped)", "color (feathers), belly";
+    "pig" "character" animals::pig, "chibi pig hero with snout and curly tail (Biped)", "color (skin), belly";
+    "panda" "character" animals::panda, "chibi panda hero (Biped)", "color (white fur), accent (black fur)";
     "hero" "character" characters::hero, "chibi hero (Biped)", "color (tunic), hair, skin";
     "knight" "character" characters::knight, "armoured knight with sword and shield (Biped)", "color (plume/cloth)";
     "robot" "character" characters::robot, "friendly robot (Biped)", "color";
@@ -158,6 +170,24 @@ registry! {
 }
 
 pub static ALIASES: &[(&str, &str)] = &[
+    ("island", "floating_island"),
+    ("sky_island", "floating_island"),
+    ("floating_platform", "floating_island"),
+    ("kitten", "cat"),
+    ("kitty", "cat"),
+    ("puppy", "dog"),
+    ("doggo", "dog"),
+    ("rabbit", "bunny"),
+    ("hare", "bunny"),
+    ("bunny_rabbit", "bunny"),
+    ("toad", "frog"),
+    ("teddy", "bear"),
+    ("teddy_bear", "bear"),
+    ("duckling", "duck"),
+    ("piggy", "pig"),
+    ("piglet", "pig"),
+    ("panda_bear", "panda"),
+    ("little_fox", "fox"),
     ("model", "composite"),
     ("custom", "composite"),
     ("compound", "composite"),
