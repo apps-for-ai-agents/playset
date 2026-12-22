@@ -41,7 +41,7 @@ pub fn sample_spline(pts: &[Vec3], closed: bool, spacing: f32) -> Vec<Vec3> {
     out
 }
 
-pub const TRACK_SHAPES: &[&str] = &["oval", "circle", "figure8", "bean", "square"];
+pub const TRACK_SHAPES: &[&str] = &["oval", "circle", "figure8", "bean", "square", "island"];
 
 fn shape_points(name: &str, size: f32) -> Option<Vec<Vec3>> {
     let mut v = Vec::new();
@@ -119,11 +119,13 @@ impl Core {
         let closed = o.bool(&["closed", "loop"]).unwrap_or(true);
         let walls = o.bool(&["walls", "wall"]).unwrap_or(true);
         let y0 = o.num_or(&["y", "height"], 0.0)?;
-        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#4a4d57").unwrap());
+        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#6e6a70").unwrap());
         let wall_c = o.color(&["wallColor"])?.unwrap_or(playset_scene::parse_color("#f4f4f2").unwrap());
+        let _ = &wall_c;
         let curb_a = playset_scene::parse_color("#e5484d").unwrap();
         let curb_b = playset_scene::parse_color("#f4f4f2").unwrap();
         let ctrl: Vec<Vec3> = match o.take(&["points", "path", "shape"]) {
+            Some(Val::Str(s)) if s == "island" && self.terrain.is_some() => self.island_ring(14),
             Some(Val::Str(s)) => shape_points(s, size).ok_or_else(|| format!("g.track: unknown shape \"{s}\".{} Shapes: {}, or give points: [[x, z], ...].", did_you_mean(s, TRACK_SHAPES.iter().copied()), TRACK_SHAPES.join(", ")))?,
             Some(Val::List(l)) => {
                 let mut v = Vec::new();
@@ -133,6 +135,7 @@ impl Core {
                 v
             }
             Some(other) => return Err(format!("g.track: 'points' must be a shape name or a list of [x, z] points, got {}.", other.describe())),
+            None if self.terrain.as_ref().is_some_and(|t| t.style == "island") => self.island_ring(14),
             None => shape_points("oval", size).unwrap(),
         };
         o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points"])?;
@@ -140,8 +143,28 @@ impl Core {
             return Err("g.track: needs at least 3 points.".into());
         }
         let ctrl: Vec<Vec3> = ctrl.iter().map(|p| Vec3::new(p.x, p.y + y0, p.z)).collect();
-        let c = sample_spline(&ctrl, closed, 2.0);
+        let mut c = sample_spline(&ctrl, closed, 2.0);
         let n = c.len();
+        if let Some(t) = &self.terrain {
+            let raw: Vec<f32> = c.iter().map(|p| t.height(p.x, p.z)).collect();
+            let floor = t.water.map(|w| w + 0.9).unwrap_or(f32::NEG_INFINITY);
+            let win = 10i32;
+            for i in 0..n {
+                let mut s = 0.0;
+                let mut k = 0.0;
+                for d in -win..=win {
+                    let j = if closed { (i as i32 + d).rem_euclid(n as i32) as usize } else { (i as i32 + d).clamp(0, n as i32 - 1) as usize };
+                    s += raw[j];
+                    k += 1.0;
+                }
+                c[i].y = (s / k).max(floor) + y0 + 0.05;
+            }
+            let path: Vec<Vec3> = if closed { c.iter().copied().chain(std::iter::once(c[0])).collect() } else { c.clone() };
+            if let Some(tm) = self.terrain.as_mut() {
+                tm.flatten_path(&path, width * 0.5 + 2.4, 9.0);
+            }
+            self.build_terrain();
+        }
         let tangent = |i: usize| -> Vec3 {
             let a = if closed { c[(i + n - 1) % n] } else { c[i.saturating_sub(1)] };
             let b = if closed { c[(i + 1) % n] } else { c[(i + 1).min(n - 1)] };
@@ -169,7 +192,9 @@ impl Core {
             kb.quad_flat(a + li * (hw + cw) + ch, b + lj * (hw + cw) + ch, b + lj * hw + ch, a + li * hw + ch);
             kb.quad_flat(a - li * hw + ch, b - lj * hw + ch, b - lj * (hw + cw) + ch, a - li * (hw + cw) + ch);
             if walls {
-                let wh = Vec3::Y * 1.1;
+                let wc = if (i / 3) % 2 == 0 { wall_c } else { curb_a };
+                wb.color = [wc[0], wc[1], wc[2], 1.0];
+                let wh = Vec3::Y * 0.75;
                 let off = hw + cw + 0.4;
                 for side in [1.0f32, -1.0] {
                     let pa = a + li * off * side;
@@ -215,6 +240,7 @@ impl Core {
         let ncp = 8.min(n);
         let cps: Vec<Vec3> = (0..ncp).map(|k| c[k * n / ncp]).collect();
         let start_yaw = t0.x.atan2(t0.z);
+        self.track_yaw = start_yaw;
         self.track = Some(TrackInfo {
             centreline: c.iter().map(|p| (*p).into()).collect(),
             width,
@@ -224,12 +250,15 @@ impl Core {
         });
         self.lap_state = crate::track::LapState::default();
         let mut grid = Vec::new();
+        let mut grid_v = Vec::new();
         for k in 0..8 {
             let row = (k / 2) as f32;
             let side = if k % 2 == 0 { -1.0 } else { 1.0 };
             let p = c[0] - t0 * (4.0 + row * 4.5) + l0 * side * hw * 0.42 + Vec3::Y * 0.6;
+            grid_v.push(p);
             grid.push(Val::from(p));
         }
+        self.track_grid = grid_v;
         let _ = Quat::IDENTITY;
         Ok(Val::map(vec![
             ("id", Val::from(road_id.0)),
@@ -286,7 +315,7 @@ impl Core {
             for h in &hs {
                 self.emit(*h, lap as f64, lap_t as f64, 0.0);
             }
-            self.sfx("lap", 0.8, 1.0, 0.0);
+            self.sfx("checkpoint", 0.8, 1.0, 0.0);
             if let Some(total) = self.laps_to_win {
                 if lap >= total {
                     if hs.is_empty() {

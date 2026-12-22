@@ -362,6 +362,7 @@
       if (o && o.data && typeof o.data === "object") e.data = o.data;
       return e;
     },
+    race(o) { const r = call(OP.race, opts(o, "g.race")); return { player: E(r.player), rivals: r.rivals.map(E) }; },
     scatter(names, o) { return call(OP.scatter, N(names), opts(o, "g.scatter")).map(E); },
     model(name, parts) { call(OP.model, String(name), N(parts)); return name; },
     find(tag, near) { return E(call(OP.find, String(tag), near === undefined ? null : V(near))); },

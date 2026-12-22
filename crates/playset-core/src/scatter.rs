@@ -210,6 +210,13 @@ impl Core {
             }
             let variant = (rng.next_u64() % 3) as f64;
             let gy = y.unwrap_or_else(|| self.ground_at(p.x, p.y));
+            if y.is_none() {
+                if let Some(w) = self.terrain.as_ref().and_then(|t| t.water) {
+                    if gy < w + 0.35 {
+                        continue;
+                    }
+                }
+            }
             let mut so = vec![
                 ("at".to_string(), Val::List(vec![Val::from(p.x), Val::from(gy), Val::from(p.y)])),
                 ("rot".to_string(), Val::from(rng.range(0.0, 360.0))),
@@ -330,7 +337,4 @@ impl Core {
         Ok(())
     }
 
-    pub fn terrain_height(&self, _x: f32, _z: f32) -> Option<f32> {
-        None
-    }
 }

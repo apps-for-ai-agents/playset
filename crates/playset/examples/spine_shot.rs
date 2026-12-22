@@ -55,7 +55,8 @@ fn main() {
     let max = *frames.iter().max().unwrap_or(&0);
     for f in 0..=max {
         if f > 0 {
-            if let Err(e) = game.step(&input_at(&script, f)) {
+            let inp = if script == "BOT" { game.bot_input().and_then(|r| r.ok()).unwrap_or_default() } else { input_at(&script, f) };
+            if let Err(e) = game.step(&inp) {
                 println!("STEP ERROR {e}");
             }
         }
