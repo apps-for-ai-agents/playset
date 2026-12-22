@@ -315,7 +315,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         let now = obs.time;
         for ev in &obs.events {
             match ev {
-                Event::Score { .. } | Event::Hit { .. } | Event::Died { .. } | Event::Checkpoint { .. } | Event::Interact { .. } => last_event_t = now,
+                Event::Score { .. } | Event::Hit { .. } | Event::Died { .. } | Event::Checkpoint { .. } | Event::Interact { .. } | Event::Lap { .. } => last_event_t = now,
                 Event::Destroyed { id } => {
                     if alive_pickups.remove(id) {
                         res.pickups_taken.push(*id);

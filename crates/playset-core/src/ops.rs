@@ -93,6 +93,7 @@ ops! {
     "rand" => op_rand,
     "names" => op_list_names,
     "scatter" => op_scatter,
+    "race" => op_race,
     "light" => op_light,
 }
 
@@ -188,7 +189,7 @@ fn op_goal(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 
 pub const WORLD_OPTS: &[&str] = &[
     "sky", "fog", "ground", "groundSize", "water", "gravity", "killY", "bloom", "outline", "toon", "exposure", "saturation", "contrast", "sun", "ambient", "clouds",
-    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance", "backdrop",
+    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance", "backdrop", "terrain",
 ];
 
 fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
@@ -281,10 +282,49 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         c.kill_y = Some(k);
     }
     let gsize = o.num_or(&["groundSize", "size"], 240.0)?;
-    let ground = o.take(&["ground", "floor"]).cloned();
+    let mut ground = o.take(&["ground", "floor"]).cloned();
     let backdrop = o.take(&["backdrop"]).cloned();
+    let mut terrain = o.take(&["terrain"]).cloned();
     o.finish(WORLD_OPTS)?;
+    if let Some(Val::Str(gs)) = &ground {
+        if crate::terrain::TERRAIN_STYLES.contains(&gs.as_str()) && gs != "flat" {
+            terrain = Some(Val::Str(gs.clone()));
+            ground = None;
+        }
+    }
     c.ground_size = gsize;
+    if let Some(tv) = &terrain {
+        let style = match tv {
+            Val::Str(s) => s.clone(),
+            Val::Bool(true) => "hills".to_string(),
+            Val::Bool(false) | Val::Nil => String::new(),
+            v => return Err(format!("g.world: 'terrain' is one of {}, got {}.", crate::terrain::TERRAIN_STYLES.join(", "), v.describe())),
+        };
+        if !style.is_empty() {
+            if !crate::terrain::TERRAIN_STYLES.contains(&style.as_str()) {
+                return Err(format!("g.world: unknown terrain \"{style}\".{} Terrains: {}.", did_you_mean(&style, crate::terrain::TERRAIN_STYLES.iter().copied()), crate::terrain::TERRAIN_STYLES.join(", ")));
+            }
+            if let Some(gid) = c.ground.take() {
+                c.destroy(gid);
+            }
+            let size = if style == "island" { gsize.max(480.0) } else { gsize.max(300.0) };
+            c.ground_size = size;
+            let t = crate::terrain::Terrain::new(&style, size, (size / 3.0).round().clamp(64.0, 200.0) as usize, c.seed);
+            if let Some(w) = t.water {
+                c.env.water_level = Some(w);
+            }
+            c.terrain = Some(t);
+            c.build_terrain();
+            let bstyle = match &backdrop {
+                Some(Val::Str(s)) => s.clone(),
+                Some(Val::Bool(true)) => "mountains".to_string(),
+                None if style != "island" => "hills".to_string(),
+                _ => "none".to_string(),
+            };
+            c.backdrop(&bstyle)?;
+            return Ok(Val::Nil);
+        }
+    }
     let gcolor = match &ground {
         Some(Val::Bool(false)) => None,
         None | Some(Val::Bool(true)) => Some(c.env.ground),
@@ -867,8 +907,8 @@ fn op_game_get(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         "dt" => Val::from(c.sim_dt),
         "state" => Val::from(c.state.name()),
         "timeLeft" => Val::from(c.countdown.map(|e| (e - c.time).max(0.0))),
-        "lap" => Val::from(c.lap_state.laps + 1),
-        "place" => Val::from(c.race_place()),
+        "lap" => Val::from(c.racer_info().map(|r| r.0).unwrap_or(c.lap_state.laps + 1)),
+        "place" => Val::from(c.racer_info().map(|r| r.2).unwrap_or_else(|| c.race_place())),
         "checkpoints" => Val::from(c.checkpoints),
         "click" => Val::from(c.click_point),
         "player" => Val::from(c.player_id().map(|p| p.0)),
@@ -1012,8 +1052,29 @@ fn audio_opts(v: &Val) -> (f32, f32, f32) {
     (v.get("volume").and_then(Val::f32).unwrap_or(0.8), v.get("pitch").and_then(Val::f32).unwrap_or(1.0), v.get("pan").and_then(Val::f32).unwrap_or(0.0))
 }
 
+const SFX_ALIASES: &[(&str, &str)] = &[
+    ("doublejump", "double_jump"), ("smallexplosion", "small_explosion"), ("explode", "explosion"), ("boom", "explosion"), ("pickup_coin", "coin"),
+    ("collect", "pickup"), ("item", "pickup"), ("power_up", "powerup"), ("damage", "hurt"), ("die", "death"), ("gameover", "lose"), ("game_over", "lose"),
+    ("victory", "win"), ("fanfare", "win"), ("fire", "shoot"), ("blaster", "shoot"), ("pew", "laser"), ("hover", "ui_hover"), ("confirm", "select"),
+    ("cancel", "back"), ("beep", "countdown"), ("start", "go"), ("spell", "magic"), ("sparkle", "magic"), ("treasure", "chest"), ("place_block", "place"),
+    ("pour", "water_pour"), ("water", "splash"), ("sword", "swing"), ("slash", "swing"), ("arrow", "bow"), ("kill", "enemy_die"), ("levelup", "level_up"),
+    ("deny", "error"), ("denied", "error"), ("buzz", "error"), ("bubble", "pop"), ("dash_whoosh", "dash"), ("stomp", "boing"), ("lap", "checkpoint"),
+];
+
+const MUSIC_ALIASES: &[(&str, &str)] = &[
+    ("happy", "upbeat"), ("pop", "upbeat"), ("adventure", "upbeat"), ("chip", "chiptune"), ("8bit", "chiptune"), ("retro", "chiptune"), ("arcade", "chiptune"),
+    ("lo_fi", "lofi"), ("chill", "lofi"), ("race", "racing"), ("action", "racing"), ("suspense", "tense"), ("stealth", "tense"), ("heroic", "epic"),
+    ("battle", "epic"), ("orchestral", "epic"), ("horror", "spooky"), ("halloween", "spooky"), ("creepy", "spooky"), ("fight", "boss"), ("ambient", "calm"),
+    ("peaceful", "calm"), ("relax", "calm"), ("farm", "cozy"), ("village", "cozy"), ("victory", "win"), ("gameover", "lose"), ("game_over", "lose"),
+];
+
+fn canon_audio(name: &str, aliases: &[(&str, &str)]) -> String {
+    let n = name.trim().to_ascii_lowercase().replace(['-', ' '], "_");
+    aliases.iter().find(|(a, _)| *a == n).map(|(_, b)| b.to_string()).unwrap_or(n)
+}
+
 fn op_sfx(c: &mut Core, a: &[Val]) -> Result<Val, String> {
-    let name = s(a, 0).to_string();
+    let name = canon_audio(s(a, 0), SFX_ALIASES);
     let names = playset_audio::Mixer::sfx_names();
     if !names.is_empty() && !names.contains(&name.as_str()) {
         return Err(format!("g.sfx: unknown sound \"{name}\".{} Sounds: {}.", did_you_mean(&name, names.iter().copied()), names.join(", ")));
@@ -1025,7 +1086,7 @@ fn op_sfx(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 }
 
 fn op_music(c: &mut Core, a: &[Val]) -> Result<Val, String> {
-    let style = s(a, 0).to_string();
+    let style = canon_audio(s(a, 0), MUSIC_ALIASES);
     let styles = playset_audio::Mixer::music_styles();
     if !styles.is_empty() && !styles.contains(&style.as_str()) {
         return Err(format!("g.music: unknown style \"{style}\".{} Styles: {}.", did_you_mean(&style, styles.iter().copied()), styles.join(", ")));
@@ -1191,6 +1252,10 @@ fn op_list_names(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         other => return Err(format!("names: unknown list \"{other}\".")),
     };
     Ok(Val::List(list.into_iter().map(Val::Str).collect()))
+}
+
+fn op_race(c: &mut Core, a: &[Val]) -> Result<Val, String> {
+    c.start_race(arg(a, 0))
 }
 
 fn op_scatter(c: &mut Core, a: &[Val]) -> Result<Val, String> {

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ai::Ai;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EntityId(pub u32);
 
 pub const INDEX_BITS: u32 = 20;
@@ -160,6 +160,7 @@ pub struct Entity {
     pub anim_time: f32,
     pub anim_dist: f32,
     pub decor: bool,
+    pub prev_boost: f32,
     pub action: f32,
     pub light_off: Vec3,
     pub muzzle: Option<Vec3>,
@@ -218,6 +219,7 @@ impl Entity {
             anim_time: 0.0,
             anim_dist: 0.0,
             decor: false,
+            prev_boost: 0.0,
             action: 0.0,
             light_off: Vec3::new(0.0, 1.0, 0.0),
             muzzle: None,

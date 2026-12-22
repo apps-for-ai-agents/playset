@@ -303,7 +303,13 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
             let gw = good.map(|g| g.0 == g.1).unwrap_or(true);
             if nw == nr && ew == er && gw && !damage_any {
                 let med = stats.iter().find(|s| s.skill == "novice").and_then(|s| s.median_win_s).unwrap_or(0.0);
-                out.push(Finding::warning("too_easy", format!("every run won, novice included ({nw}/{nr}, median {med:.0} s), and no run took damage or lost: nothing threatens the player")).fix("add a hazard, an enemy, a timer or a harder jump on the way to the goal; sweep a g.tune value to find where novice drops to ~70 %"));
+                let fix = match world.genre {
+                    Genre::Kart => "add a lap time limit (g.countdown(secs, () => g.lose(\"Too slow\"))), make rivals able to win (g.lose when a rival finishes first), or tighten the track; sweep a g.tune value to find where novice drops to ~70 %",
+                    Genre::TwinStick | Genre::TopDown => "make enemies faster, more numerous or able to shoot, or add a timer; sweep a g.tune value to find where novice drops to ~70 %",
+                    Genre::Pointer => "shorten the time limit or make targets smaller or faster; sweep a g.tune value to find where novice drops to ~70 %",
+                    _ => "add a hazard, an enemy, a timer or a harder jump on the way to the goal; sweep a g.tune value to find where novice drops to ~70 %",
+                };
+                out.push(Finding::warning("too_easy", format!("every run won, novice included ({nw}/{nr}, median {med:.0} s), and no run took damage or lost: nothing threatens the player")).fix(fix));
             }
         }
     }
@@ -363,7 +369,11 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
     }
 
     let mut stuck: Vec<(Vec3, usize)> = Vec::new();
+    let played = runs.iter().filter(|r| r.spec.bot != BotKind::Explorer).count();
     for (i, r) in runs.iter().enumerate() {
+        if r.spec.bot == BotKind::Explorer {
+            continue;
+        }
         for s in &r.stuck {
             stuck.push((s.at, i));
         }
@@ -379,7 +389,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
             let db = ((b.0 + b.1) * 0.5 - c.0).length();
             da.partial_cmp(&db).unwrap()
         });
-        let mut f = Finding::warning("stuck", format!("players get stuck at {}: {} of {} runs pushed for {:.1} s on average without moving 1 m", fmt_v(c.0), n, runs.len(), mean)).at(c.0);
+        let mut f = Finding::warning("stuck", format!("players get stuck at {}: {} of {} runs pushed for {:.1} s on average without moving 1 m", fmt_v(c.0), n, played, mean)).at(c.0);
         if let Some(s) = near {
             let centre = (s.0 + s.1) * 0.5;
             f = f.why(format!("nearest solid: a {:.1} x {:.1} x {:.1} m block at {}", s.1.x - s.0.x, s.1.y - s.0.y, s.1.z - s.0.z, fmt_v(centre)));

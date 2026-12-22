@@ -40,7 +40,8 @@ impl Bot for TopDown {
             self.given_up.push(tid);
             return input;
         }
-        if interact && gap < 1.2 {
+        let close = interact && gap < 1.2;
+        if close {
             if self.action_cool == 0 {
                 input.action = true;
                 self.action_cool = 12;
@@ -48,7 +49,7 @@ impl Bot for TopDown {
                 match entry {
                     Some(p) => {
                         p.1 += 1;
-                        if p.1 >= 3 {
+                        if p.1 >= 3 && gap < 0.2 {
                             self.done.push(tid);
                         }
                     }
@@ -60,9 +61,13 @@ impl Bot for TopDown {
             } else {
                 self.action_cool -= 1;
             }
+            if gap < 0.05 {
+                return input;
+            }
+            let dir = xz(tpos - pos).normalize_or_zero();
+            input.move_dir = seen.to_input(dir * 0.6);
             return input;
-        }
-        if self.action_cool > 0 {
+        } else if self.action_cool > 0 {
             self.action_cool -= 1;
         }
         let replan = match self.path_for {

@@ -5,7 +5,7 @@ g.camera.follow(player, { distance: 14, height: 11 })
 const spots = [[10, 10], [-10, 10], [10, -10], [-10, -10]]
 for (const [x, z] of spots) {
   g.spawn("box", { at: [x * 0.5, 0.75, z], scale: [6, 1.5, 1], color: "stone" })
-  g.spawn("cylinder", { at: [x, 0.75, z], scale: [0.6, 1.5, 0.6], color: "slate", tag: "interact" })
+  g.spawn("cylinder", { at: [x, 0.75, z], scale: [0.6, 1.5, 0.6], color: "slate", tag: "interact", body: "sensor" })
 }
 let lit = 0
 g.onTouch("player", "interact", (p, lamp) => {

@@ -67,20 +67,33 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
                 .fix("follow the player with g.camera.follow(player, { distance: 8, height: 4 }) or point the camera at the level"),
         );
     }
-    let obs = d.sim.game.observe();
-    if let Some(p) = d.sim.game.player() {
-        let aspect = w as f32 / h as f32;
-        match project(&frame.camera, glam::Vec3::from(p.center), aspect) {
-            Some((x, y)) if (-0.02..=1.02).contains(&x) && (-0.02..=1.02).contains(&y) => {}
-            _ => out.push(
-                Finding::warning("player_offscreen", format!("the player at {} is not in view at {t:.1} s", fmt3(p.pos)))
-                    .why(format!("camera at {} looking at {}", fmt3(frame.camera.eye), fmt3(frame.camera.target)))
-                    .line(p.line)
-                    .fix("make the camera follow the player: g.camera.follow(player)"),
-            ),
+    let aspect = w as f32 / h as f32;
+    let mut misses = Vec::new();
+    let mut samples = 0;
+    for st in [at, at + 1.0, at + 2.0] {
+        d.run_to(st);
+        let cam = d.frame().camera;
+        let Some(p) = d.sim.game.player() else { break };
+        samples += 1;
+        let c = glam::Vec3::from(p.center);
+        let he = glam::Vec3::from(p.half_extents);
+        let seen = (0..8).any(|i| {
+            let k = glam::Vec3::new(if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 });
+            matches!(project(&cam, c + k * he, aspect), Some((x, y)) if (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y))
+        });
+        if !seen {
+            misses.push((d.time(), p.center, cam, p.line));
         }
     }
-    let _ = obs;
+    if misses.len() >= 2 {
+        let (t, pc, cam, line) = misses[0];
+        out.push(
+            Finding::warning("player_offscreen", format!("the player is out of view in {} of {samples} frames (first at {t:.1} s, player at {})", misses.len(), fmt3(pc)))
+                .why(format!("camera at {} looking at {}", fmt3(cam.eye), fmt3(cam.target)))
+                .line(line)
+                .fix("make the camera follow the player: g.camera.follow(player, { distance: 9, height: 4 })"),
+        );
+    }
     Ok((out, full))
 }
 
@@ -102,11 +115,7 @@ pub fn check_game(path: &str, seconds: f32, render: bool) -> Result<CheckOut, St
             Err(e) => report.findings.push(Finding::info("no_render", format!("could not render a frame to check the picture: {e}"))),
         }
         report.sort();
-        report.verdict = if report.errors() == 0 {
-            format!("ok ({} warnings); run `playset playtest` for win rates and difficulty", report.warnings())
-        } else {
-            format!("{} errors, {} warnings", report.errors(), report.warnings())
-        };
+        report.verdict = playset_playtest::check::check_verdict(&report);
     }
     Ok(CheckOut { report, image })
 }

@@ -81,7 +81,43 @@ impl Bot for TwinStick {
             input.aim_active = true;
             input.fire = dist < 26.0;
         }
-        let m = push.clamp_length_max(1.0);
+        let mut m = push.clamp_length_max(1.0);
+        let blocked = |p: Vec3| {
+            let (x, z) = world.grid.cell_of(p);
+            !world.grid.free(x, z) || p.x < lo.x + 0.5 || p.x > hi.x - 0.5 || p.z < lo.z + 0.5 || p.z > hi.z - 0.5
+        };
+        if m.length() > 0.15 {
+            let dir = m.normalize();
+            if blocked(pos + dir * 1.3) {
+                let danger = |c: Vec3| -> f32 {
+                    enemies(seen)
+                        .map(|e| {
+                            let d = xz(e.pos - pos);
+                            let l = d.length().max(0.1);
+                            if l < 11.0 {
+                                (c.dot(d / l)).max(0.0) * (1.0 - l / 11.0)
+                            } else {
+                                0.0
+                            }
+                        })
+                        .sum()
+                };
+                let mut best: Option<(f32, Vec3)> = None;
+                for k in [1i32, -1, 2, -2, 3, -3, 4] {
+                    let c = super::rotate_y(dir, k as f32 * std::f32::consts::FRAC_PI_4);
+                    if blocked(pos + c * 1.3) {
+                        continue;
+                    }
+                    let score = c.dot(dir) - 1.5 * danger(c);
+                    if best.is_none_or(|b| score > b.0) {
+                        best = Some((score, c));
+                    }
+                }
+                if let Some((_, c)) = best {
+                    m = c * m.length().max(0.8);
+                }
+            }
+        }
         input.move_dir = seen.to_input(if m.length() > 0.15 { m.normalize() * m.length().max(0.6) } else { m });
         let _ = speed;
         input

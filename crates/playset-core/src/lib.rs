@@ -7,9 +7,11 @@ pub mod hud;
 pub mod juice;
 pub mod meshgen;
 pub mod ops;
+pub mod race;
 pub mod rng;
 pub mod scatter;
 pub mod spawn;
+pub mod terrain;
 pub mod track;
 pub mod tween;
 pub mod val;
@@ -72,6 +74,7 @@ pub struct Status {
     pub lives: i32,
     pub checkpoints: u32,
     pub restarts: u32,
+    pub place: Option<u32>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -233,6 +236,10 @@ pub struct Core {
     pub click_point: Vec3,
     pub default_player_health: f32,
     pub track: Option<TrackInfo>,
+    pub track_grid: Vec<Vec3>,
+    pub track_yaw: f32,
+    pub race: Option<race::Race>,
+    pub terrain: Option<terrain::Terrain>,
     pub sim_dt: f32,
     pub running: bool,
     pub loaded: bool,
@@ -323,6 +330,10 @@ impl Core {
             click_point: Vec3::ZERO,
             default_player_health: 3.0,
             track: None,
+            track_grid: Vec::new(),
+            track_yaw: 0.0,
+            race: None,
+            terrain: None,
             sim_dt: 0.0,
             running: false,
             loaded: false,
@@ -401,6 +412,7 @@ impl Core {
             return;
         }
         self.state = GameState::Won;
+        self.stop_race_audio();
         self.status.won = true;
         self.status.message = msg.to_string();
         self.ended_at = self.real_time;
@@ -420,6 +432,7 @@ impl Core {
             return;
         }
         self.state = GameState::Lost;
+        self.stop_race_audio();
         self.status.lost = true;
         self.status.message = msg.to_string();
         self.ended_at = self.real_time;
@@ -474,7 +487,7 @@ impl Core {
             GameState::Title => {
                 if self.real_time > 0.25 && self.start_pressed() {
                     self.state = GameState::Playing;
-                    self.sfx("start", 0.8, 1.0, 0.0);
+                    self.sfx("go", 0.8, 1.0, 0.0);
                     self.emit_global(EvKind::Start, 0.0, 0.0);
                     self.push_game_event("start", None, None, 0.0, "");
                 }
@@ -541,7 +554,11 @@ impl Core {
             self.step_lifetimes(dt);
             self.detect_touches(&contacts);
             self.step_tweens(dt);
-            self.step_laps();
+            if self.race.is_some() {
+                self.step_race(dt);
+            } else {
+                self.step_laps();
+            }
             self.check_falls();
             if let Some(t) = self.respawn_timer.as_mut() {
                 *t -= dt;
