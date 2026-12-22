@@ -481,6 +481,10 @@ impl Core {
         if let Some(b) = self.store.get(pid).and_then(|e| e.body_id) {
             self.physics.set_velocity(b, Vec3::ZERO);
         }
+        if self.cam.target == Some(pid) || self.cam.target.is_none() {
+            self.cam.init = false;
+            self.cam.arm = f32::MAX;
+        }
         self.fx_at("sparkle", sp, None, 1.0);
         self.sfx("magic", 0.6, 1.0, 0.0);
         self.push_game_event("respawn", Some(pid), None, 0.0, "");

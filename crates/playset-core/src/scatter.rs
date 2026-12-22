@@ -358,6 +358,99 @@ impl Core {
         Ok(n)
     }
 
+    pub fn dress_play_space(&mut self) -> Result<usize, String> {
+        if self.terrain.is_some() || self.store.iter().any(|e| e.decor && !self.backdrop_ids.contains(&e.id)) {
+            return Ok(0);
+        }
+        let mut lo = Vec2::splat(f32::MAX);
+        let mut hi = Vec2::splat(f32::MIN);
+        let mut low_y = f32::MAX;
+        for e in self.store.iter() {
+            if e.dead || e.decor || self.ground == Some(e.id) || self.backdrop_ids.contains(&e.id) || e.is_scenery() {
+                continue;
+            }
+            if e.body == BodyMode::None && e.ctrl.is_none() && e.ai.is_none() && e.tags.is_empty() {
+                continue;
+            }
+            let c = e.world_center();
+            let h = e.world_half();
+            lo = lo.min(Vec2::new(c.x - h.x, c.z - h.z));
+            hi = hi.max(Vec2::new(c.x + h.x, c.z + h.z));
+            if e.body == BodyMode::Static {
+                low_y = low_y.min(c.y - h.y);
+            }
+        }
+        if lo.x > hi.x {
+            lo = Vec2::splat(-10.0);
+            hi = Vec2::splat(10.0);
+        }
+        if self.ground.is_none() {
+            let base = if low_y == f32::MAX { -10.0 } else { low_y - 9.0 };
+            let mut rng = crate::rng::Rng::new(self.seed ^ 0xc10d);
+            let (a, b) = (lo - Vec2::splat(90.0), hi + Vec2::splat(90.0));
+            let mut n = 0;
+            for _ in 0..70 {
+                let p = Vec2::new(rng.range(a.x, b.x), rng.range(a.y, b.y));
+                let so = vec![
+                    ("at".to_string(), Val::List(vec![Val::from(p.x), Val::from(base + rng.range(-2.5, 1.5)), Val::from(p.y)])),
+                    ("scale".to_string(), Val::from(rng.range(3.5, 8.0))),
+                    ("rot".to_string(), Val::from(rng.range(0.0, 360.0))),
+                    ("body".to_string(), Val::Str("none".into())),
+                    ("shadow".to_string(), Val::Bool(false)),
+                    ("seed".to_string(), Val::Num((rng.next_u64() % 3) as f64)),
+                    ("tags".to_string(), Val::List(vec![Val::Str("decor".into())])),
+                ];
+                let id = self.spawn("cloud", &Val::Map(so))?;
+                if let Some(e) = self.store.get_mut(id) {
+                    e.decor = true;
+                }
+                n += 1;
+            }
+            return Ok(n);
+        }
+        let g = self.env.ground;
+        let snow = g[0] > 0.6 && g[1] > 0.6 && g[2] > 0.6;
+        let sandy = !snow && g[0] > g[1] * 0.95 && g[0] > g[2] * 1.4;
+        let (cover, low, tall): (Vec<(&str, f32)>, Vec<(&str, f32)>, Vec<(&str, f32)>) = if snow {
+            (vec![("grass", 1.0)], vec![("rock", 2.0), ("bush", 1.0)], vec![("pine", 4.0), ("rock_tall", 1.0)])
+        } else if sandy {
+            (vec![("grass", 1.0)], vec![("rock", 2.0), ("cactus", 1.5), ("bush", 0.6)], vec![("palm", 3.0), ("cactus", 1.0), ("rock_tall", 1.0)])
+        } else {
+            (vec![("grass", 5.0), ("flowers", 3.0)], vec![("bush", 4.0), ("rock", 2.0), ("flowers", 2.0), ("grass", 3.0), ("stump", 0.4), ("mushroom", 0.4)], vec![("tree", 3.0), ("pine", 2.0), ("birch", 1.0), ("rock_tall", 0.4)])
+        };
+        let half_size = self.ground_size * 0.5 - 4.0;
+        let clampv = |v: Vec2| v.clamp(Vec2::splat(-half_size), Vec2::splat(half_size));
+        let weights = |l: &[(&str, f32)]| Val::Map(l.iter().map(|(n, w)| (n.to_string(), Val::from(*w))).collect());
+        let rect = |a: Vec2, b: Vec2| Val::List(vec![Val::from(a.x), Val::from(a.y), Val::from(b.x), Val::from(b.y)]);
+        let seed = (self.seed % 100000) as f64;
+        let mut n = 0;
+        let (i0, i1) = (clampv(lo - Vec2::splat(1.5)), clampv(hi + Vec2::splat(1.5)));
+        let area = (i1 - i0).x * (i1 - i0).y;
+        let opts = Val::map(vec![("area", rect(i0, i1)), ("count", Val::from((area / 16.0).clamp(8.0, 220.0))), ("clear", Val::from(0.5)), ("seed", Val::Num(seed + 1.0)), ("scale", Val::List(vec![Val::from(0.7), Val::from(1.1)]))]);
+        n += self.scatter(&weights(&cover), &opts)?.len();
+        let ring = |a: f32, b: f32| -> Vec<(Vec2, Vec2)> {
+            let (o0, o1) = (clampv(lo - Vec2::splat(b)), clampv(hi + Vec2::splat(b)));
+            let (n0, n1) = (clampv(lo - Vec2::splat(a)), clampv(hi + Vec2::splat(a)));
+            vec![(o0, Vec2::new(o1.x, n0.y)), (Vec2::new(o0.x, n1.y), o1), (Vec2::new(o0.x, n0.y), Vec2::new(n0.x, n1.y)), (Vec2::new(n1.x, n0.y), Vec2::new(o1.x, n1.y))]
+        };
+        for (k, (list, a, b, dens)) in [(&low, 2.5f32, 11.0f32, 7.0f32), (&tall, 11.0, 34.0, 26.0)].into_iter().enumerate() {
+            for (j, (p0, p1)) in ring(a, b).into_iter().enumerate() {
+                let d = p1 - p0;
+                if d.x < 1.0 || d.y < 1.0 {
+                    continue;
+                }
+                let opts = Val::map(vec![
+                    ("area", rect(p0, p1)),
+                    ("count", Val::from((d.x * d.y / dens).clamp(2.0, 160.0))),
+                    ("clear", Val::from(1.0)),
+                    ("seed", Val::Num(seed + 10.0 + (k * 4 + j) as f64)),
+                ]);
+                n += self.scatter(&weights(list), &opts)?.len();
+            }
+        }
+        Ok(n)
+    }
+
     pub fn play_extent(&self) -> f32 {
         let mut m: f32 = 20.0;
         for e in self.store.iter() {

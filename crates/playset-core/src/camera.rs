@@ -55,6 +55,10 @@ pub struct CamRig {
     pub init: bool,
     pub ground_y: f32,
     pub kick: f32,
+    pub arm: f32,
+    pub out_eye: Vec3,
+    pub frozen: bool,
+    pub stand_y: f32,
 }
 
 impl Default for CamRig {
@@ -80,6 +84,10 @@ impl Default for CamRig {
             init: false,
             ground_y: 0.0,
             kick: 0.0,
+            arm: f32::MAX,
+            out_eye: Vec3::new(0.0, 8.0, 14.0),
+            frozen: false,
+            stand_y: 0.0,
         }
     }
 }
@@ -102,7 +110,8 @@ fn wrap(a: f32) -> f32 {
 pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     match (kind, ctrl) {
         (RigKind::Follow, Some(CtrlKind::Marble)) => (8.5, 4.2, 58.0),
-        (RigKind::Follow, _) => (7.5, 3.4, 55.0),
+        (RigKind::Follow, Some(CtrlKind::Platformer)) => (6.4, 2.7, 55.0),
+        (RigKind::Follow, _) => (7.0, 3.0, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
@@ -114,7 +123,25 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     }
 }
 
+fn see_through_prefabs() -> &'static std::collections::HashSet<&'static str> {
+    static SET: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| {
+        playset_mesh::prefab_info().into_iter().filter(|i| matches!(i.category, "nature" | "pickup" | "farm") && !matches!(i.name, "cliff" | "boulder" | "mountain")).map(|i| i.name).collect()
+    })
+}
+
 impl Core {
+    pub fn camera_ignores(&self, e: &crate::world::Entity) -> bool {
+        if e.decor || !e.visible || self.has_tag_name(e, "player") {
+            return true;
+        }
+        if e.world_half().max_element() < 1.1 {
+            return true;
+        }
+        let name = playset_mesh::resolve_name(&e.prefab).unwrap_or(e.prefab.as_str());
+        see_through_prefabs().contains(name)
+    }
+
     pub fn set_camera(&mut self, kind_name: &str, target: &Val, opts: &Val) -> Result<(), String> {
         let kind = RigKind::parse(kind_name).ok_or_else(|| format!("g.camera: unknown mode \"{kind_name}\".{} Use one of: {}.", did_you_mean(kind_name, RigKind::NAMES.iter().copied()), RigKind::NAMES.join(", ")))?;
         let mut o = Opts::new(opts, "g.camera")?;
@@ -247,26 +274,11 @@ impl Core {
             }
             RigKind::Fixed => (rig.eye_fixed, if rig.target.is_some() { tpos + Vec3::Y * 0.6 } else { rig.point }),
         };
-        let mut eye_goal = eye_goal;
-        if matches!(rig.kind, RigKind::Follow | RigKind::Chase) {
-            let to = eye_goal - look_goal;
-            let len = to.length();
-            if len > 0.5 {
-                let excl = tgt.and_then(|e| e.body_id);
-                if let Some(h) = self.physics.raycast(look_goal, to / len, len, excl) {
-                    let hit_e = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id));
-                    let near = hit_e.map(|e| e.body == crate::world::BodyMode::Static).unwrap_or(false);
-                    let low = hit_e.map(|e| self.has_tag_name(e, "wall") && !e.visible).unwrap_or(false);
-                    let wall = hit_e.map(|e| self.has_tag_name(e, "wall")).unwrap_or(false);
-                    if low {
-                    } else if wall {
-                        eye_goal.y = eye_goal.y.max(h.point.y + 1.8);
-                    } else if near {
-                        eye_goal = look_goal + to / len * (h.distance - 0.35).max(2.5);
-                    }
-                }
-            }
+        if snap || (grounded && tgt.is_some_and(|e| e.ctrl.is_some())) {
+            rig.stand_y = tpos.y;
         }
+        let falling = tgt.is_some_and(|e| e.ctrl.is_some() && !e.ctrl_state.grounded && e.vel.y < -3.0) && matches!(rig.kind, RigKind::Follow | RigKind::Chase) && !snap && tpos.y < rig.stand_y - 1.5;
+        rig.frozen = falling;
         let vert_k = if snap { 1.0 } else { damp(rig.smooth * 0.8, dt) };
         let kl = if snap { 1.0 } else { damp(rig.smooth * 1.6, dt) };
         let (eye_goal, look_goal) = if rig.kind == RigKind::Chase && !snap {
@@ -275,8 +287,49 @@ impl Core {
         } else {
             (eye_goal, look_goal)
         };
-        rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
-        rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, kl) };
+        if rig.frozen {
+            let goal = Vec3::new(tpos.x, tpos.y.max(rig.stand_y - 2.5), tpos.z);
+            rig.look = rig.look.lerp(goal, damp(3.0, dt));
+        } else {
+            rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
+            rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, kl) };
+            if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && tgt.is_some() && grounded {
+                rig.eye.y = rig.eye.y.max(tpos.y + 0.6);
+            }
+        }
+        rig.out_eye = rig.eye;
+        if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && !rig.frozen {
+            if let Some(e) = tgt {
+                let pivot = tpos + Vec3::Y * (theight * 1.5).clamp(0.4, 1.6);
+                let to = rig.eye - pivot;
+                let len = to.length();
+                if len > 0.3 {
+                    let dir = to / len;
+                    let side = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+                    let up = side.cross(dir).normalize_or(Vec3::Y);
+                    let excl = e.body_id;
+                    let mut free = len;
+                    for off in [Vec3::ZERO, side * 0.35, -side * 0.35, up * 0.25, -up * 0.25] {
+                        let tip = rig.eye + off;
+                        let d = tip - pivot;
+                        let dl = d.length();
+                        if dl < 1e-3 {
+                            continue;
+                        }
+                        if let Some(h) = self.physics.raycast(pivot, d / dl, dl, excl) {
+                            let solid = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id)).is_some_and(|he| he.body == crate::world::BodyMode::Static && !self.camera_ignores(he));
+                            if solid {
+                                free = free.min((h.distance * len / dl - 0.4).max(0.25));
+                            }
+                        }
+                    }
+                    rig.arm = if snap || free < rig.arm { free } else { (rig.arm + (free - rig.arm) * damp(2.2, dt)).min(len) };
+                    if rig.arm < len - 1e-3 {
+                        rig.out_eye = pivot + dir * rig.arm;
+                    }
+                }
+            }
+        }
         let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
         rig.kick = if boosting { (rig.kick + dt / 0.15).min(1.0) } else { (rig.kick - dt / 0.5).max(0.0) };
         rig.fov_cur = if snap { fov } else { rig.fov_cur + (fov - rig.fov_cur) * damp(3.0, dt) };
@@ -289,7 +342,7 @@ impl Core {
         rig.init = true;
         self.cam = rig;
         let (shake_pos, shake_roll) = self.shake_offset();
-        let eye = self.cam.eye + shake_pos;
+        let eye = self.cam.out_eye + shake_pos;
         let look = self.cam.look + shake_pos * 0.6;
         let fwd = (look - eye).normalize_or(Vec3::NEG_Z);
         let right = fwd.cross(Vec3::Y).normalize_or(Vec3::X);

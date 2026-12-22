@@ -169,41 +169,43 @@ pub fn ramp_mesh(color: [f32; 3]) -> MeshData {
 pub fn ground_mesh(color: [f32; 3], size: f32, seed: u64) -> MeshData {
     let mut b = Builder::new(color);
     b.mat = [0.95, 0.0, 0.0, 1.0];
-    let n = 48usize;
-    let mut rng = Rng::new(seed);
+    let n = ((size / 3.0).round() as usize).clamp(32, 120);
     let step = size / n as f32;
     let h = size / 2.0;
-    let mut tint = vec![0.0f32; (n + 1) * (n + 1)];
-    for t in tint.iter_mut() {
-        *t = rng.signed();
-    }
-    for _ in 0..2 {
-        let old = tint.clone();
-        for z in 0..=n {
-            for x in 0..=n {
-                let mut s = 0.0;
-                let mut c = 0.0;
-                for dz in -1i32..=1 {
-                    for dx in -1i32..=1 {
-                        let xx = x as i32 + dx;
-                        let zz = z as i32 + dz;
-                        if xx >= 0 && zz >= 0 && xx <= n as i32 && zz <= n as i32 {
-                            s += old[zz as usize * (n + 1) + xx as usize];
-                            c += 1.0;
-                        }
-                    }
-                }
-                tint[z * (n + 1) + x] = s / c;
+    let mut rng = Rng::new(seed ^ 0x9e11);
+    let mut pts = vec![Vec3::ZERO; (n + 1) * (n + 1)];
+    for z in 0..=n {
+        for x in 0..=n {
+            let edge = x == 0 || z == 0 || x == n || z == n;
+            let mut p = Vec3::new(-h + x as f32 * step, 0.0, -h + z as f32 * step);
+            if !edge {
+                p.x += rng.signed() * 0.3 * step;
+                p.z += rng.signed() * 0.3 * step;
             }
+            pts[z * (n + 1) + x] = p;
         }
     }
+    let warm = [color[0] * 1.14 + 0.015, color[1] * 1.08 + 0.01, color[2] * 0.9];
+    let dark = [color[0] * 0.78, color[1] * 0.86, color[2] * 0.8];
+    let mix = |a: [f32; 3], c: [f32; 3], t: f32| [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
+    let s = seed as u32;
     for z in 0..n {
         for x in 0..n {
-            let p = |xi: usize, zi: usize| Vec3::new(-h + xi as f32 * step, 0.0, -h + zi as f32 * step);
-            let t = (tint[z * (n + 1) + x] + tint[(z + 1) * (n + 1) + x + 1]) * 0.5;
-            let k = 1.0 + t * 0.35;
-            b.color = [color[0] * k, color[1] * k, color[2] * k, 1.0];
-            b.quad_flat(p(x, z + 1), p(x + 1, z + 1), p(x + 1, z), p(x, z));
+            let a = pts[z * (n + 1) + x];
+            let bq = pts[z * (n + 1) + x + 1];
+            let c = pts[(z + 1) * (n + 1) + x];
+            let d = pts[(z + 1) * (n + 1) + x + 1];
+            for (p, q, r) in [(c, d, bq), (c, bq, a)] {
+                let cen = (p + q + r) / 3.0;
+                let v1 = crate::terrain::fbm(cen.x * 0.035 + 50.0, cen.z * 0.035 + 50.0, s.wrapping_add(11), 3);
+                let v2 = crate::terrain::fbm(cen.x * 0.15 + 50.0, cen.z * 0.15 + 50.0, s.wrapping_add(29), 2);
+                let mut col = mix(color, warm, ((v1 - 0.45) * 2.2).clamp(0.0, 1.0));
+                col = mix(col, dark, ((v2 - 0.55) * 2.0).clamp(0.0, 0.7));
+                let hsh = (cen.x * 12.9898 + cen.z * 78.233).sin() * 43758.547;
+                let j = 0.95 + 0.1 * (hsh - hsh.floor());
+                b.color = [col[0] * j, col[1] * j, col[2] * j, 1.0];
+                b.tri_flat(p, q, r);
+            }
         }
     }
     b.finish()

@@ -46,15 +46,16 @@ playset shot game.js         # render a screenshot without a window
 
 ```js
 g.world({ sky: "sunset", ground: "grass", fog: 0.5 })
-g.world({ sky: "night", ground: false })             // no ground: platforms over the void
+g.world({ ground: false })                            // sky islands: haze and a sea of clouds below, no hacks needed
 g.world({ ground: "sand", backdrop: "desert", water: 0.2 })
 g.world({ gravity: 12, killY: -20 })                  // lower gravity, fall limit
 ```
 
 | option | meaning |
 |---|---|
-| `sky` | `day`, `sunset`, `night`, `overcast`, `desert`, `snow`, `space`, `dawn`, `cave` |
+| `sky` | `golden` (default: low warm sun, long shadows), `day`, `sunset`, `night`, `overcast`, `desert`, `snow`, `space`, `dawn`, `cave` |
 | `ground` | a colour name (`"grass"`, `"sand"`, `"snow"`), `true` (sky default) or `false`; `groundSize` (240) |
+| `decor` | `true` (default): at load the play space is dressed with grass, flowers, bushes, rocks and trees around it (low cover inside, trees further out); skipped when the game calls `g.scatter` itself; `false` turns it off |
 | `terrain` | `"island"` (land with beaches in the sea), `"hills"`; shaped ground with collision, tracks and scatter follow it |
 | `backdrop` | distant `"mountains"` (default with ground), `"hills"`, `"desert"`, `"snow"` or `false` |
 | `fog` | 0..1 amount, `fogColor` |
@@ -298,18 +299,23 @@ Properties: `pos`, `x`, `y`, `z`, `move` (relative), `scale`, `rot`, `spin`, `co
 ## Camera
 
 ```js
-g.camera.follow(hero, { distance: 8, height: 3.5 })   // third person, default for walkers
+g.camera.follow(hero)                                 // third person, default for walkers
 g.camera.chase(kart)                                  // behind a vehicle, FOV kick at speed
 g.camera.orbit(castle, { distance: 30, speed: 10 })
-g.camera.topdown(hero, { height: 18 })
+g.camera.topdown(hero)
 g.camera.side(hero)                                   // 2.5D side view
 g.camera.fixed([0, 10, -15], [0, 0, 0])
 g.camera.shake(0.5)
 g.camera.yaw; g.camera.mode
 ```
 
-Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn` (auto turn behind movement),
-`yaw`. The camera avoids walls and follows the player by default.
+You usually need no camera line at all: the player's controller picks the rig and framing. Omit
+`distance` and `height` unless you need them; the defaults are tuned per controller and far
+values make the player tiny. Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn`
+(auto turn behind movement), `yaw`. The camera works like a spring arm: it pulls in in front of
+level geometry (it sees through trees, plants, pickups and small props), never drops below the
+player's feet, and holds still and looks down when the player falls off the world; the player
+respawns behind a short fade.
 
 ## Juice, effects and sound
 
