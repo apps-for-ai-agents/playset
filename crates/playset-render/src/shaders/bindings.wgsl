@@ -4,6 +4,7 @@
 @group(0) @binding(3) var ao_tex: texture_2d<f32>;
 @group(0) @binding(4) var lin_samp: sampler;
 @group(0) @binding(5) var scene_depth: texture_2d<f32>;
+@group(0) @binding(6) var scene_tex: texture_2d<f32>;
 
 fn view_depth_of(world: vec3<f32>) -> f32 {
     return -(g.view * vec4<f32>(world, 1.0)).z;
