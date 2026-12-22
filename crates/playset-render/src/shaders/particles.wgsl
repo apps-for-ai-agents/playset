@@ -31,15 +31,20 @@ fn vs_particle(in: PIn) -> POut {
     var world = p;
     if (shape == 3u) {
         let vel = in.vel_rot.xyz;
-        let vv = (g.view * vec4<f32>(vel, 0.0)).xy;
-        let sp = length(vv);
-        var d2 = vec2<f32>(0.0, 1.0);
+        let sp = length(vel);
+        var axis = up;
         if (sp > 1e-4) {
-            d2 = vv / sp;
+            axis = vel / sp;
         }
-        let axis = right * d2.x + up * d2.y;
-        let perp = right * (-d2.y) + up * d2.x;
-        let len = size + length(vel) * 0.045;
+        let to_cam = normalize(g.cam_pos.xyz - p);
+        var perp = cross(axis, to_cam);
+        let pl = length(perp);
+        if (pl > 1e-3) {
+            perp = perp / pl;
+        } else {
+            perp = right;
+        }
+        let len = size + sp * 0.045;
         world = p + axis * c.y * len + perp * c.x * size * 0.45;
     } else {
         let r = in.vel_rot.w;

@@ -625,6 +625,10 @@ impl Gpu {
         Self::from_adapter(adapter, Some(surface), width, height, opts).await
     }
 
+    pub fn wait_idle(&self) {
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+
     pub fn measure_text(&self, text: &str, size: f32) -> [f32; 2] {
         self.font.measure(text, size)
     }
