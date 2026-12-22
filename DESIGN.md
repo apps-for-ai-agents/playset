@@ -534,7 +534,8 @@ and cache by `(name, params)`.
 - Every prefab takes `seed` (variation in shape, colour shifts, leaf count, rock jag), `color` (main
   colour) and `size` (a number for uniform scale or `[x,y,z]`). Same seed, same mesh.
 - Triangle budgets, enforced by tests: props 50 to 700, trees under 400, characters under 1,500,
-  vehicles under 2,600, buildings under 4,500, floating islands under 2,000.
+  vehicles under 2,600, buildings under 4,500, floating islands under 2,000, theme kit props under
+  1,500 (planet and space station under 2,600).
 
 **Look.** One warm palette (`prefabs/pal.rs`): saturated but not neon greens and woods, off-white
 walls, red, blue and purple roofs, gold for pickups. Flat-shaded faces get a per-face brightness and
@@ -560,6 +561,7 @@ rig falls back to `time * speed`. `AnimParams` per prefab hold `stride`, `wheel_
 | Spinner | spin (about Y), rotor (about Z), prop, orbit | steady spin with a gentle bob |
 | Bobber | body | squash and stretch from vertical_speed and `action` |
 | Swayer | crown, sway, cloth | wind sway |
+| Swimmer | body, tail, fin_l, fin_r, fin_top | tail beat whose rate and swing grow with speed, phase also driven by distance; body yaw wiggle, bob, pitch from vertical_speed, roll into turns; pectoral fins paddle |
 
 **Animal heroes.** `fox`, `cat`, `dog`, `bunny`, `frog`, `bear`, `penguin`, `duck`, `pig` and
 `panda` are player-grade Biped characters on one shared chibi base (`prefabs/animals.rs`): head
@@ -571,6 +573,21 @@ fur split by face normal (belly, muzzle, face mask) and feet. Eyes are glossy da
 emissive highlight; frog eyes sit on top of the head. All take `color` (main fur or skin) and
 `belly` (second colour); panda takes `accent` for the black. 860 to 1,400 triangles, stride 0.55 m,
 capsule collider 1.3 m by 0.3 m. They read at 1/8 of frame height from behind and from 3/4.
+
+**Theme kits.** Each kit is built to read at 1/8 of a 720 px frame from behind and from 3/4.
+Space: `asteroid` (cratered, darker crater floors), `planet` (variant 0 ringed gas giant with a
+storm spot, 1 ringed ice giant, 2 earthlike with clouds and ice caps, 3 lava world with glowing
+rivers), `satellite` and `space_station`; all four have the pivot at the centre and no ground AO;
+satellite and station spin slowly (Spinner, part `spin`; the station's ring is the spinning part).
+Canyon: `mesa` is one or two buttes, sometimes tiered, built from strata rings with eroded vertical
+grooves, a scree skirt, a darker cap rock and shrubs; `arch_rock` is a jagged tube arch with strata
+by height and rubble at the feet. Dungeon: `skeleton` (Biped enemy, glowing eyes, rusty sword;
+variant 1 shield, 2 horned helmet; `glow` sets the eye colour), `pillar` (round drums, square
+blocks, or broken with rubble), `dungeon_floor` (flagstones over dark mortar, `tiles` per side).
+Winter: `snowman` (hat by variant, scarf colour from `color`, head sways) and `ice_block` (gloss,
+bottom-to-top colour gradient, cracks, snow cap and icicles). Sea: `fish` (Swimmer rig, four
+species by variant, pivot at the centre) and `coral` (staghorn, anemone with swaying tentacles,
+sea fan that sways, tube cluster).
 
 **Floating island.** `floating_island` (alias `island`) has its pivot at the centre of the grass
 top (y = 0) and hangs below it: a grass disc with a noisy rim and a grass lip, then earth and rock
@@ -617,14 +634,14 @@ prefab:
   `[x,y,z]` and/or `step_rot` makes arrays (with neither, the copies go evenly around Y).
 - Animation: `part` puts the shape into a named part (its pivot is `pivot` or the first `at` of
   that part). Rig part names make a composite animate like a built-in: wheel_* parts spin and
-  steer, leg_* parts walk, `spin` rotates, `lid` opens with action. With no `rig` given, the rig is
-  guessed from the part names.
+  steer, leg_* parts walk, fin_l/fin_r parts swim, `spin` rotates, `lid` opens with action. With no
+  `rig` given, the rig is guessed from the part names.
 - Forgiving: an unknown shape becomes a box and adds a warning naming the nearest shapes and
   prefabs; a bad colour becomes grey with a warning; a JSON string is parsed; an empty spec yields
   a small magenta box. The model is one merged mesh per part with baked AO across all parts, so a
   40-part composite costs one draw per animated part, not 40 instances.
 
-**Prefab list** (115 names, 93 aliases). `seed`, `color` and `size` apply to every prefab.
+**Prefab list** (128 names, 114 aliases). `seed`, `color` and `size` apply to every prefab.
 
 **primitive** (12)
 
@@ -643,7 +660,7 @@ prefab:
 | `water` | water surface (renderer animates it) | size [x,_,z], cells, color |
 | `composite` | model built from JSON parts [{shape, size, at, rot, color, part}] or embedded prefabs | parts, rig, collider, color, scale |
 
-**nature** (20)
+**nature** (22)
 
 | name | what | params |
 |---|---|---|
@@ -667,6 +684,8 @@ prefab:
 | `mountain` | distant mountain with snow cap | seed, color, snow |
 | `floating_island` | floating island: grass top with an irregular rim, rocky underside tapering to a point, hanging roots; pivot at the centre of the grass rim (top is y=0) | seed, color (grass), earth, rock, radius, depth, decor |
 | `cactus` | saguaro cactus | seed, color |
+| `mesa` | layered red rock butte with strata bands, scree skirt, sometimes two tiers, shrubs and boulders | seed, color (rock), height, radius |
+| `arch_rock` | natural sandstone arch with strata bands, rubble and shrubs at the feet | seed, color (rock), span, height |
 
 **prop** (22)
 
@@ -726,7 +745,7 @@ prefab:
 | `barn` | red barn | color |
 | `market_stall` | market stall with striped awning | color |
 
-**character** (21)
+**character** (22)
 
 | name | what | params |
 |---|---|---|
@@ -740,6 +759,7 @@ prefab:
 | `duck` | chibi duckling hero with wing arms (Biped) | color (feathers), belly |
 | `pig` | chibi pig hero with snout and curly tail (Biped) | color (skin), belly |
 | `panda` | chibi panda hero (Biped) | color (white fur), accent (black fur) |
+| `skeleton` | chibi skeleton enemy with glowing eyes and a rusty sword (Biped); variant 1 adds a shield, 2 a horned helmet | color (bone), glow, variant 0-2 |
 | `hero` | chibi hero (Biped) | color (tunic), hair, skin |
 | `knight` | armoured knight with sword and shield (Biped) | color (plume/cloth) |
 | `robot` | friendly robot (Biped) | color |
@@ -751,6 +771,36 @@ prefab:
 | `sheep` | fluffy sheep (Quadruped) | color |
 | `ghost` | floating ghost (Flyer) | color |
 | `golem` | boss rock golem with glowing core (Biped) | color, glow |
+
+**space** (4)
+
+| name | what | params |
+|---|---|---|
+| `asteroid` | lumpy cratered space rock, pivot at the centre | seed, color, radius |
+| `planet` | planet, pivot at the centre: 0 ringed gas giant with a storm spot, 1 ringed ice giant, 2 earthlike with clouds and ice caps, 3 lava world | seed, variant 0-3, color, radius, ring |
+| `satellite` | gold-foil satellite with solar wings and a dish, slow spin (Spinner, part spin) | color (foil) |
+| `space_station` | space station with a spinning habitat ring, solar arrays and a docking port (Spinner, ring is part spin) | color (accent) |
+
+**dungeon** (2)
+
+| name | what | params |
+|---|---|---|
+| `pillar` | stone pillar: 0 round drums, 1 square blocks, 2 broken with rubble; moss at the base | seed, variant 0-2, color, height, width |
+| `dungeon_floor` | square of flagstone tiles over dark mortar, some cracked or missing, moss in the gaps; top at y 0.15 | seed, color, tiles (per side, 1-8), tile (metres) |
+
+**winter** (2)
+
+| name | what | params |
+|---|---|---|
+| `snowman` | snowman with coal face, carrot nose, stick arms and a striped scarf; hat 0 top hat, 1 beanie, 2 bucket; head sways (Swayer, part crown) | seed, variant 0-2, color (scarf) |
+| `ice_block` | glossy ice block with bevel highlights, cracks, bubbles, snow cap and icicles: 0 cube, 1 tall, 2 slab | seed, variant 0-2, color |
+
+**sea** (2)
+
+| name | what | params |
+|---|---|---|
+| `fish` | cartoon fish, pivot at the centre (Swimmer): 0 clownfish, 1 blue tang, 2 goldfish, 3 striped | seed, variant 0-3, color |
+| `coral` | coral on a rock: 0 staghorn, 1 brain, 2 sea fan (sways, part sway), 3 tube cluster | seed, variant 0-3, color |
 
 **vehicle** (7)
 
@@ -796,12 +846,15 @@ prefab:
 | `domino` | domino tile standing up | color, seed |
 | `plank` | wooden plank | color, length |
 
-Aliases: island→floating_island, sky_island→floating_island, floating_platform→floating_island, kitten→cat, kitty→cat, puppy→dog, doggo→dog, rabbit→bunny, hare→bunny, bunny_rabbit→bunny, toad→frog, teddy→bear, teddy_bear→bear, duckling→duck, piggy→pig, piglet→pig, panda_bear→panda, little_fox→fox, model→composite, custom→composite, compound→composite, box→block, cube→block, bevel_box→rounded_block, wedge→ramp, ball_primitive→sphere, oak→tree, round_tree→tree, tree_round→tree, fir→pine, pine_tree→pine, spruce→pine, palm_tree→palm, birch_tree→birch, bare_tree→dead_tree, stone→rock, rock_round→rock, slab→rock_flat, spire→rock_tall, cliff_chunk→cliff, grass_tuft→grass, flower→flowers, toadstool→mushroom, box_crate→crate, treasure→chest, goal_flag→flag, arch→checkpoint, start→checkpoint, finish→checkpoint, signpost→sign, lamp_post→lamp, streetlight→lamp, spring_pad→spring, jump_pad→spring, bounce_pad→spring, spike→spikes, trap→spikes, switch→button, teleporter→portal, bullseye→target, cone_traffic→traffic_cone, tyre_stack→tyres, tires→tyres, tire_stack→tyres, cottage→house, townhouse→house_tall, player→hero, character→hero, enemy→slime, blob→slime, boss→golem, go_kart→kart, racer→kart, pickup_truck→truck, airplane→plane_vehicle, aeroplane→plane_vehicle, ship→spaceship, rocket→spaceship, ufo→spaceship, football→ball, soccer_ball→ball, pin→bowling_pin, hole→golf_hole, board→plank, crop→wheat, archer_tower→tower_arrow, cannon_tower→tower_cannon, mage_tower→tower_magic, minion→creep, dirt→soil, stall→market_stall, wall→castle_wall, keep→castle_tower.
+Aliases: meteor→asteroid, space_rock→asteroid, gas_giant→planet, moon→planet, station→space_station, butte→mesa, plateau→mesa, natural_arch→arch_rock, rock_arch→arch_rock, skelly→skeleton, undead→skeleton, column→pillar, tiles→dungeon_floor, floor_tiles→dungeon_floor, flagstones→dungeon_floor, snow_man→snowman, ice→ice_block, ice_cube→ice_block, clownfish→fish, goldfish→fish, reef→coral, island→floating_island, sky_island→floating_island, floating_platform→floating_island, kitten→cat, kitty→cat, puppy→dog, doggo→dog, rabbit→bunny, hare→bunny, bunny_rabbit→bunny, toad→frog, teddy→bear, teddy_bear→bear, duckling→duck, piggy→pig, piglet→pig, panda_bear→panda, little_fox→fox, model→composite, custom→composite, compound→composite, box→block, cube→block, bevel_box→rounded_block, wedge→ramp, ball_primitive→sphere, oak→tree, round_tree→tree, tree_round→tree, fir→pine, pine_tree→pine, spruce→pine, palm_tree→palm, birch_tree→birch, bare_tree→dead_tree, stone→rock, rock_round→rock, slab→rock_flat, spire→rock_tall, cliff_chunk→cliff, grass_tuft→grass, flower→flowers, toadstool→mushroom, box_crate→crate, treasure→chest, goal_flag→flag, arch→checkpoint, start→checkpoint, finish→checkpoint, signpost→sign, lamp_post→lamp, streetlight→lamp, spring_pad→spring, jump_pad→spring, bounce_pad→spring, spike→spikes, trap→spikes, switch→button, teleporter→portal, bullseye→target, cone_traffic→traffic_cone, tyre_stack→tyres, tires→tyres, tire_stack→tyres, cottage→house, townhouse→house_tall, player→hero, character→hero, enemy→slime, blob→slime, boss→golem, go_kart→kart, racer→kart, pickup_truck→truck, airplane→plane_vehicle, aeroplane→plane_vehicle, ship→spaceship, rocket→spaceship, ufo→spaceship, football→ball, soccer_ball→ball, pin→bowling_pin, hole→golf_hole, board→plank, crop→wheat, archer_tower→tower_arrow, cannon_tower→tower_cannon, mage_tower→tower_magic, minion→creep, dirt→soil, stall→market_stall, wall→castle_wall, keep→castle_tower.
 
 **Previews and tests.** `cargo run -p playset-mesh --example sheet -- --out DIR [--mode
-prefabs|seeds|poses] [--only names,categories] [--size 320] [--params JSON]` renders each prefab
-with the real renderer offscreen and writes PNGs plus `stats.tsv` (triangles, parts, dimensions,
-build time, rig). `tests/mesh.rs` checks every prefab for three seeds: finite data, unit normals,
+prefabs|seeds|poses] [--only names,categories] [--size 320] [--params JSON] [--az deg] [--el deg]
+[--env preset] [--ground none|#hex] [--frac 0.125]` renders each prefab with the real renderer
+offscreen and writes PNGs plus `stats.tsv` (triangles, parts, dimensions, build time, rig, and the
+measured fraction of frame height the prefab covers). `--frac` places the camera so the prefab's
+height (or half its footprint, if larger) covers that fraction of the frame; this is the chase
+readability check. `tests/mesh.rs` checks every prefab for three seeds: finite data, unit normals,
 faces agreeing with their normals, AO range, triangle budget, ground contact, determinism, the
 size and colour params, name resolution, rig poses and composite parsing.
 

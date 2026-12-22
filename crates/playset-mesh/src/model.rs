@@ -122,6 +122,17 @@ impl Model {
         self
     }
 
+    pub fn mark(&self) -> usize {
+        self.parts[self.cur].verts.len()
+    }
+
+    pub fn recolor(&mut self, from: usize, f: impl Fn(Vec3, Vec3) -> Vec3) {
+        for v in self.parts[self.cur].verts[from..].iter_mut() {
+            let c = f(Vec3::from(v.pos), Vec3::new(v.color[0], v.color[1], v.color[2]));
+            v.color = [c.x, c.y, c.z, v.color[3]];
+        }
+    }
+
     pub fn add_geo(&mut self, g: &Geo, look: Look) {
         let prim = self.prim;
         self.prim += 1;

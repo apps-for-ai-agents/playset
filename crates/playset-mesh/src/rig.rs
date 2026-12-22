@@ -34,7 +34,7 @@ fn parent_of(rig: Rig, part: &str) -> Option<&'static str> {
             "gun" => Some("turret"),
             _ => None,
         },
-        Rig::Flyer => match part {
+        Rig::Flyer | Rig::Swimmer => match part {
             "body" => None,
             _ => Some("body"),
         },
@@ -106,6 +106,7 @@ pub fn animate_with(rig: Rig, part: &str, s: &AnimState, a: &AnimParams) -> Mat4
             }
             _ => Mat4::IDENTITY,
         },
+        Rig::Swimmer => swimmer(part, s, sc, t),
         Rig::Swayer => match part {
             "crown" | "sway" => tr(Vec3::ZERO, rot((t * 1.3).sin() * 2.5, 0.0, (t * 1.7).sin() * 3.5)),
             "cloth" => tr(Vec3::ZERO, rot(0.0, (t * 3.1).sin() * 12.0, (t * 2.3).sin() * 3.0)),
@@ -226,6 +227,25 @@ fn vehicle(part: &str, s: &AnimState, a: &AnimParams, sc: f32, t: f32) -> Mat4 {
         "prop" | "rotor" => tr(Vec3::ZERO, rot(0.0, 0.0, (t * (14.0 + s.speed * 2.0)).to_degrees())),
         "turret" => tr(Vec3::ZERO, rot(0.0, s.turn * 30.0, 0.0)),
         "track_l" | "track_r" => Mat4::IDENTITY,
+        _ => Mat4::IDENTITY,
+    }
+}
+
+fn swimmer(part: &str, s: &AnimState, sc: f32, t: f32) -> Mat4 {
+    let fwd = (s.speed / (3.0 * sc)).clamp(0.0, 1.5);
+    let rate = 5.0 + 6.0 * fwd;
+    let ph = t * rate + s.distance / sc * 1.5;
+    let w = ph.sin();
+    let pitch = (-s.vertical_speed * 6.0).clamp(-30.0, 30.0);
+    match part {
+        "body" => tr(Vec3::new(0.0, (t * 1.6).sin() * 0.04 * sc, 0.0), rot(pitch + (t * 1.1).sin() * 2.0, w * (3.0 + 2.0 * fwd) + s.turn * 10.0, -s.turn * 20.0)),
+        "tail" => tr(Vec3::ZERO, rot(0.0, -(ph - 0.9).sin() * (18.0 + 14.0 * fwd), 0.0)),
+        "fin_l" | "fin_r" => {
+            let side = if part == "fin_l" { 1.0 } else { -1.0 };
+            tr(Vec3::ZERO, rot(0.0, side * (ph * 0.8 + side).sin() * 18.0, side * (ph * 0.8).cos() * 14.0))
+        }
+        "fin_top" | "fin" => tr(Vec3::ZERO, rot(0.0, 0.0, (ph - 0.5).sin() * 6.0)),
+        "sway" | "crown" => tr(Vec3::ZERO, rot((t * 1.3).sin() * 4.0, 0.0, (t * 1.7).sin() * 5.0)),
         _ => Mat4::IDENTITY,
     }
 }

@@ -325,11 +325,6 @@ pub fn penguin(cx: &mut Ctx) -> Prefab {
     let size = cx.size();
     let mut m = cx.model();
     let orange = c(0xf5a23a);
-    let mut f = Fur::new(main, white);
-    f.paw = orange;
-    f.leg = main;
-    f.feet = v3(1.25, 0.7, 1.2);
-    f.belly_w = 0.05;
     let hr = 0.35;
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "leg_l" } else { "leg_r" };
@@ -453,11 +448,6 @@ pub fn panda(cx: &mut Ctx) -> Prefab {
     let black = cx.col("accent", 0x2a2a30);
     let size = cx.size();
     let mut m = cx.model();
-    let mut f = Fur::new(main, main);
-    f.paw = black;
-    f.arm = black;
-    f.leg = black;
-    f.feet = v3(1.1, 1.0, 1.1);
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "leg_l" } else { "leg_r" };
         let x = 0.115 * side;

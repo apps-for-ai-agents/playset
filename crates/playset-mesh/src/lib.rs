@@ -36,6 +36,7 @@ pub enum Rig {
     Spinner,
     Bobber,
     Swayer,
+    Swimmer,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
