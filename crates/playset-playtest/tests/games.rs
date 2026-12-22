@@ -200,3 +200,12 @@ fn close_camera_is_reported() {
     assert!(f.fix.starts_with("line 4: g.camera.follow(hero, { height: "), "{}", f.fix);
     assert!(!has(&check("arena_walled.js"), "camera_far"));
 }
+
+#[test]
+fn marble_does_not_route_along_rails() {
+    let r = race("marble_rails.js");
+    assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+    assert!(!has(&r, "stuck"), "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}

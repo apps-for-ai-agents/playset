@@ -237,3 +237,18 @@ fn framing_measures_screen_height() {
     assert_eq!(rewrite_call(&c.text, 13.0, 5.0), "g.camera.topdown(player, { height: 13, distance: 5, fov: 50 })");
     assert_eq!(rewrite_call("g.camera.follow(hero)", 3.5, 8.0), "g.camera.follow(hero, { height: 3.5, distance: 8 })");
 }
+
+#[test]
+fn every_core_sky_is_known() {
+    for sky in playset_core::SKIES {
+        let src = format!("g.world({{ sky: \"{sky}\" }})\n");
+        assert!(static_check(&src, &Names::engine()).is_empty(), "{sky}");
+    }
+}
+
+#[test]
+fn rails_narrower_than_a_marble_hold_no_route() {
+    use crate::world::{min_support, Genre};
+    assert!(min_support(Genre::Marble, Vec3::splat(0.5)) > 0.3);
+    assert!(min_support(Genre::Platformer, Vec3::new(0.35, 0.9, 0.35)) <= 0.35);
+}

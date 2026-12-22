@@ -1266,6 +1266,12 @@ less than 0.8 s ahead, or shorten the gap.
   Nobody jumps up onto a slope from its side. A jump off a tile that rises toward the target adds
   the ramp's launch (v sin a up, v cos a forward at the run speed) to the ballistic reach, which is
   how kickers work. A target resting on a higher surface is not touchable from the floor under it.
+  A top narrower than the player can stand on is not a route: each tile knows the run of hits
+  through it along x and z, and a tile (or a level box) under 0.9 of a marble's width, or under
+  half a walker's width (at least 0.25 m), stays out of the nav. Without this the rail tops of a
+  railed track were surfaces, the path from a bend pad went along the rail, and the marble
+  pushed into the rail end (sky-marble: 11 of 24 runs stuck at the checkpoint gate, expert wins
+  taking 42-59 s instead of 20 s). The obstacle grid keeps those tiles.
   The obstacle grid uses the same tiles. Bodies count only after the first step in the physics
   query pipeline, so sampling uses the pending-aware filtered ray cast.
 - Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come

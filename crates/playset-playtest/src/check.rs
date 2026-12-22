@@ -107,7 +107,7 @@ impl Names<'static> {
             sfx: playset_audio::Mixer::sfx_names().to_vec(),
             music: playset_audio::Mixer::music_styles().to_vec(),
             fx: playset_fx::Fx::preset_names().to_vec(),
-            skies: playset_scene::presets::ENVIRONMENTS.to_vec(),
+            skies: playset_core::SKIES.to_vec(),
             colors: playset_scene::presets::NAMED_COLORS.iter().map(|c| c.0).collect(),
         }
     }
