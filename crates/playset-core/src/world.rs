@@ -129,6 +129,7 @@ pub struct Entity {
     pub body: BodyMode,
     pub body_id: Option<BodyId>,
     pub center: Vec3,
+    pub pose_off: Vec3,
     pub half: Vec3,
     pub radius: f32,
     pub control: Option<ControllerDesc>,
@@ -181,6 +182,7 @@ impl Entity {
             body: BodyMode::None,
             body_id: None,
             center: Vec3::ZERO,
+            pose_off: Vec3::ZERO,
             half: Vec3::splat(0.5),
             radius: 0.5,
             control: None,
@@ -214,11 +216,11 @@ impl Entity {
         }
     }
     pub fn yaw(&self) -> f32 {
-        let f = self.rot * Vec3::NEG_Z;
-        (-f.x).atan2(-f.z)
+        let f = self.rot * Vec3::Z;
+        f.x.atan2(f.z)
     }
     pub fn forward(&self) -> Vec3 {
-        self.rot * Vec3::NEG_Z
+        self.rot * Vec3::Z
     }
     pub fn world_half(&self) -> Vec3 {
         let h = self.half * self.scale.abs();

@@ -72,6 +72,17 @@ pub const SPAWN_OPTS: &[&str] = &[
     "ccd", "vel", "velocity", "unlit", "wind", "speed", "jump", "points", "track", "radius", "width", "height", "depth", "length", "sides", "seed",
 ];
 
+fn shape_half_y(s: &Shape) -> f32 {
+    match s {
+        Shape::Box { half } => half.y,
+        Shape::Sphere { radius } => *radius,
+        Shape::Capsule { half_height, radius } => half_height + radius,
+        Shape::Cylinder { half_height, .. } | Shape::Cone { half_height, .. } => *half_height,
+        Shape::Convex { points } => points.iter().map(|p| p.y.abs()).fold(0.0, f32::max),
+        _ => 0.5,
+    }
+}
+
 fn hint_to_shape(h: &ColliderHint) -> LocalShape {
     match h {
         ColliderHint::None => LocalShape::None,
@@ -464,7 +475,8 @@ impl Core {
                         d.lock_rotation = true;
                     }
                 }
-                e.center = center / e.scale.max(Vec3::splat(1e-4));
+                let base_ctrl = matches!(ctrl_kind, Some(CtrlKind::Platformer) | Some(CtrlKind::Kart) | Some(CtrlKind::TwinStick) | Some(CtrlKind::TopDown));
+                e.pose_off = if base_ctrl { center - Vec3::Y * shape_half_y(&d.shape) } else { center };
                 let bid = self.physics.add(&d);
                 self.body_ent.insert(bid, id);
                 e.body_id = Some(bid);

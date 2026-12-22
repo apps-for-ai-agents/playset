@@ -215,7 +215,7 @@ impl Core {
         }
         let ncp = 8.min(n);
         let cps: Vec<Vec3> = (0..ncp).map(|k| c[k * n / ncp]).collect();
-        let start_yaw = (-t0.x).atan2(-t0.z);
+        let start_yaw = t0.x.atan2(t0.z);
         self.track = Some(TrackInfo {
             centreline: c.iter().map(|p| (*p).into()).collect(),
             width,
