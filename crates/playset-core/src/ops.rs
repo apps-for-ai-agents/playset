@@ -345,7 +345,6 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     }
     if gcolor.is_none() {
         let h = c.env.sky_horizon;
-        let z = c.env.sky_zenith;
         let lum = h[0] * 0.2126 + h[1] * 0.7152 + h[2] * 0.0722;
         c.env.ground = [0.45f32, 0.85, 1.4].map(|k| (k * lum).min(1.0));
         c.env.fog_color = h;
