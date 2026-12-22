@@ -149,15 +149,22 @@ impl Report {
     }
 
     pub fn to_text(&self) -> String {
+        self.to_text_limit(8, 3)
+    }
+
+    pub fn to_text_full(&self) -> String {
+        self.to_text_limit(usize::MAX, usize::MAX)
+    }
+
+    pub fn to_text_limit(&self, max_findings: usize, max_why: usize) -> String {
         let mut s = String::new();
-        if self.loaded {
-            let _ = write!(s, "{}: {} game, {} bot, {} runs in {:.1} s, {:.0} s of play", self.game, self.genre, self.bot, self.runs, self.wall_ms / 1000.0, self.sim_seconds);
+        let _ = writeln!(s, "{}: {}", self.game, self.verdict);
+        if self.loaded && self.runs > 0 {
+            let _ = write!(s, "  ran      {} runs ({} bot) in {:.1} s, {:.0} s of play", self.runs, self.bot, self.wall_ms / 1000.0, self.sim_seconds);
             if self.speedup > 0.0 {
                 let _ = write!(s, ", {}x real time", group(self.speedup.round() as u64));
             }
             s.push('\n');
-        } else {
-            let _ = writeln!(s, "{}: does not load", self.game);
         }
         if let Some(g) = &self.goal {
             let _ = writeln!(s, "  goal     {g}");
@@ -178,23 +185,34 @@ impl Report {
             }
             let _ = writeln!(s, "  wins     {}", parts.join(", "));
         }
-        for f in &self.findings {
+        let serious: Vec<&Finding> = self.findings.iter().filter(|f| f.severity != Severity::Info).collect();
+        let infos: Vec<&Finding> = self.findings.iter().filter(|f| f.severity == Severity::Info).collect();
+        let room_info = max_findings.saturating_sub(serious.len()).min(if max_findings == usize::MAX { usize::MAX } else { 2 });
+        let shown: Vec<&Finding> = serious.iter().take(max_findings).chain(infos.iter().take(room_info)).copied().collect();
+        for f in &shown {
             let _ = writeln!(s, "  {:<8} {}: {}", f.severity.name(), f.code, f.message);
-            for w in &f.why {
+            for w in f.why.iter().take(max_why) {
                 let _ = writeln!(s, "           why: {w}");
+            }
+            if f.why.len() > max_why {
+                let _ = writeln!(s, "           why: ({} more in the JSON report)", f.why.len() - max_why);
             }
             if !f.fix.is_empty() {
                 let _ = writeln!(s, "           fix: {}", f.fix);
             }
         }
+        let hidden = self.findings.len() - shown.len();
+        if hidden > 0 {
+            let codes: Vec<String> = self.findings.iter().filter(|f| !shown.iter().any(|x| std::ptr::eq(*x, *f))).map(|f| f.code.clone()).collect();
+            let _ = writeln!(s, "  more     {hidden} more findings ({}) in the JSON report", codes.join(", "));
+        }
         for sw in &self.sweeps {
             if sw.points.is_empty() {
                 continue;
             }
-            let pts: Vec<String> = sw.points.iter().map(|p| format!("{} -> novice {:.0} % expert {:.0} %", num(p.value), p.novice * 100.0, p.expert * 100.0)).collect();
-            let _ = writeln!(s, "  sweep    {} {}: {}", sw.kind, sw.name, pts.join("; "));
+            let pts: Vec<String> = sw.points.iter().map(|p| format!("{} -> {:.0}/{:.0} %", num(p.value), p.novice * 100.0, p.expert * 100.0)).collect();
+            let _ = writeln!(s, "  sweep    {} {} (novice/expert wins): {}", sw.kind, sw.name, pts.join(", "));
         }
-        let _ = writeln!(s, "  result   {}", self.verdict);
         s
     }
 

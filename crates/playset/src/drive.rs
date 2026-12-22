@@ -164,41 +164,53 @@ impl View {
 
 pub const ANGLES: &[&str] = &["game", "overview", "top", "side", "front", "player"];
 
-pub fn angle_camera(angle: &str, d: &Driver, base: &Camera, aspect: f32) -> Result<Option<Camera>, String> {
-    let w = &d.world;
-    let (lo, hi) = interest_bounds(d);
+pub fn fit_camera(dir: glam::Vec3, up: glam::Vec3, lo: glam::Vec3, hi: glam::Vec3, fov: f32, aspect: f32) -> Camera {
     let centre = (lo + hi) * 0.5;
-    let ext = (hi - lo).max(glam::Vec3::splat(4.0));
-    let fov = base.fov_y.max(0.5);
-    let radius = (ext.x.max(ext.z) * 0.5).max(ext.y * 0.5);
-    let fit = |r: f32| r / (fov * 0.5).tan() * if aspect < 1.0 { 1.0 / aspect } else { 1.0 } * 1.05;
-    let mk = |eye: glam::Vec3, target: glam::Vec3| Camera { eye: eye.into(), target: target.into(), up: [0.0, 1.0, 0.0], fov_y: fov, near: 0.1, far: (eye - target).length() * 4.0 + 500.0, ortho_height: 0.0 };
-    let player = d.sim.observe().player_ent().map(|p| p.pos).unwrap_or(w.start);
+    let dir = dir.normalize_or_zero();
+    let fwd = -dir;
+    let right = fwd.cross(up).normalize_or_zero();
+    let u = right.cross(fwd);
+    let t = (fov * 0.5).tan().max(0.05);
+    let mut dist: f32 = 1.0;
+    for i in 0..8 {
+        let c = glam::Vec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
+        let r = c - centre;
+        let need = (r.dot(right).abs() / (t * aspect)).max(r.dot(u).abs() / t) - r.dot(fwd);
+        dist = dist.max(need);
+    }
+    let dist = dist * 1.06 + 0.5;
+    let eye = centre + dir * dist;
+    Camera { eye: eye.into(), target: centre.into(), up: up.into(), fov_y: fov, near: 0.1, far: dist * 3.0 + 300.0, ortho_height: 0.0 }
+}
+
+pub fn angle_camera(angle: &str, d: &Driver, base: &Camera, aspect: f32) -> Result<Option<Camera>, String> {
+    let (lo, hi) = interest_bounds(d);
+    let ext = hi - lo;
+    let long_z = ext.z > ext.x * 1.15;
+    let fov = if base.fov_y > 0.2 && base.fov_y < 2.5 { base.fov_y } else { 50f32.to_radians() };
+    let y = glam::Vec3::Y;
+    let player = d.sim.observe().player_ent().map(|p| p.pos).unwrap_or(d.world.start);
     Ok(match angle {
         "game" => None,
         "overview" | "three-quarter" | "3q" => {
-            let dist = fit(radius) * 1.15;
-            let dir = glam::Vec3::new(0.55, 0.62, 0.56).normalize();
-            Some(mk(centre + dir * dist, centre))
+            let dir = if long_z { glam::Vec3::new(0.8, 0.62, 0.3) } else { glam::Vec3::new(0.3, 0.62, 0.8) };
+            Some(fit_camera(dir, y, lo, hi, fov, aspect))
         }
         "top" => {
-            let r = (ext.x * 0.5 / aspect.max(0.1)).max(ext.z * 0.5);
-            let dist = r / (fov * 0.5).tan() * 1.08 + ext.y;
-            Some(Camera { up: [0.0, 0.0, -1.0], ..mk(centre + glam::Vec3::new(0.0, dist, 0.001), centre) })
+            let up = if long_z { glam::Vec3::X } else { glam::Vec3::NEG_Z };
+            Some(fit_camera(y, up, lo, hi, fov, aspect))
         }
         "side" => {
-            let r = (ext.z * 0.5 / aspect.max(0.1)).max(ext.y * 0.5);
-            let dist = r / (fov * 0.5).tan() * 1.1 + ext.x * 0.5;
-            Some(mk(centre + glam::Vec3::new(dist, ext.y * 0.15 + 1.0, 0.0), centre))
+            let dir = if long_z { glam::Vec3::new(1.0, 0.3, 0.0) } else { glam::Vec3::new(0.0, 0.3, 1.0) };
+            Some(fit_camera(dir, y, lo, hi, fov, aspect))
         }
         "front" => {
-            let r = (ext.x * 0.5 / aspect.max(0.1)).max(ext.y * 0.5);
-            let dist = r / (fov * 0.5).tan() * 1.1 + ext.z * 0.5;
-            Some(mk(centre + glam::Vec3::new(0.0, ext.y * 0.15 + 1.0, -dist), centre))
+            let dir = if long_z { glam::Vec3::new(0.0, 0.35, -1.0) } else { glam::Vec3::new(-1.0, 0.35, 0.0) };
+            Some(fit_camera(dir, y, lo, hi, fov, aspect))
         }
         "player" => {
             let back = glam::Vec3::new(-6.0, 5.0, -6.0);
-            Some(mk(player + back, player + glam::Vec3::Y * 0.8))
+            Some(Camera { eye: (player + back).into(), target: (player + glam::Vec3::Y * 0.8).into(), up: [0.0, 1.0, 0.0], fov_y: fov, near: 0.1, far: 500.0, ortho_height: 0.0 })
         }
         other => return Err(format!("unknown angle \"{other}\"; angles: {}, all", ANGLES.join(", "))),
     })

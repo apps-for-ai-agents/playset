@@ -243,11 +243,52 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
     o.min_element()
 }
 
+pub fn touch_static(source: &str, obs: &Obs) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (i, line) in source.lines().enumerate() {
+        let mut rest = line;
+        while let Some(k) = rest.find("onTouch(") {
+            let call = &rest[k + 8..];
+            let end = call.find("=>").or_else(|| call.find("function")).unwrap_or(call.len());
+            let args = &call[..end];
+            let tags: Vec<&str> = args.split(['"', '\'']).skip(1).step_by(2).collect();
+            for t in tags {
+                if t == "player" || seen.iter().any(|x| x == t) {
+                    continue;
+                }
+                let ents: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.has(t) || e.prefab == t).collect();
+                if !ents.is_empty() && ents.iter().all(|e| e.body == Body::Static) {
+                    seen.push(t.to_string());
+                    out.push(
+                        Finding::warning("touch_static", format!("onTouch with \"{t}\" on line {} never fires: all {} entities tagged {t} are static, and touches only fire for moving bodies and sensors", i + 1, ents.len()))
+                            .line(Some(i as u32 + 1))
+                            .fix(format!("spawn them with body: \"sensor\" (the player then passes through), or add a sensor zone around each {t}")),
+                    );
+                }
+            }
+            rest = &call[end.min(call.len())..];
+        }
+    }
+    out
+}
+
+pub fn check_verdict(r: &Report) -> String {
+    let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
+    if !r.loaded {
+        format!("does not load ({})", n(r.errors(), "error"))
+    } else if r.errors() == 0 {
+        format!("ok ({}); next: playtest for win rates and difficulty", n(r.warnings(), "warning"))
+    } else {
+        format!("NOT ok: {}, {}; fix the errors first", n(r.errors(), "error"), n(r.warnings(), "warning"))
+    }
+}
+
 pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
     let mut out = Vec::new();
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
     let movers: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| solid(e)).collect();
-    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0).collect();
+    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::MESH_ONLY.contains(&e.prefab.as_str())).collect();
     let mut n = 0;
     for (i, a) in movers.iter().enumerate() {
         for b in movers.iter().skip(i + 1) {
@@ -312,6 +353,7 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
         Ok(s) => s,
         Err(e) => {
             let mut r = crate::load_failure(&label, loader.source(), &e);
+            findings.retain(|f| f.line.is_none() || f.line != e.line);
             findings.extend(r.findings.drain(..));
             r.findings = findings;
             r.sort();
@@ -322,13 +364,16 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let world = World::read(sim.as_ref(), &obs);
     drop(sim);
     findings.extend(spawn_checks(&obs, &world));
+    if let Some(src) = loader.source() {
+        findings.extend(touch_static(src, &obs));
+    }
     if !world.has_player {
         findings.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller")
                 .fix("g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
         );
     }
-    let calls_win = loader.source().map(|s| s.contains(".win(")).unwrap_or(true);
+    let calls_win = loader.source().map(|s| s.contains(".win(") || s.contains(".laps(")).unwrap_or(true);
     if world.goals.is_empty() && !calls_win {
         findings.push(Finding::warning("no_goal", "no way to win: nothing is tagged `goal` and the script never calls g.win").fix("tag the finish `goal` and call g.win on touch, or call g.win at a score"));
     }
@@ -366,6 +411,6 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
         ..Report::default()
     };
     r.sort();
-    r.verdict = if r.errors() == 0 { format!("ok ({} warnings); run `playset playtest` for win rates and difficulty", r.warnings()) } else { format!("{} errors, {} warnings", r.errors(), r.warnings()) };
+    r.verdict = check_verdict(&r);
     CheckRun { report: r, obs: Some(obs) }
 }

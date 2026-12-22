@@ -1,6 +1,6 @@
 g.title("Marble Run", { goal: "Roll down to the golden pad" })
 g.world({ sky: "overcast", ground: "grass" })
-const ball = g.spawn("sphere", { at: [0, 6.5, 0], color: "royalblue", control: "marble", tag: "player" })
+const ball = g.spawn("sphere", { at: [0, 6.5, 0], color: "blue", control: "marble", tag: "player" })
 g.camera.follow(ball, { distance: 9, height: 5 })
 g.spawn("box", { at: [0, 5, 0], scale: [6, 1, 6], color: "stone" })
 g.spawn("ramp", { at: [0, 3.5, 6], scale: [4, 3, 6], color: "slate" })

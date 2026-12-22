@@ -124,6 +124,9 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
     let runs = run_many(loader, world, &specs, cfg.threads);
     let inp = analyse::Input { world, runs: &runs, main, source: loader.source(), label: &label };
     let (mut findings, skills, beatable) = analyse::analyse(&inp);
+    if let Some(src) = loader.source() {
+        findings.extend(check::touch_static(src, &p.obs));
+    }
     let mut sweeps = Vec::new();
     if cfg.fixes && world.has_player {
         apply_fixes(loader, world, cfg, main, &runs, &mut findings, &mut sweeps, &skills);
@@ -157,10 +160,23 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
 }
 
 fn verdict(r: &Report, runs: &[RunResult]) -> String {
-    let counts = format!("{} errors, {} warnings", r.errors(), r.warnings());
+    let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
+    let counts = format!("{}, {}", n(r.errors(), "error"), n(r.warnings(), "warning"));
     if !r.beatable {
-        let wins_possible = !runs.is_empty();
-        return if wins_possible { format!("NOT beatable ({counts})") } else { format!("not played ({counts})") };
+        if runs.is_empty() {
+            return format!("not played ({counts})");
+        }
+        let first = r.findings.iter().find(|f| f.severity == crate::report::Severity::Error && f.code != "unbeatable").or_else(|| r.findings.iter().find(|f| f.severity == crate::report::Severity::Error));
+        return match first {
+            Some(f) => {
+                let mut m = f.message.clone();
+                if m.chars().count() > 110 {
+                    m = m.chars().take(107).collect::<String>() + "...";
+                }
+                format!("NOT beatable: {}: {m} ({counts})", f.code)
+            }
+            None => format!("NOT beatable ({counts})"),
+        };
     }
     let parts: Vec<String> = r.skills.iter().map(|s| format!("{} {}/{}", s.skill, s.wins, s.runs)).collect();
     let fastest = runs.iter().filter(|x| x.won()).map(|x| x.time).fold(f32::MAX, f32::min);
@@ -179,7 +195,7 @@ pub fn load_failure(label: &str, source: Option<&str>, e: &SimError) -> Report {
         f = f.fix(h);
     }
     let mut r = Report { game: label.to_string(), findings: vec![f], loaded: false, ..Report::default() };
-    r.verdict = format!("does not load ({} errors, 0 warnings)", r.errors());
+    r.verdict = format!("does not load: {} (line {})", e.message, e.line.map(|l| l.to_string()).unwrap_or_else(|| "?".into()));
     r
 }
 
