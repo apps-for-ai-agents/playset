@@ -22,6 +22,7 @@
   let acc = 0
   let controls = null
   let tick = null
+  let seed = 1
 
   const mark = (k) => { P.t[k] = Math.round(performance.now()) }
   const progress = (f, text) => {
@@ -246,7 +247,7 @@
 
   const down = new Set()
   const axes = new Float32Array(14)
-  const mouse = { x: 0, y: 0, valid: false, left: false, right: false, dx: 0, dy: 0 }
+  const mouse = { x: 0.5, y: 0.5, valid: false, left: false, right: false }
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
   const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'])
 
@@ -262,16 +263,13 @@
 
   function pointerPos(e) {
     const r = canvas.getBoundingClientRect()
-    mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1
-    mouse.y = 1 - ((e.clientY - r.top) / r.height) * 2
+    mouse.x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    mouse.y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
     mouse.valid = true
   }
   addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return
-    if (document.pointerLockElement === canvas) {
-      mouse.dx += e.movementX
-      mouse.dy += e.movementY
-    } else pointerPos(e)
+    if (e.pointerType === 'touch' || document.pointerLockElement === canvas) return
+    pointerPos(e)
   })
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') return
@@ -289,6 +287,17 @@
     if (e.button === 2) mouse.right = false
   })
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+
+  function keyName(code) {
+    if (code.startsWith('Key')) return code.slice(3).toLowerCase()
+    if (code.startsWith('Digit')) return code.slice(5)
+    if (code.startsWith('Numpad')) return 'numpad' + code.slice(6).toLowerCase()
+    if (code.startsWith('Shift')) return 'shift'
+    if (code.startsWith('Control')) return 'ctrl'
+    if (code.startsWith('Alt')) return 'alt'
+    if (code.startsWith('Meta')) return 'meta'
+    return code.toLowerCase()
+  }
 
   function dead0(v, z) { return Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z) }
 
@@ -331,16 +340,12 @@
       action = action || touch.btn.has('action')
       alt = alt || touch.btn.has('alt')
     }
-    if (document.pointerLockElement === canvas && (mouse.dx || mouse.dy)) {
-      ax = mouse.dx / 400
-      ay = -mouse.dy / 400
-      aimOn = true
-      mouse.dx = mouse.dy = 0
-    }
     axes[0] = mx; axes[1] = my; axes[2] = ax; axes[3] = ay; axes[4] = aimOn ? 1 : 0
     axes[5] = jump ? 1 : 0; axes[6] = fire ? 1 : 0; axes[7] = action ? 1 : 0; axes[8] = alt ? 1 : 0; axes[9] = pause ? 1 : 0
     axes[10] = mouse.valid ? 1 : 0; axes[11] = mouse.x; axes[12] = mouse.y; axes[13] = mouse.left ? 1 : 0
-    rt.set_input(axes, Array.from(down).join(' '))
+    let keys = ''
+    for (const c of down) keys += (keys ? ' ' : '') + keyName(c)
+    rt.set_input(axes, keys)
   }
 
   function setupTouch(c) {
@@ -486,14 +491,41 @@
     pollInput()
     try {
       if (tick) tick(STEP)
+      else rt.step_without_script()
     } catch (e) {
       const [l, c] = locate(e, game.name)
-      showError('Script error', message(e), l ? game.name : '', l, c)
+      showError(l ? 'Script error' : 'Engine error', message(e), l ? game.name : '', l, c)
       return false
     }
-    rt.step(STEP)
+    rt.drain_audio()
     P.steps++
+    if (rt.restart_requested()) return restart()
     return true
+  }
+
+  function loadGame() {
+    try {
+      runScript('prelude.js', wasm_bindgen.Runtime.prelude())
+    } catch (e) {
+      showError('Engine error', 'prelude.js: ' + e.message, 'prelude.js', e.psLine, e.psCol)
+      return false
+    }
+    try {
+      runScript(game.name, game.src)
+    } catch (e) {
+      showError('Script error', e.message, game.name, e.psLine, e.psCol)
+      return false
+    }
+    tick = typeof globalThis.__playsetTick === 'function' ? globalThis.__playsetTick : null
+    rt.finish_load()
+    rt.drain_audio()
+    return true
+  }
+
+  function restart() {
+    P.restarts = (P.restarts || 0) + 1
+    rt.reset(seed)
+    return loadGame()
   }
 
   function loop(now) {
@@ -521,6 +553,7 @@
     rt.render()
     P.renderMs = P.renderMs * 0.95 + (performance.now() - t1) * 0.05
     P.frames++
+    if ((P.frames & 15) === 0) P.gameState = rt.state()
     pumpAudio()
   }
 
@@ -571,7 +604,7 @@
     mark('compiled')
     progress(0.8, 'Starting graphics')
     const prefer = params.get('backend') || meta.backend || 'auto'
-    const seed = Number(params.get('seed') || meta.seed || 1)
+    seed = Number(params.get('seed') || meta.seed || 1)
     rt = await createRuntime(prefer, seed)
     P.backend = rt.backend()
     P.adapter = P.backend === 'webgpu' && P.gpuInfo ? P.gpuInfo + ' ' + rt.adapter() : rt.adapter()
@@ -580,19 +613,7 @@
     bindOps()
     const g = readJson('ps-game')
     if (g && typeof g === 'object') game = { name: g.name || 'game.js', src: String(g.source || '') }
-    try {
-      runScript('prelude.js', wasm_bindgen.Runtime.prelude())
-    } catch (e) {
-      showError('Engine error', 'prelude.js: ' + e.message, 'prelude.js', e.psLine, e.psCol)
-      return
-    }
-    try {
-      runScript(game.name, game.src)
-    } catch (e) {
-      showError('Script error', e.message, game.name, e.psLine, e.psCol)
-      return
-    }
-    tick = typeof globalThis.__playsetTick === 'function' ? globalThis.__playsetTick : null
+    if (!loadGame()) return
     mark('script')
     const title = rt.title() || meta.title || 'Untitled game'
     document.title = title

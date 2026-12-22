@@ -1,9 +1,7 @@
-use crate::gfx::{Gfx, Look};
-use crate::ops::{self, Stub};
 use playset_audio::Mixer;
-use playset_core::Core;
+use playset_core::{ops, Core, CoreOptions, CtrlKind, Val};
+use playset_render::{wgpu, RenderOptions, Renderer};
 use playset_scene::{AudioCmd, Input};
-use serde_json::Value;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -15,34 +13,45 @@ extern "C" {
 #[wasm_bindgen]
 pub struct Runtime {
     core: Core,
-    gfx: Gfx,
+    renderer: Renderer,
     mixer: Option<Mixer>,
     held_audio: Vec<AudioCmd>,
     input: Input,
-    stub: Stub,
-    offset: [f32; 2],
-    time: f32,
+    backend: &'static str,
+    info: String,
 }
 
-fn keep_before_audio(cmd: &AudioCmd) -> bool {
-    !matches!(cmd, AudioCmd::Sfx { .. })
+fn new_core(seed: u64) -> Core {
+    Core::with_options(&CoreOptions { seed, skip_title: true, ..CoreOptions::default() })
+}
+
+fn js_err(msg: &str) -> JsValue {
+    js_sys::Error::new(msg).into()
 }
 
 #[wasm_bindgen]
 impl Runtime {
-    pub async fn create(canvas: web_sys::HtmlCanvasElement, backend: String, seed: f64) -> Result<Runtime, JsValue> {
+    pub async fn create(canvas: web_sys::HtmlCanvasElement, prefer: String, seed: f64) -> Result<Runtime, JsValue> {
         std::panic::set_hook(Box::new(|info| report_panic(&info.to_string())));
-        let gfx = Gfx::new(canvas, &backend).await.map_err(|e| JsValue::from_str(&e))?;
-        Ok(Runtime {
-            core: Core::new(seed as u64),
-            gfx,
-            mixer: None,
-            held_audio: Vec::new(),
-            input: Input::default(),
-            stub: Stub::default(),
-            offset: [0.0; 2],
-            time: 0.0,
-        })
+        let mut opts = RenderOptions::default();
+        opts.backends = Some(match prefer.as_str() {
+            "webgl2" => wgpu::Backends::GL,
+            "webgpu" => wgpu::Backends::BROWSER_WEBGPU,
+            _ => wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL,
+        });
+        let (w, h) = (canvas.width().max(1), canvas.height().max(1));
+        let renderer = Renderer::new_canvas(canvas, opts).await.map_err(|e| js_err(&e))?;
+        let info = renderer.backend_name();
+        let backend = if info.starts_with("BrowserWebGpu") {
+            "webgpu"
+        } else if info.starts_with("Gl") {
+            "webgl2"
+        } else {
+            "other"
+        };
+        let mut core = new_core(seed as u64);
+        core.viewport = [w as f32, h as f32];
+        Ok(Runtime { core, renderer, mixer: None, held_audio: Vec::new(), input: Input::default(), backend, info })
     }
 
     pub fn prelude() -> String {
@@ -54,42 +63,58 @@ impl Runtime {
     }
 
     pub fn backend(&self) -> String {
-        self.gfx.backend.to_string()
+        self.backend.to_string()
     }
 
     pub fn adapter(&self) -> String {
-        self.gfx.info.clone()
+        self.info.clone()
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
-        self.gfx.resize(w, h);
+        self.renderer.resize(w, h);
+        self.core.viewport = [w.max(1) as f32, h.max(1) as f32];
+    }
+
+    pub fn reset(&mut self, seed: f64) {
+        let viewport = self.core.viewport;
+        self.core = new_core(seed as u64);
+        self.core.viewport = viewport;
+        self.input = Input::default();
+        if let Some(m) = self.mixer.as_mut() {
+            m.handle(&AudioCmd::StopMusic);
+        }
     }
 
     pub fn set_input(&mut self, axes: &[f32], keys: &str) {
         crate::input::decode(axes, keys, &mut self.input);
+        self.core.set_input(&self.input);
     }
 
-    pub fn step(&mut self, dt: f32) {
-        self.core.set_input(&self.input);
-        self.core.step(dt);
-        self.time += dt;
-        self.offset[0] = (self.offset[0] + self.input.move_dir[0] * dt * 0.8).clamp(-0.8, 0.8);
-        self.offset[1] = (self.offset[1] + self.input.move_dir[1] * dt * 0.8).clamp(-0.8, 0.8);
+    pub fn finish_load(&mut self) {
+        self.core.finish_load();
+    }
+
+    pub fn step_without_script(&mut self) {
+        self.core.begin_step();
+        self.core.end_step();
+    }
+
+    pub fn drain_audio(&mut self) {
         for cmd in self.core.take_audio() {
             match self.mixer.as_mut() {
                 Some(m) => m.handle(&cmd),
-                None if keep_before_audio(&cmd) => self.held_audio.push(cmd),
+                None if !matches!(cmd, AudioCmd::Sfx { .. }) => self.held_audio.push(cmd),
                 None => {}
             }
         }
-        for (_id, _mesh) in self.core.take_new_meshes() {}
     }
 
     pub fn render(&mut self) {
-        let _frame = self.core.frame();
-        let jump = if self.input.jump { 3.0 } else { 1.0 };
-        let look = Look { time: self.time, offset: self.offset, color: self.stub.color, spin: self.stub.spin * jump };
-        self.gfx.render(&look);
+        for (id, mesh) in self.core.take_new_meshes() {
+            self.renderer.upload_mesh(id, &mesh);
+        }
+        let frame = self.core.frame();
+        self.renderer.render(&frame);
     }
 
     pub fn start_audio(&mut self, sample_rate: f32) {
@@ -111,26 +136,47 @@ impl Runtime {
     }
 
     pub fn op_names() -> String {
-        serde_json::to_string(ops::NAMES).unwrap_or_default()
+        serde_json::to_string(&ops::op_names()).unwrap_or_default()
     }
 
     pub fn op(&mut self, id: u32, args: &str) -> Result<String, JsValue> {
-        let args: Vec<Value> = serde_json::from_str(args).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let st = &self.core.status;
-        let r = ops::call(&mut self.stub, st.time, st.frame, id, &args).map_err(|e| JsValue::from_str(&e))?;
-        Ok(if r.is_null() { String::new() } else { r.to_string() })
+        let args: Vec<Val> = match serde_json::from_str::<serde_json::Value>(args) {
+            Ok(serde_json::Value::Array(a)) => a.iter().map(Val::from_json).collect(),
+            Ok(v) => vec![Val::from_json(&v)],
+            Err(e) => return Err(js_err(&e.to_string())),
+        };
+        match ops::call(&mut self.core, id, &args) {
+            Ok(Val::Nil) => Ok(String::new()),
+            Ok(v) => Ok(v.to_json().to_string()),
+            Err(e) => Err(js_err(&e)),
+        }
     }
 
     pub fn title(&self) -> String {
-        self.stub.title.clone()
+        self.core.title.clone()
+    }
+
+    pub fn state(&self) -> String {
+        self.core.state.name().to_string()
+    }
+
+    pub fn restart_requested(&self) -> bool {
+        self.core.restart_requested()
     }
 
     pub fn controls(&self) -> String {
-        if self.stub.controls.is_null() {
-            String::new()
-        } else {
-            self.stub.controls.to_string()
-        }
+        let kind = self.core.player_id_any().and_then(|id| self.core.store.get(id)).and_then(|e| e.ctrl);
+        let pairs: &[(&str, &str)] = match kind {
+            Some(CtrlKind::Platformer) => &[("move", "run"), ("jump", "jump")],
+            Some(CtrlKind::Kart) => &[("move", "drive"), ("alt", "drift"), ("jump", "hop")],
+            Some(CtrlKind::Marble) => &[("move", "roll"), ("jump", "jump")],
+            Some(CtrlKind::TwinStick) => &[("move", "move"), ("fire", "shoot"), ("alt", "dash")],
+            Some(CtrlKind::TopDown) => &[("move", "move"), ("action", "use")],
+            Some(CtrlKind::Flyer) => &[("move", "steer"), ("jump", "climb"), ("alt", "boost")],
+            None => return String::new(),
+        };
+        let m: serde_json::Map<String, serde_json::Value> = pairs.iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(*v))).collect();
+        serde_json::Value::Object(m).to_string()
     }
 
     pub fn status(&self) -> String {

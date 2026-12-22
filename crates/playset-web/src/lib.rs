@@ -1,10 +1,6 @@
 pub mod input;
 
 #[cfg(target_arch = "wasm32")]
-mod gfx;
-#[cfg(target_arch = "wasm32")]
-mod ops;
-#[cfg(target_arch = "wasm32")]
 mod runtime;
 
 #[cfg(target_arch = "wasm32")]

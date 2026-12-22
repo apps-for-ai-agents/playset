@@ -8,6 +8,8 @@ const { chromium } = require('playwright')
 
 const PROFILES = {
   'linux-vulkan': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface', '--disable-gpu-sandbox'],
+  'linux-vulkan-uncapped': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface', '--disable-gpu-sandbox', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
+  'mac-uncapped': ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
   'linux-swiftshader': ['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   mac: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
   plain: []
@@ -156,7 +158,7 @@ async function baselineFps(browser, o) {
 
 async function covers(o) {
   const dirs = fs.readdirSync(o.covers).map((d) => path.join(o.covers, d)).filter((d) => fs.existsSync(path.join(d, 'game.js')))
-  const browser = await chromium.launch({ headless: true, channel: 'chromium', args: PROFILES[o.profile] })
+  const browser = await chromium.launch(launchOpts(PROFILES[o.profile]))
   for (const d of dirs) {
     const html = path.join(o.out, path.basename(d) + '.html')
     fs.mkdirSync(o.out, { recursive: true })
@@ -175,6 +177,13 @@ async function covers(o) {
   await browser.close()
 }
 
+function launchOpts(args) {
+  const o = { headless: true, args }
+  if (process.env.PLAYSET_CHROME) o.executablePath = process.env.PLAYSET_CHROME
+  else o.channel = 'chromium'
+  return o
+}
+
 async function main() {
   const o = parseArgs(process.argv.slice(2))
   if (o.covers) return covers(o)
@@ -183,7 +192,7 @@ async function main() {
     process.exit(2)
   }
   const args = PROFILES[o.profile] || PROFILES.plain
-  const browser = await chromium.launch({ headless: true, channel: 'chromium', args })
+  const browser = await chromium.launch(launchOpts(args))
   const results = []
   const baseline = await baselineFps(browser, o)
   console.log('baseline rAF on an empty page: ' + baseline.fps + ' fps, frame p50 ' + baseline.p50 + ' ms, p95 ' + baseline.p95 + ' ms')

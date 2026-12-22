@@ -1,6 +1,6 @@
 g.title("Broken at load")
-g.color("rose")
+g.world({ sky: "day" })
 
 const speed = 4
 const items = [1, 2, 3
-g.spin(speed)
+g.spawn("box", { at: [0, 1, 0] })
