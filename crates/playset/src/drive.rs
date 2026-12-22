@@ -38,7 +38,7 @@ pub struct Driver {
 impl Driver {
     pub fn new(path: &str, o: &DriveOpts) -> Result<Driver, String> {
         let loader = GameLoader::from_path(path)?;
-        let lo = LoadOpts { seed: o.seed, tunables: o.tunables.clone(), overrides: o.overrides.clone() };
+        let lo = LoadOpts { seed: o.seed, tunables: o.tunables.clone(), overrides: o.overrides.clone(), ..LoadOpts::default() };
         let game = loader.load_game(&lo).map_err(|e| format_err(&loader, &e))?;
         let mut sim = GameSim { game };
         let obs = sim.observe();

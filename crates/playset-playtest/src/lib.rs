@@ -1,6 +1,7 @@
 pub mod analyse;
 pub mod bots;
 pub mod check;
+pub mod controls;
 pub mod fix;
 pub mod framing;
 pub mod media;
@@ -68,7 +69,7 @@ pub struct Probe {
 }
 
 pub fn probe(loader: &dyn Loader, cfg: &Config) -> Result<Probe, SimError> {
-    let opts = LoadOpts { seed: cfg.seed, tunables: cfg.tunables.clone(), overrides: cfg.overrides.clone() };
+    let opts = LoadOpts { seed: cfg.seed, tunables: cfg.tunables.clone(), overrides: cfg.overrides.clone(), ..LoadOpts::default() };
     let mut sim: Box<dyn Sim> = loader.load(&opts)?;
     let obs = sim.observe();
     let mut world = World::read(sim.as_ref(), &obs);
@@ -78,7 +79,7 @@ pub fn probe(loader: &dyn Loader, cfg: &Config) -> Result<Probe, SimError> {
 }
 
 pub fn world_for(loader: &dyn Loader, seed: u64, tunables: &BTreeMap<String, f64>, overrides: &BTreeMap<String, f64>) -> Option<World> {
-    let opts = LoadOpts { seed, tunables: tunables.clone(), overrides: overrides.clone() };
+    let opts = LoadOpts { seed, tunables: tunables.clone(), overrides: overrides.clone(), ..LoadOpts::default() };
     let sim = loader.load(&opts).ok()?;
     let obs = sim.observe();
     let mut world = World::read(sim.as_ref(), &obs);

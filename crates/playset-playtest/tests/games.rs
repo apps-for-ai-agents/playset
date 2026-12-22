@@ -256,3 +256,24 @@ fn floating_islands_are_hopped() {
         assert_eq!(s.wins, s.runs, "{}", r.to_text());
     }
 }
+
+#[test]
+fn wrong_control_hints_are_measured() {
+    let path = format!("{}/tests/games/flyer_wrong_hint.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let f = playset_playtest::controls::probe(&loader);
+    let text: Vec<&str> = f.iter().map(|x| x.message.as_str()).collect();
+    assert!(text.iter().any(|m| m.contains("says Space climbs") && m.contains("while W raised it")), "{text:#?}");
+    assert!(text.iter().any(|m| m.contains("says Shift boosts")), "{text:#?}");
+    assert!(!text.iter().any(|m| m.contains("A steers") || m.contains("D steers")), "{text:#?}");
+}
+
+#[test]
+fn starter_control_hints_hold() {
+    for name in ["platformer", "kart", "marble", "twinstick", "topdown", "flyer"] {
+        let path = format!("{}/../playset/starters/{name}.js", env!("CARGO_MANIFEST_DIR"));
+        let loader = GameLoader::from_path(&path).unwrap();
+        let f = playset_playtest::controls::probe(&loader);
+        assert!(f.is_empty(), "{name}: {:#?}", f.iter().map(|x| &x.message).collect::<Vec<_>>());
+    }
+}

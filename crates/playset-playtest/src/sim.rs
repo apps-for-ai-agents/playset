@@ -245,6 +245,7 @@ pub struct LoadOpts {
     pub seed: u64,
     pub tunables: BTreeMap<String, f64>,
     pub overrides: BTreeMap<String, f64>,
+    pub title: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -296,6 +297,9 @@ pub trait Sim {
     }
     fn camera_probe(&self) -> Option<CamProbe> {
         None
+    }
+    fn hud_texts(&self) -> Vec<String> {
+        Vec::new()
     }
     fn sample_tops(&self, _id: u32, _lo: Vec3, _hi: Vec3, _nx: usize, _nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
         None
@@ -508,6 +512,19 @@ impl Sim for GameSim {
     fn step(&mut self, input: &Input) -> Result<(), SimError> {
         self.game.step(input).map_err(|e| sim_error(&e))
     }
+    fn hud_texts(&self) -> Vec<String> {
+        self.game.with_core(|c| {
+            let mut items = Vec::new();
+            c.build_hud(&mut items, 0.0);
+            items
+                .into_iter()
+                .filter_map(|i| match i {
+                    playset_scene::HudItem::Text { text, .. } | playset_scene::HudItem::WorldText { text, .. } => Some(text),
+                    _ => None,
+                })
+                .collect()
+        })
+    }
     fn observe(&self) -> Obs {
         observe_game(&self.game)
     }
@@ -619,7 +636,7 @@ impl GameLoader {
             seed: opts.seed,
             tunables: opts.tunables.clone(),
             overrides: opts.overrides.clone(),
-            skip_title: true,
+            skip_title: !opts.title,
             file_name: self.file_name(),
             ..playset_script::LoadOptions::default()
         };
