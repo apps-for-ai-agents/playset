@@ -1,16 +1,5 @@
 g.title("Oval Rush", { goal: "Win the 3-lap race" })
-g.world({ sky: "day", ground: "grass" })
-g.music("racing")
-
-const t = g.track({ shape: "oval", size: 70, width: 12 })
-g.laps(3)
-
-const you = g.spawn("kart", { at: t.grid[0], rot: t.yaw, control: "kart", tag: "player", color: "red" })
-const colors = ["dodgerblue", "gold", "limegreen"]
-for (let i = 0; i < 3; i++) {
-  g.spawn("kart", { at: t.grid[i + 1], rot: t.yaw, control: "kart", ai: { type: "racer", skill: 0.75 + i * 0.08 }, color: colors[i], tag: "rival" })
-}
-g.camera.chase(you)
-
-g.scatter(["tree", "pine", "rock", "bush", "tyres"], { count: 120, area: [-110, -80, 110, 80], seed: 7 })
-g.onLap((lap) => g.banner(lap < 3 ? "Lap " + (lap + 1) : "Final lap!"))
+g.world({ sky: "golden", ground: "grass" })
+g.track({ shape: "oval", size: 70 })
+g.race({ laps: 3, rivals: 3, music: "racing" })
+g.scatter(["tree", "pine", "rock", "bush"], { count: 120, area: [-120, -90, 120, 90], seed: 7 })

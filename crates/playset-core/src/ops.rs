@@ -338,6 +338,7 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     let gcolor = match &ground {
         Some(Val::Bool(false)) => None,
         None | Some(Val::Bool(true)) => Some(c.env.ground),
+        Some(Val::Str(s)) if s == "grass" => playset_scene::parse_color("#6a8a3f"),
         Some(v) => Some(v.color().ok_or_else(|| format!("g.world: 'ground' must be a colour name, true or false, got {}.", v.describe()))?),
     };
     if let Some(gid) = c.ground.take() {

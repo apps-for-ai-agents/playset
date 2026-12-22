@@ -185,6 +185,7 @@ impl Core {
         let mut kb = Builder::new(curb_a);
         let mut wb = Builder::new(wall_c);
         let mut vb = Builder::new(verge_c);
+        let mut cb = Builder::new(wall_c);
         let segs = if closed { n } else { n - 1 };
         let lift = 0.03;
         for i in 0..segs {
@@ -231,6 +232,16 @@ impl Core {
                     } else {
                         wb.quad_flat(pb2, pa2, pa2 + wh, pb2 + wh);
                     }
+                    let ch2 = Vec3::Y * 1.3;
+                    let low = Vec3::Y * -0.3;
+                    if side > 0.0 {
+                        cb.quad_flat(pb + low, pa + low, pa + ch2, pb + ch2);
+                        cb.quad_flat(pa2 + low, pb2 + low, pb2 + ch2, pa2 + ch2);
+                    } else {
+                        cb.quad_flat(pa + low, pb + low, pb + ch2, pa + ch2);
+                        cb.quad_flat(pb2 + low, pa2 + low, pa2 + ch2, pb2 + ch2);
+                    }
+                    cb.quad_flat(pa + ch2, pb + ch2, pb2 + ch2, pa2 + ch2);
                 }
             }
         }
@@ -254,7 +265,11 @@ impl Core {
         self.spawn_mesh_entity("curb", kb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         self.spawn_mesh_entity("start_line", sb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         if walls {
-            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::None, &[], flags::DEFAULT);
+            let wid = self.spawn_mesh_entity("track_wall_body", cb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            if let Some(e) = self.store.get_mut(wid) {
+                e.visible = false;
+            }
         }
         if verge {
             self.spawn_mesh_entity("verge", vb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);

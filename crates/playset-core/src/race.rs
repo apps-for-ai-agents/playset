@@ -189,7 +189,7 @@ impl Core {
                 r.last_good = best;
             }
             r.idx = best;
-            r.off_road = off > track.width * 0.5 + 0.6;
+            r.off_road = off > track.width * 0.5 + 1.0;
             let spd = e.ctrl_state.speed.abs();
             if race.started && r.finished.is_none() && spd < 1.5 && r.reverse <= 0.0 {
                 r.stuck += dt;
@@ -399,8 +399,32 @@ impl Core {
 }
 
 impl Core {
+    fn track_follow_input(&self) -> Option<playset_scene::Input> {
+        let track = self.track.as_ref()?;
+        let e = self.store.get(self.player_id()?)?;
+        if e.ctrl != Some(CtrlKind::Kart) {
+            return None;
+        }
+        let n = track.center.len();
+        if n < 4 {
+            return None;
+        }
+        let pos = e.pos;
+        let idx = (0..n).min_by(|a, b| track.center[*a].distance_squared(pos).total_cmp(&track.center[*b].distance_squared(pos)))?;
+        let spd = e.ctrl_state.speed;
+        let look = (3.0 + spd * 0.32).clamp(3.0, 10.0) as usize;
+        let j = if track.closed { (idx + look) % n } else { (idx + look).min(n - 1) };
+        let tgt = track.center[j];
+        let f = e.forward();
+        let to = Vec3::new(tgt.x - pos.x, 0.0, tgt.z - pos.z).normalize_or_zero();
+        let right = Vec3::new(-f.z, 0.0, f.x);
+        let steer = (to.dot(right) * 2.5).clamp(-1.0, 1.0);
+        let thr = if to.dot(f) < 0.0 { -0.6 } else if steer.abs() > 0.8 && spd > 15.0 { 0.6 } else { 1.0 };
+        Some(playset_scene::Input { move_dir: [steer, thr], ..Default::default() })
+    }
+
     pub fn race_bot_input(&self) -> Option<playset_scene::Input> {
-        let race = self.race.as_ref()?;
+        let Some(race) = self.race.as_ref() else { return self.track_follow_input() };
         let id = race.racers.iter().find(|r| r.player)?.id;
         let (steer, thr) = self.racer_drive(id, 1.0)?;
         Some(playset_scene::Input { move_dir: [steer, thr], ..Default::default() })

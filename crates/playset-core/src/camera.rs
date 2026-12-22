@@ -256,8 +256,10 @@ impl Core {
                 if let Some(h) = self.physics.raycast(look_goal, to / len, len, excl) {
                     let hit_e = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id));
                     let near = hit_e.map(|e| e.body == crate::world::BodyMode::Static).unwrap_or(false);
-                    let low = hit_e.map(|e| self.has_tag_name(e, "wall")).unwrap_or(false);
+                    let low = hit_e.map(|e| self.has_tag_name(e, "wall") && !e.visible).unwrap_or(false);
+                    let wall = hit_e.map(|e| self.has_tag_name(e, "wall")).unwrap_or(false);
                     if low {
+                    } else if wall {
                         eye_goal.y = eye_goal.y.max(h.point.y + 1.8);
                     } else if near {
                         eye_goal = look_goal + to / len * (h.distance - 0.35).max(2.5);
