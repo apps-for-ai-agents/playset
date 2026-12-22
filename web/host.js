@@ -198,14 +198,21 @@
 
   function bindOps() {
     const names = JSON.parse(wasm_bindgen.Runtime.op_names())
+    const call = (id, ...a) => {
+      const r = rt.op(id, JSON.stringify(a))
+      return r === '' ? undefined : JSON.parse(r)
+    }
     const ops = {}
-    names.forEach((n, i) => {
-      ops[n] = (...a) => {
-        const r = rt.op(i, JSON.stringify(a))
-        return r === '' ? undefined : JSON.parse(r)
-      }
-    })
+    names.forEach((n, i) => { ops[n] = (...a) => call(i, ...a) })
     globalThis.__ops = ops
+    globalThis.__ps = call
+    globalThis.__ps_ops = names
+    globalThis.__ps_host = 'web'
+  }
+
+  function flushLogs() {
+    const t = rt.take_logs()
+    if (t) for (const line of t.split('\n')) console.log('[game] ' + line)
   }
 
   const KEY_LABEL = { move: ['WASD', 'arrows'], jump: ['Space'], fire: ['Click', 'F'], action: ['E'], alt: ['Shift'] }
@@ -498,6 +505,7 @@
       return false
     }
     rt.drain_audio()
+    flushLogs()
     P.steps++
     if (rt.restart_requested()) return restart()
     return true
@@ -519,6 +527,7 @@
     tick = typeof globalThis.__playsetTick === 'function' ? globalThis.__playsetTick : null
     rt.finish_load()
     rt.drain_audio()
+    flushLogs()
     return true
   }
 

@@ -18,7 +18,7 @@ const PROFILES = {
 }
 
 function parseArgs(argv) {
-  const o = { pages: [], out: 'box-out/harness', seconds: 10, backends: ['webgpu', 'webgl2'], profile: process.platform === 'darwin' ? 'mac' : 'linux-vulkan', http: false, covers: null, playset: null, keys: true, width: 1280, height: 720, label: '' }
+  const o = { pages: [], out: 'box-out/harness', seconds: 10, backends: ['webgpu', 'webgl2'], profile: process.platform === 'darwin' ? 'mac' : 'linux-vulkan', http: false, covers: null, playset: null, keys: true, width: 1280, height: 720, label: '', mobile: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const v = () => argv[++i]
@@ -32,6 +32,7 @@ function parseArgs(argv) {
     else if (a === '--no-keys') o.keys = false
     else if (a === '--size') { const [w, h] = v().split('x').map(Number); o.width = w; o.height = h }
     else if (a === '--label') o.label = v()
+    else if (a === '--mobile') { o.mobile = true; o.width = 844; o.height = 390; o.keys = false }
     else o.pages.push(a)
   }
   return o
@@ -60,7 +61,7 @@ function stats(list) {
 }
 
 async function runOne(browser, url, name, backend, o) {
-  const context = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1 })
+  const context = await browser.newContext(o.mobile ? { viewport: { width: o.width, height: o.height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1 })
   if (backend === 'webgl2') {
     await context.addInitScript(() => {
       try { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }) } catch (e) {}
@@ -76,7 +77,7 @@ async function runOne(browser, url, name, backend, o) {
     if (m.type() === 'warning') consoleWarnings.push(m.text())
   })
   page.on('pageerror', (e) => pageErrors.push(String(e && e.message || e)))
-  const tag = (o.label ? o.label + '-' : '') + name + '-' + backend
+  const tag = (o.label ? o.label + '-' : '') + name + '-' + backend + (o.mobile ? '-mobile' : '')
   const r = { page: name, requested: backend, url, label: o.label }
   const wall0 = Date.now()
   await page.goto(url, { waitUntil: 'load', timeout: 120000 })
@@ -97,7 +98,11 @@ async function runOne(browser, url, name, backend, o) {
   await page.waitForTimeout(450)
   await page.screenshot({ path: r.shot_title })
   if (s0.state === 'title') {
-    await page.click('#play')
+    if (o.mobile) {
+      await page.tap('#play')
+      await page.waitForTimeout(400)
+      await page.touchscreen.tap(Math.round(o.width * 0.2), Math.round(o.height * 0.6))
+    } else await page.click('#play')
     await page.waitForTimeout(500)
     const a = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now() }))
     const t0 = Date.now()

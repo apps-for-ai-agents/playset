@@ -153,6 +153,13 @@ impl Runtime {
         }
     }
 
+    pub fn take_logs(&mut self) -> String {
+        if self.core.logs.is_empty() {
+            return String::new();
+        }
+        std::mem::take(&mut self.core.logs).join("\n")
+    }
+
     pub fn title(&self) -> String {
         self.core.title.clone()
     }
