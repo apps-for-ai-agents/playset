@@ -8,6 +8,7 @@ pub mod juice;
 pub mod meshgen;
 pub mod ops;
 pub mod rng;
+pub mod scatter;
 pub mod spawn;
 pub mod track;
 pub mod tween;
@@ -90,6 +91,7 @@ pub struct EntityObs {
     pub prefab: String,
     pub tags: Vec<String>,
     pub pos: [f32; 3],
+    pub center: [f32; 3],
     pub vel: [f32; 3],
     pub yaw: f32,
     pub half_extents: [f32; 3],
@@ -237,6 +239,8 @@ pub struct Core {
     pub gravity: f32,
     pub music_on: bool,
     pub ground: Option<EntityId>,
+    pub ground_size: f32,
+    pub backdrop_ids: Vec<EntityId>,
     pub begun: bool,
     pub lap_state: track::LapState,
     pub laps_to_win: Option<u32>,
@@ -325,6 +329,8 @@ impl Core {
             gravity: 20.0,
             music_on: false,
             ground: None,
+            ground_size: 240.0,
+            backdrop_ids: Vec::new(),
             begun: false,
             lap_state: track::LapState::default(),
             laps_to_win: None,
@@ -753,6 +759,7 @@ impl Core {
             prefab: e.prefab.clone(),
             tags: e.tags.iter().map(|t| self.tags[*t as usize].clone()).collect(),
             pos: e.pos.into(),
+            center: e.world_center().into(),
             vel: e.vel.into(),
             yaw: e.yaw(),
             half_extents: e.world_half().into(),
@@ -766,7 +773,7 @@ impl Core {
     }
 
     pub fn observe(&self) -> Observation {
-        let mut ents: Vec<EntityObs> = self.store.iter().filter(|e| !e.taken).map(|e| self.entity_obs(e)).collect();
+        let mut ents: Vec<EntityObs> = self.store.iter().filter(|e| !e.taken && !e.decor).map(|e| self.entity_obs(e)).collect();
         ents.sort_by_key(|e| e.id & world::INDEX_MASK);
         Observation {
             status: self.status.clone(),

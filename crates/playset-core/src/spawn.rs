@@ -72,6 +72,17 @@ pub const SPAWN_OPTS: &[&str] = &[
     "ccd", "vel", "velocity", "unlit", "wind", "speed", "jump", "points", "track", "radius", "width", "height", "depth", "length", "sides", "seed",
 ];
 
+fn part_rig(n: &str) -> Option<Rig> {
+    match n {
+        "wheel" | "wheels" | "wheel_fl" | "wheel_fr" | "wheel_bl" | "wheel_br" | "prop" | "rotor" | "turret" | "driver" => Some(Rig::Vehicle),
+        "spin" | "orbit" => Some(Rig::Spinner),
+        "lid" | "door" | "cap" | "top" | "recoil" => Some(Rig::None),
+        "wing_l" | "wing_r" => Some(Rig::Flyer),
+        "leg_l" | "leg_r" | "arm_l" | "arm_r" | "head" => Some(Rig::Biped),
+        _ => None,
+    }
+}
+
 fn shape_half_y(s: &Shape) -> f32 {
     match s {
         Shape::Box { half } => half.y,
@@ -668,14 +679,31 @@ impl Core {
             } else {
                 entry
             };
-            let entry = if let Some(n) = pname {
-                let mut e2 = (*entry).clone();
-                for part in e2.parts.iter_mut() {
-                    part.name = n.clone();
+            let entry = match pname.as_deref().map(|n| (n, part_rig(n))) {
+                Some((n, Some(rig))) => {
+                    let skel = Rc::new(Skel {
+                        prefab: playset_mesh::Prefab {
+                            parts: vec![playset_mesh::Part { name: n.to_string(), mesh: MeshData::default(), pivot: Vec3::ZERO }],
+                            collider: ColliderHint::None,
+                            rig,
+                            flags: 0,
+                            anim: playset_mesh::AnimParams::default(),
+                            sockets: Vec::new(),
+                        },
+                        rest: vec![Mat4::IDENTITY],
+                        animated: true,
+                    });
+                    let mut e2 = (*entry).clone();
+                    for part in e2.parts.iter_mut() {
+                        if let Some(old) = &part.skel {
+                            part.local = part.local * old.rest.get(part.idx).copied().unwrap_or(Mat4::IDENTITY);
+                        }
+                        part.skel = Some(skel.clone());
+                        part.idx = 0;
+                    }
+                    Rc::new(e2)
                 }
-                Rc::new(e2)
-            } else {
-                entry
+                _ => entry,
             };
             out.push(ModelPart { entry, local: Mat4::from_scale_rotation_translation(scale, rot, at) });
         }
