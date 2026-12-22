@@ -184,35 +184,13 @@ fn drive_opts(a: &Value) -> Result<DriveOpts, String> {
     Ok(d)
 }
 
-pub fn find_guide(near: Option<&Path>) -> Option<(PathBuf, String)> {
-    let mut starts: Vec<PathBuf> = Vec::new();
+pub fn find_guide(_near: Option<&Path>) -> Option<(PathBuf, String)> {
     if let Ok(p) = std::env::var("PLAYSET_GUIDE") {
         if let Ok(s) = std::fs::read_to_string(&p) {
             return Some((PathBuf::from(p), s));
         }
     }
-    if let Some(n) = near {
-        starts.push(n.to_path_buf());
-    }
-    if let Ok(c) = std::env::current_dir() {
-        starts.push(c);
-    }
-    if let Ok(e) = std::env::current_exe() {
-        starts.push(e);
-    }
-    for s in starts {
-        for dir in s.ancestors() {
-            for name in ["AGENTS.md", "docs/AGENTS.md", "crates/playset/AGENTS.md"] {
-                let p = dir.join(name);
-                if let Ok(t) = std::fs::read_to_string(&p) {
-                    if t.contains("g.") {
-                        return Some((p, t));
-                    }
-                }
-            }
-        }
-    }
-    None
+    Some((PathBuf::from("AGENTS.md"), include_str!("../../../AGENTS.md").to_string()))
 }
 
 fn builtin_guide() -> String {
