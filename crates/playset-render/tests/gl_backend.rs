@@ -1,0 +1,101 @@
+use playset_render::{wgpu, RenderOptions, Renderer};
+use playset_scene::{flags, shapes, Frame, Instance, MeshData, Particle, PointLight, Vertex};
+
+fn cube() -> MeshData {
+    let mut m = MeshData::default();
+    let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
+        ([1.0, 0.0, 0.0], [[0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5], [0.5, -0.5, 0.5]]),
+        ([-1.0, 0.0, 0.0], [[-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, -0.5]]),
+        ([0.0, 1.0, 0.0], [[-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5]]),
+        ([0.0, -1.0, 0.0], [[-0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5]]),
+        ([0.0, 0.0, 1.0], [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]]),
+        ([0.0, 0.0, -1.0], [[0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]]),
+    ];
+    for (n, q) in faces.iter() {
+        let b = m.vertices.len() as u32;
+        for p in q.iter() {
+            m.vertices.push(Vertex { pos: *p, normal: *n, color: [0.8, 0.3, 0.2, 1.0], mat: [0.6, 0.0, 0.2, 1.0] });
+        }
+        m.indices.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+    }
+    m
+}
+
+fn inst(pos: [f32; 3], scale: f32, tint: [f32; 4], fl: u32) -> Instance {
+    Instance {
+        mesh: 1,
+        model: [[scale, 0.0, 0.0, 0.0], [0.0, scale, 0.0, 0.0], [0.0, 0.0, scale, 0.0], [pos[0], pos[1], pos[2], 1.0]],
+        tint,
+        emissive: 0.0,
+        flags: fl,
+    }
+}
+
+fn every_feature_frame() -> Frame {
+    let mut f = Frame::default();
+    f.env.water_level = Some(0.0);
+    f.instances.push(inst([0.0, -0.5, 0.0], 20.0, [0.4, 0.7, 0.3, 1.0], flags::DEFAULT));
+    f.instances.push(inst([0.0, 1.0, 0.0], 1.0, [1.0; 4], flags::DEFAULT | flags::OUTLINE | flags::WIND));
+    f.instances.push(inst([2.0, 1.0, 0.0], 1.0, [0.3, 0.6, 1.0, 0.5], flags::DEFAULT));
+    f.instances.push(inst([-2.0, 1.0, 0.0], 1.0, [1.0; 4], flags::UNLIT));
+    f.instances.push(inst([0.0, 0.2, 3.0], 3.0, [0.2, 0.6, 0.8, 1.0], flags::WATER));
+    f.lights.push(PointLight { pos: [0.0, 2.0, 1.0], color: [1.0, 0.7, 0.4], intensity: 5.0, range: 6.0 });
+    for s in [shapes::SOFT, shapes::CUBE, shapes::SHARD, shapes::STREAK, shapes::RING, shapes::SMOKE] {
+        f.particles.push(Particle { pos: [s as f32 - 2.0, 2.5, 1.0], vel: [1.0, 2.0, 0.0], size: 0.3, rot: 0.5, color: [1.0, 0.8, 0.5, 0.9], emissive: 1.0, shape: s });
+    }
+    f.camera.eye = [0.0, 5.0, 10.0];
+    f.time = 1.0;
+    f
+}
+
+fn render_with(backends: wgpu::Backends) -> Option<(String, Vec<u8>)> {
+    let opts = RenderOptions { backends: Some(backends), webgl2_limits: true, ..Default::default() };
+    let mut r = match Renderer::new_offscreen_blocking(320, 180, opts) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("skipping {backends:?}: {e}");
+            return None;
+        }
+    };
+    r.upload_mesh(1, &cube());
+    let f = every_feature_frame();
+    r.render(&f);
+    r.render(&f);
+    Some((r.backend_name(), r.capture()))
+}
+
+fn check(name: &str, img: &[u8]) {
+    assert_eq!(img.len(), 320 * 180 * 4, "{name}");
+    let mut lo = [255u8; 3];
+    let mut hi = [0u8; 3];
+    for px in img.chunks(4) {
+        for c in 0..3 {
+            lo[c] = lo[c].min(px[c]);
+            hi[c] = hi[c].max(px[c]);
+        }
+    }
+    assert!((0..3).any(|c| hi[c] - lo[c] > 40), "{name}: image is flat {lo:?}..{hi:?}");
+}
+
+#[test]
+fn gl_backend_creates_every_pipeline_and_renders() {
+    if std::env::var("PLAYSET_REQUIRE_GL").is_err() && std::env::var("PLAYSET_TRY_GL").is_err() {
+        eprintln!("set PLAYSET_TRY_GL=1 (or PLAYSET_REQUIRE_GL=1) to run the GL backend test");
+        return;
+    }
+    match render_with(wgpu::Backends::GL) {
+        Some((name, img)) => {
+            eprintln!("GL backend: {name}");
+            check(&name, &img);
+        }
+        None => assert!(std::env::var("PLAYSET_REQUIRE_GL").is_err(), "no GL adapter"),
+    }
+}
+
+#[test]
+fn primary_backend_renders_every_feature() {
+    if let Some((name, img)) = render_with(wgpu::Backends::PRIMARY) {
+        eprintln!("primary backend: {name}");
+        check(&name, &img);
+    }
+}
