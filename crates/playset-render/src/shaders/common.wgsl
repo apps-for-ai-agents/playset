@@ -204,6 +204,14 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return mix(col, fog_tint(dir), fog_factor(cam, dir, dist));
 }
 
+fn tame_albedo(c: vec3<f32>) -> vec3<f32> {
+    let gd = clamp((c.g - max(c.r, c.b)) / max(c.g, 1e-4), 0.0, 1.0);
+    let l = luminance(c);
+    var o = mix(c, vec3<f32>(l), 0.44 * gd);
+    o = o * vec3<f32>(1.0 + 0.2 * gd, 1.0 - 0.1 * gd, 1.0 - 0.5 * gd);
+    return o;
+}
+
 fn surface_variation(world: vec3<f32>, flags: f32) -> vec3<f32> {
     if (has_flag(flags, 64u) || has_flag(flags, 4u)) {
         return vec3<f32>(1.0);

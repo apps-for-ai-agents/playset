@@ -741,7 +741,13 @@ plus `Instance.emissive` (hit flashes); both feed bloom. Point lights fall off a
 `intensity / (d^2 + 1)` times a smooth window to `range`, so intensity is roughly brightness at
 1 m. Every lit surface gets world-space macro variation (low-frequency value and hue noise over
 tens of metres) plus fine grain, so a large flat plane never reads as one flat colour or shows a
-repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). `flags::WIND`
+repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). Albedos
+whose green clearly dominates (grass, leaves, terrain) are pulled toward grey and warmed toward
+olive in the shader, in proportion to how green they are, so pure palette greens such as
+`#5fae4b` render as the soft yellow-green of the island shot rather than neon; reds, blues,
+greys and skin tones are untouched. The day preset also uses a slightly warmer sun and neutral
+saturation (1.0). The ambient sky term is clamped to blue so a pink sunset zenith does not tint
+grey asphalt violet. `flags::WIND`
 sways vertices by height; `flags::UNLIT` skips lighting.
 
 Sky and fog (`sky.wgsl`, `common.wgsl`). The sky is analytic: a three-band gradient (horizon,
@@ -803,7 +809,10 @@ The GPU is shared with other jobs, so single runs vary by up to 4x; these are qu
 averages. Stress scene (`showcase --profile --frames 120 bench`: 2,026 instances of 8 prefabs,
 2,102 particles, 19 HUD items, 1080p): 1.55 ms GPU (main 0.95, shadows 0.17, prepass 0.15,
 SSAO 0.14, bloom 0.09, post 0.05, HUD 0.006), 2.7 ms wall per frame including CPU prep and a
-full device sync. The HUD is one draw call and costs microseconds.
+full device sync. The same scene on Metal (Apple M4 Max laptop, debug-opt build): 2.8 ms wall at
+1080p, 2.5 ms at 720p; Metal does not report per-pass timestamps here, so only wall time is
+given. The HUD is one draw call and costs microseconds. Smoke particles use a noise-warped
+gaussian falloff, so puffs have soft, uneven edges rather than a disc outline.
 
 Conventions: meshes are counter-clockwise front faces (the outline pass culls front faces of the
 hull); vertex and environment colours are linear; mesh ids `u32::MAX-3..=u32::MAX` are reserved

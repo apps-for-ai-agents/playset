@@ -129,7 +129,7 @@ fn shade(albedo_in: vec3<f32>, n_in: vec3<f32>, world: vec3<f32>, mat: vec4<f32>
 
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4<f32> {
-    let albedo = in.color.rgb * surface_variation(in.world, in.extra.y);
+    let albedo = tame_albedo(in.color.rgb) * surface_variation(in.world, in.extra.y);
     var col = shade(albedo, normalize(in.normal), in.world, in.mat, in.extra.x, in.extra.y, in.clip.xy);
     col = apply_fog(col, in.world);
     return vec4<f32>(col, 1.0);
