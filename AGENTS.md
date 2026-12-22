@@ -110,6 +110,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 | `life` | destroy after this many seconds |
 | `parent` | attach to another entity (moves with it) |
 | `shadow`, `outline`, `unlit`, `wind`, `visible` | look flags |
+| `glass` | `true` makes the entity tinted see-through glass (refraction, rim, highlight); `color` is the tint |
 | `params`, `seed` | prefab parameters, variation seed |
 
 Bodies are chosen for you: `control` makes a controlled body, `ai` makes a kinematic mover,

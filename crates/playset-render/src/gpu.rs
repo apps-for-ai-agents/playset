@@ -107,6 +107,8 @@ impl DynBuf {
 struct Targets {
     msaa_color: Option<wgpu::TextureView>,
     hdr: wgpu::TextureView,
+    hdr_tex: wgpu::Texture,
+    scene_copy: wgpu::Texture,
     depth: wgpu::TextureView,
     pre_depth: wgpu::TextureView,
     pre_normal: wgpu::TextureView,
@@ -141,6 +143,7 @@ struct Pipes {
     post_capture: wgpu::RenderPipeline,
     hud_out: wgpu::RenderPipeline,
     hud_capture: wgpu::RenderPipeline,
+    glass: wgpu::RenderPipeline,
 }
 
 struct Layouts {
@@ -665,6 +668,7 @@ impl Gpu {
                 bgl_entry(3, f, tex_ty(true)),
                 bgl_entry(4, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
                 bgl_entry(5, f, tex_ty(false)),
+                bgl_entry(6, f, tex_ty(true)),
             ],
         });
         let ssao = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -787,6 +791,7 @@ impl Gpu {
         let main = mesh_pipe("main", "fs_main", &hdr_t, ds(true, wgpu::CompareFunction::Greater), None);
         let trans = mesh_pipe("trans", "fs_trans", &hdr_premul, ds(false, wgpu::CompareFunction::Greater), None);
         let water = mesh_pipe("water", "fs_water", &hdr_premul, ds(false, wgpu::CompareFunction::Greater), None);
+        let glass = mesh_pipe("glass", "fs_glass", &hdr_t, ds(true, wgpu::CompareFunction::Greater), None);
         let outline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("outline"),
             layout: Some(&full_l),
@@ -873,7 +878,7 @@ impl Gpu {
         };
         let hud_out = hud_pipe("hud_out", out_format);
         let hud_capture = hud_pipe("hud_capture", CAPTURE_FMT);
-        Pipes { shadow, prepass, main, trans, outline, water, sky, particles, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture, hud_out, hud_capture }
+        Pipes { shadow, prepass, main, trans, outline, water, sky, particles, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture, hud_out, hud_capture, glass }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -896,7 +901,10 @@ impl Gpu {
         let ra = wgpu::TextureUsages::RENDER_ATTACHMENT;
         let tb = wgpu::TextureUsages::TEXTURE_BINDING;
         let msaa_color = if samples > 1 { Some(view(&tex(device, "msaa_color", w, h, hdr_format, samples, ra))) } else { None };
-        let hdr = view(&tex(device, "hdr", w, h, hdr_format, 1, ra | tb));
+        let hdr_tex = tex(device, "hdr", w, h, hdr_format, 1, ra | tb | wgpu::TextureUsages::COPY_SRC);
+        let hdr = view(&hdr_tex);
+        let scene_copy = tex(device, "scene_copy", w, h, hdr_format, 1, tb | wgpu::TextureUsages::COPY_DST);
+        let scene_view = view(&scene_copy);
         let depth = view(&tex(device, "depth", w, h, DEPTH, samples, ra));
         let pre_depth = view(&tex(device, "pre_depth", w, h, DEPTH, 1, ra | tb));
         let pre_normal = view(&tex(device, "pre_normal", w, h, NORMAL_FMT, 1, ra | tb));
@@ -930,6 +938,7 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&ao) },
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(linear) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&pre_depth) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&scene_view) },
             ],
         });
         let ssao_bg_for = |ao_in: &wgpu::TextureView| {
@@ -975,7 +984,7 @@ impl Gpu {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(linear) },
             ],
         });
-        Targets { msaa_color, hdr, depth, pre_depth, pre_normal, ao_raw, ao, bloom, bloom_sizes, output, full_bg, ssao_bg, blur_bg, bloom_down_bgs, bloom_up_bgs, post_bg }
+        Targets { msaa_color, hdr, hdr_tex, scene_copy, depth, pre_depth, pre_normal, ao_raw, ao, bloom, bloom_sizes, output, full_bg, ssao_bg, blur_bg, bloom_down_bgs, bloom_up_bgs, post_bg }
     }
 
     fn rebuild_targets(&mut self) {
@@ -1063,6 +1072,20 @@ impl Gpu {
             grade: [env.exposure.max(0.0), env.saturation.max(0.0), env.contrast.max(0.1), env.vignette.clamp(0.0, 1.0)],
             opts: [if encode { 1.0 } else { 0.0 }, bloom, tm, 0.0],
             extra: [self.opts.warmth, 1.25, 1.2, self.width as f32 / self.height.max(1) as f32],
+        }
+    }
+
+    fn draw_late(pass: &mut wgpu::RenderPass<'_>, pipes: &Pipes, meshes: &HashMap<MeshId, GpuMesh>, inst: &wgpu::Buffer, part: &wgpu::Buffer, p: &Prepared, draws: &mut u32) {
+        if !p.trans.is_empty() {
+            pass.set_pipeline(&pipes.trans);
+            Self::draw_batches(pass, meshes, inst, &p.trans, false, draws);
+        }
+        if !p.particles.is_empty() {
+            let n = p.particles.len() as u64;
+            pass.set_pipeline(&pipes.particles);
+            pass.set_vertex_buffer(0, part.slice(0..n * PART_STRIDE));
+            pass.draw(0..6, 0..n as u32);
+            *draws += 1;
         }
     }
 
@@ -1214,48 +1237,67 @@ impl Gpu {
         self.ts(&mut enc, "ssao");
 
         {
+            let split = !p.glass.is_empty();
             let (view, resolve, store) = match &self.targets.msaa_color {
-                Some(m) => (m, Some(&self.targets.hdr), wgpu::StoreOp::Discard),
+                Some(m) => (m, Some(&self.targets.hdr), if split { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard }),
                 None => (&self.targets.hdr, None, wgpu::StoreOp::Store),
             };
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("main"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: resolve,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.targets.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            pass.set_bind_group(0, &self.targets.full_bg, &[]);
-            pass.set_pipeline(&self.pipes.main);
-            Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.opaque, false, &mut stats.draw_calls);
-            if !p.outline.is_empty() {
-                pass.set_pipeline(&self.pipes.outline);
-                Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.outline, true, &mut stats.draw_calls);
+            let depth_store = if split { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
+            {
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("main"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target: resolve,
+                        ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &self.targets.depth,
+                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: depth_store }),
+                        stencil_ops: None,
+                    }),
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &self.targets.full_bg, &[]);
+                pass.set_pipeline(&self.pipes.main);
+                Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.opaque, false, &mut stats.draw_calls);
+                if !p.outline.is_empty() {
+                    pass.set_pipeline(&self.pipes.outline);
+                    Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.outline, true, &mut stats.draw_calls);
+                }
+                pass.set_pipeline(&self.pipes.sky);
+                pass.draw(0..3, 0..1);
+                if !p.water.is_empty() {
+                    pass.set_pipeline(&self.pipes.water);
+                    Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.water, false, &mut stats.draw_calls);
+                }
+                if !split {
+                    Self::draw_late(&mut pass, &self.pipes, &self.meshes, &self.inst_buf.buf, &self.part_buf.buf, &p, &mut stats.draw_calls);
+                }
             }
-            pass.set_pipeline(&self.pipes.sky);
-            pass.draw(0..3, 0..1);
-            if !p.water.is_empty() {
-                pass.set_pipeline(&self.pipes.water);
-                Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.water, false, &mut stats.draw_calls);
-            }
-            if !p.trans.is_empty() {
-                pass.set_pipeline(&self.pipes.trans);
-                Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.trans, false, &mut stats.draw_calls);
-            }
-            if !p.particles.is_empty() {
-                let n = p.particles.len() as u64;
-                pass.set_pipeline(&self.pipes.particles);
-                pass.set_vertex_buffer(0, self.part_buf.buf.slice(0..n * PART_STRIDE));
-                pass.draw(0..6, 0..n as u32);
-                stats.draw_calls += 1;
+            if split {
+                let size = self.targets.hdr_tex.size();
+                enc.copy_texture_to_texture(self.targets.hdr_tex.as_image_copy(), self.targets.scene_copy.as_image_copy(), size);
+                let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("glass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target: resolve,
+                        ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: if resolve.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store } },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &self.targets.depth,
+                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }),
+                        stencil_ops: None,
+                    }),
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &self.targets.full_bg, &[]);
+                pass.set_pipeline(&self.pipes.glass);
+                Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.glass, false, &mut stats.draw_calls);
+                Self::draw_late(&mut pass, &self.pipes, &self.meshes, &self.inst_buf.buf, &self.part_buf.buf, &p, &mut stats.draw_calls);
             }
         }
         self.ts(&mut enc, "main");

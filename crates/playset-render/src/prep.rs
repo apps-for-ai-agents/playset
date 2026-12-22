@@ -82,6 +82,7 @@ pub struct Prepared {
     pub outline: Vec<Batch>,
     pub trans: Vec<Batch>,
     pub water: Vec<Batch>,
+    pub glass: Vec<Batch>,
     pub shadow: [Vec<Batch>; CASCADES],
     pub particles: Vec<PartRaw>,
     pub view_proj: Mat4,
@@ -187,7 +188,23 @@ pub fn prepare(
     let eye = Vec3::from(cam.eye);
 
     let sun_travel = Vec3::from(env.sun_dir);
-    let to_sun = if sun_travel.length_squared() > 1e-8 { -sun_travel.normalize() } else { Vec3::Y };
+    let mut to_sun = if sun_travel.length_squared() > 1e-8 { -sun_travel.normalize() } else { Vec3::Y };
+    let look = (Vec3::from(cam.target) - eye).normalize_or(Vec3::NEG_Z);
+    let td = {
+        let x = ((-look.y - 0.55) / 0.25).clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let mut ambient = env.ambient.max(0.0);
+    let mut sun_scale = 1.0f32;
+    if td > 0.0 && to_sun.y > 0.02 {
+        let elev = to_sun.y.clamp(-1.0, 1.0).asin();
+        let want = elev.max(50f32.to_radians());
+        let e2 = elev + (want - elev) * td;
+        let hz = Vec3::new(to_sun.x, 0.0, to_sun.z).normalize_or(Vec3::X);
+        to_sun = hz * e2.cos() + Vec3::Y * e2.sin();
+        ambient *= 1.0 + 0.1 * td;
+        sun_scale = 1.0 - 0.15 * td * ((want - elev) / 0.6).clamp(0.0, 1.0);
+    }
 
     let shadow_dist = env.shadow_distance.max(1.0).min(cam.far);
     let near = cam.near.max(0.05);
@@ -238,6 +255,7 @@ pub fn prepare(
     let mut outline_list: Vec<(MeshId, InstRaw)> = Vec::new();
     let mut trans_list: Vec<(f32, MeshId, InstRaw)> = Vec::new();
     let mut water_list: Vec<(MeshId, InstRaw)> = Vec::new();
+    let mut glass_list: Vec<(MeshId, InstRaw)> = Vec::new();
     let mut shadow_lists: [Vec<(MeshId, InstRaw)>; CASCADES] = Default::default();
     let mut visible = 0u32;
     let mut culled = 0u32;
@@ -277,6 +295,10 @@ pub fn prepare(
         visible += 1;
         if is_water {
             water_list.push((mesh, raw));
+        } else if fl & flags::GLASS != 0 {
+            let mut gr = raw;
+            gr.extra[2] = r;
+            glass_list.push((mesh, gr));
         } else if tint[3] < 0.995 {
             let d = (c - eye).length();
             trans_list.push((d, mesh, raw));
@@ -362,6 +384,7 @@ pub fn prepare(
     let opaque = emit_sorted(&mut opaque_list, &mut instances);
     let outline = emit_sorted(&mut outline_list, &mut instances);
     let water = emit_sorted(&mut water_list, &mut instances);
+    let glass = emit_sorted(&mut glass_list, &mut instances);
     let mut shadow: [Vec<Batch>; CASCADES] = Default::default();
     for ci in 0..CASCADES {
         shadow[ci] = emit_sorted(&mut shadow_lists[ci], &mut instances);
@@ -410,11 +433,11 @@ pub fn prepare(
         inv_proj: proj.inverse().to_cols_array_2d(),
         shadow_mats,
         cam_pos: [eye.x, eye.y, eye.z, frame.time],
-        sun_dir: [to_sun.x, to_sun.y, to_sun.z, env.sun_intensity.max(0.0)],
+        sun_dir: [to_sun.x, to_sun.y, to_sun.z, env.sun_intensity.max(0.0) * sun_scale],
         sun_color: [env.sun_color[0], env.sun_color[1], env.sun_color[2], env.toon.clamp(0.0, 1.0)],
         sky_zenith: [env.sky_zenith[0], env.sky_zenith[1], env.sky_zenith[2], env.clouds.clamp(0.0, 1.0)],
         sky_horizon: [env.sky_horizon[0], env.sky_horizon[1], env.sky_horizon[2], env.stars.clamp(0.0, 1.0)],
-        ground: [env.ground[0], env.ground[1], env.ground[2], env.ambient.max(0.0)],
+        ground: [env.ground[0], env.ground[1], env.ground[2], ambient],
         fog_color: [env.fog_color[0], env.fog_color[1], env.fog_color[2], env.fog_density.max(0.0)],
         fog: [env.fog_start.max(0.0), env.fog_height_falloff, env.water_level.unwrap_or(0.0), if has_water { 1.0 } else { 0.0 }],
         water_color: [env.water_color[0], env.water_color[1], env.water_color[2], env.ao.clamp(0.0, 2.0)],
@@ -436,6 +459,7 @@ pub fn prepare(
         outline,
         trans,
         water,
+        glass,
         shadow,
         particles,
         view_proj,

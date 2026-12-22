@@ -41,6 +41,7 @@ fn every_feature_frame() -> Frame {
     f.instances.push(inst([2.0, 1.0, 0.0], 1.0, [0.3, 0.6, 1.0, 0.5], flags::DEFAULT));
     f.instances.push(inst([-2.0, 1.0, 0.0], 1.0, [1.0; 4], flags::UNLIT));
     f.instances.push(inst([0.0, 0.2, 3.0], 3.0, [0.2, 0.6, 0.8, 1.0], flags::WATER));
+    f.instances.push(inst([1.0, 1.5, 1.5], 0.8, [0.6, 0.9, 1.0, 1.0], flags::DEFAULT | flags::GLASS));
     f.lights.push(PointLight { pos: [0.0, 2.0, 1.0], color: [1.0, 0.7, 0.4], intensity: 5.0, range: 6.0 });
     for s in [shapes::SOFT, shapes::CUBE, shapes::SHARD, shapes::STREAK, shapes::RING, shapes::SMOKE] {
         f.particles.push(Particle { pos: [s as f32 - 2.0, 2.5, 1.0], vel: [1.0, 2.0, 0.0], size: 0.3, rot: 0.5, color: [1.0, 0.8, 0.5, 0.9], emissive: 1.0, shape: s });
@@ -105,5 +106,44 @@ fn primary_backend_renders_every_feature() {
     if let Some((name, img)) = render_with(wgpu::Backends::PRIMARY) {
         eprintln!("primary backend: {name}");
         check(&name, &img);
+    }
+}
+
+fn glass_frame(glass: bool) -> Frame {
+    let mut f = Frame::default();
+    f.instances.push(inst([0.0, 1.0, -5.0], 8.0, [0.2, 3.0, 0.5, 1.0], flags::UNLIT));
+    let fl = if glass { flags::DEFAULT | flags::GLASS } else { flags::DEFAULT };
+    f.instances.push(inst([0.0, 1.0, 0.0], 1.5, [1.0, 1.0, 1.0, 1.0], fl));
+    f.camera.eye = [0.0, 1.0, 6.0];
+    f.camera.target = [0.0, 1.0, 0.0];
+    f
+}
+
+fn centre_pixel(backends: wgpu::Backends, f: &Frame) -> Option<[u8; 3]> {
+    let _gpu = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let opts = RenderOptions { backends: Some(backends), webgl2_limits: true, ..Default::default() };
+    let mut r = Renderer::new_offscreen_blocking(320, 180, opts).ok()?;
+    r.upload_mesh(1, &cube());
+    r.render(f);
+    r.render(f);
+    let img = r.capture();
+    let i = (90 * 320 + 160) * 4;
+    Some([img[i], img[i + 1], img[i + 2]])
+}
+
+fn check_glass(backends: wgpu::Backends) {
+    let (Some(glass), Some(solid)) = (centre_pixel(backends, &glass_frame(true)), centre_pixel(backends, &glass_frame(false))) else {
+        assert!(backends != wgpu::Backends::GL || std::env::var("PLAYSET_REQUIRE_GL").is_err(), "no GL adapter");
+        return;
+    };
+    assert!(solid[0] > solid[1], "{backends:?}: the solid cube should look red, got {solid:?}");
+    assert!(glass[1] > glass[0] && glass[1] > glass[2], "{backends:?}: the green wall should show through the glass, got {glass:?}");
+}
+
+#[test]
+fn glass_shows_what_is_behind_it() {
+    check_glass(wgpu::Backends::PRIMARY);
+    if std::env::var("PLAYSET_REQUIRE_GL").is_ok() || std::env::var("PLAYSET_TRY_GL").is_ok() {
+        check_glass(wgpu::Backends::GL);
     }
 }
