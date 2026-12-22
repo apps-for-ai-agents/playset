@@ -46,10 +46,16 @@
     return String(m).replace(/^Uncaught /, '').replace(/Failed to execute '[^']*' on '[^']*': /, '')
   }
 
+  const WRAP_HEAD = '(function () {'
+
+  function unwrapCol(file, line, col) {
+    return file === game.name && line === 1 && col > WRAP_HEAD.length ? col - WRAP_HEAD.length : col
+  }
+
   function locate(e, file) {
     const re = new RegExp(file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':(\\d+):(\\d+)')
     const m = String((e && e.stack) || '').match(re)
-    return m ? [Number(m[1]), Number(m[2])] : [0, 0]
+    return m ? [Number(m[1]), unwrapCol(file, Number(m[1]), Number(m[2]))] : [0, 0]
   }
 
   function showError(kind, msg, file, line, col) {
@@ -92,7 +98,7 @@
 
   addEventListener('error', (e) => {
     if (running) {
-      scriptError = { msg: clean(e.message || message(e.error)), line: e.lineno, col: e.colno }
+      scriptError = { msg: clean(e.message || message(e.error)), line: e.lineno, col: unwrapCol(running, e.lineno, e.colno) }
       e.preventDefault()
       return
     }
@@ -105,11 +111,11 @@
     showError(l ? 'Script error' : 'Error', message(e.reason), l ? game.name : '', l, c)
   })
 
-  function runScript(name, src) {
+  function runScript(name, src, wrap) {
     running = name
     scriptError = null
     const s = document.createElement('script')
-    s.textContent = src + '\n//# sourceURL=' + name
+    s.textContent = (wrap ? WRAP_HEAD + src + '\n})()' : src) + '\n//# sourceURL=' + name
     document.head.appendChild(s)
     s.remove()
     running = null
@@ -554,7 +560,7 @@
       return false
     }
     try {
-      runScript(game.name, game.src)
+      runScript(game.name, game.src, true)
     } catch (e) {
       showError('Script error', e.message, game.name, e.psLine, e.psCol)
       return false

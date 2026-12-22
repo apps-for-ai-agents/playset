@@ -162,6 +162,7 @@ async function runOne(browser, url, name, backend, o) {
   const s1 = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__playset || {})))
   r.game_errors = s1.errors || []
   r.game_log = gameLog.slice(-6)
+  r.restarts = s1.restarts || 0
   r.console_errors = consoleErrors
   r.console_warnings = consoleWarnings.filter((w) => !/GPU stall due to ReadPixels|Automatic fallback to software WebGL/.test(w)).slice(0, 12)
   r.page_errors = pageErrors
@@ -276,7 +277,7 @@ async function main() {
       r.html_bytes = fs.statSync(p).size
       results.push(r)
       const errs = r.console_errors.length + r.page_errors.length
-      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs, 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '')].join('  '))
+      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs, 'restarts ' + (r.restarts || 0), 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '')].join('  '))
       for (const e of r.game_errors) console.log('    game error: ' + e.kind + ': ' + e.message + (e.line ? ' (' + e.file + ':' + e.line + ':' + e.col + ')' : ''))
       for (const e of r.console_errors.slice(0, 5)) console.log('    console.error: ' + e.slice(0, 300))
       for (const e of r.page_errors.slice(0, 5)) console.log('    pageerror: ' + e.slice(0, 300))
