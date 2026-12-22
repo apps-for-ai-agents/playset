@@ -512,8 +512,13 @@ impl Core {
                         }
                     }
                     rig.lift = if snap { want } else { rig.lift + (want - rig.lift) * damp(if want > rig.lift { 9.0 } else { 2.0 }, dt) };
-                    let dir = if rig.lift > 1e-3 { arm_dir((pitch0 + rig.lift).min(top)) } else { dir0 };
-                    let free = self.arm_free(head, dir, len, excl);
+                    let mut dir = if rig.lift > 1e-3 { arm_dir((pitch0 + rig.lift).min(top)) } else { dir0 };
+                    let mut free = self.arm_free(head, dir, len, excl);
+                    if free < len * 0.8 && want > rig.lift + 1e-3 {
+                        rig.lift = want;
+                        dir = arm_dir((pitch0 + want).min(top));
+                        free = self.arm_free(head, dir, len, excl);
+                    }
                     rig.arm = if snap || free < rig.arm { free } else { (rig.arm + (free - rig.arm) * damp(2.2, dt)).min(len) };
                     let floor = MIN_ARM.min(len);
                     let arm = rig.arm.clamp(floor, len);
