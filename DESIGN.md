@@ -305,6 +305,10 @@ it pans with the target and never rotates, whatever the player aims at. Before, 
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+The default lens is 30 degrees with the eye moved 1.546 times farther along the same arm, so the
+player keeps its size on screen while vertical edges lean less toward the bottom of the frame: at
+pixel (1180, 300) of 1280x720 a topdown pillar leans 26 degrees instead of 36 (28.5 instead of 39
+for twinstick). `fov` in `g.camera.topdown` turns the extra distance off.
 
 **Spring arm.** Follow, chase and topdown cameras keep the eye out of geometry in four steps
 (`camera.rs`). The arm runs from a head point (target centre plus 1.5 times the half height,

@@ -112,6 +112,14 @@ fn wrap(a: f32) -> f32 {
     a
 }
 
+pub fn arm_scale(fov: f32) -> f32 {
+    if (fov - TOPDOWN_FOV).abs() < 0.01 {
+        TOPDOWN_DOLLY
+    } else {
+        1.0
+    }
+}
+
 pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     match (kind, ctrl) {
         (RigKind::Follow, Some(CtrlKind::Marble)) => (7.2, 3.4, 58.0),
@@ -121,8 +129,8 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.0, 11.5, 45.0),
-        (RigKind::TopDown, _) => (7.0, 9.0, 45.0),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.0, 11.5, TOPDOWN_FOV),
+        (RigKind::TopDown, _) => (7.0, 9.0, TOPDOWN_FOV),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }
@@ -135,6 +143,8 @@ fn see_through_prefabs() -> &'static std::collections::HashSet<&'static str> {
     })
 }
 
+const TOPDOWN_FOV: f32 = 30.0;
+const TOPDOWN_DOLLY: f32 = 1.546;
 const MIN_ARM: f32 = 1.7;
 const MAX_PITCH: f32 = 80.0;
 const EYE_R: f32 = 0.3;
@@ -440,7 +450,7 @@ impl Core {
                 rig.ahead = if snap { ahead_goal } else { rig.ahead.lerp(ahead_goal, damp(2.0, dt)) };
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let look = tpos + rig.ahead;
-                (look + back * rig.distance + Vec3::Y * rig.height, look)
+                (look + (back * rig.distance + Vec3::Y * rig.height) * arm_scale(rig.fov), look)
             }
             RigKind::Side => {
                 let ahead_goal = Vec3::new(tvel.x * rig.look_ahead, 0.0, 0.0).clamp_length_max(3.0);
@@ -497,8 +507,8 @@ impl Core {
                     if free0 < len * 0.8 {
                         let mut best = free0;
                         for k in 1..=8 {
-                            let lift = (k as f32 * 10.0).to_radians();
-                            if pitch0 + lift > top + 1e-3 {
+                            let lift = (k as f32 * 10.0).to_radians().min(top - pitch0);
+                            if lift <= want {
                                 break;
                             }
                             let f = self.arm_free(head, arm_dir(pitch0 + lift), len, excl);
