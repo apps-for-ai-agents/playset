@@ -249,6 +249,30 @@ on or walking into a tagged static block fires `onTouch`.
 **HUD units.** Spine lays out HUD items in pixels at 720p and multiplies sizes and offsets by 1.5
 in the frame, because the renderer's reference height is 1080.
 
+**Camera arm and falls.** Follow, chase and topdown rigs cast five rays from a pivot on the
+target's upper body to the eye and four points 0.35 m around it, against static bodies only. Trees,
+plants, pickups, decor, the player and anything under 1.1 m half size are ignored. The arm snaps in
+to 0.4 m in front of the hit and eases out at rate 2.2/s. While the target stands on ground the
+eye stays at least 0.6 m above its feet. The follow rig looks 0.45 of its distance ahead of the
+player, so the horizon sits near the top quarter of the frame. When a controlled target falls
+faster than 3 m/s and is 1.5 m below its last footing, the eye holds still and the look follows
+down to 2.5 m below that footing. The player dies at `killY`, or 14 m below its last footing with
+nothing within 200 m beneath; respawn waits 0.55 s, fades out over 0.3 s and in over 0.4 s, and
+the camera snaps to the new spot.
+
+**Default look.** With no `sky`, worlds use `golden`: sun 16 degrees up, front-right of +Z, warm
+key, cool hemisphere fill. `day`, `overcast` and `dawn` are retuned in core (clear blue zenith,
+cream horizon, warm sun); other names fall back to the scene presets. `ground: false` sets the
+below-horizon colour to a sky blue scaled by the horizon's brightness, fog to the horizon colour
+at 0.45 of the preset density, and puts a layer of about 70 clouds 11 m under the lowest solid.
+The flat ground is a jittered triangle grid coloured by two noise layers and a per-facet jitter.
+At load, unless the game scattered decor itself or set `decor: false`, the play space (bounds of
+all bodies, controllers, AI and tagged entities) gets ground cover inside, bushes, rocks and stumps
+2.5 to 11 m out and trees 11 to 34 m out, with sets for grass, sand and snow. Colour names
+`stone`, `slate`, `rock`, `grass` and `dirt` map to light toy tones (stone #cdbfa6, slate #9aa6b2).
+A static `block`/`box` with no colour, at least 1.2 m wide and deep and no taller than wide, gets
+a grass-topped mesh: grass top and upper band, warm stone sides, earth underside.
+
 **Native player.** `playset run game.js [--seed N] [--size WxH] [--title] [--mute] [--frames N
 --shot out.png]`: winit window, renderer on the window surface, fixed 60 Hz with an accumulator
 (at most 5 steps per frame), WASD/arrows move, Space jump, left mouse/J fire, E/F/right mouse

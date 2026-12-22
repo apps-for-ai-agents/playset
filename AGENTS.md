@@ -74,7 +74,7 @@ g.goal("Reach the top without touching lava")   // what winning means, shown and
 
 ```js
 const crate = g.spawn("crate", { at: [2, 0, 5] })
-const pad = g.spawn("block", { at: [0, 0, 10], size: [4, 0.5, 4], color: "slategray" })
+const pad = g.spawn("block", { at: [0, 0, 10], size: [4, 0.5, 4] })   // no colour: a grass-topped toy platform
 const lamp = g.spawn("lamp", { at: [3, 0, 3], light: { color: "orange", range: 10 } })
 const gem = g.spawn("gem", { at: [0, 1, 6], tag: "pickup", value: 5, spin: 90, bob: 0.2 })
 ```
@@ -94,7 +94,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 |---|---|
 | `at` | position; prefabs stand on their base (marble and ball: centre) |
 | `rot`, `scale`, `size` | yaw in degrees; `scale` multiplies the model; `size: [w, h, d]` is the size in metres for any prefab (`size: 3` makes the longest side 3 m) |
-| `color`, `emissive` | main colour; glow 0..3 |
+| `color`, `emissive` | main colour; glow 0..3. Leave it out on level blocks to get grass-topped toy platforms; `"stone"` and `"slate"` are light toy stone tones |
 | `tag` / `tags` | `"enemy"` or `["enemy", "flying"]` |
 | `body` | `"static"`, `"dynamic"`, `"kinematic"`, `"sensor"`, `"none"` (chosen for you, see below) |
 | `mass`, `bounce`, `friction`, `gravity`, `damping`, `lockRotation`, `ccd`, `vel` | physics |

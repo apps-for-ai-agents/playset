@@ -109,15 +109,15 @@ fn wrap(a: f32) -> f32 {
 
 pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     match (kind, ctrl) {
-        (RigKind::Follow, Some(CtrlKind::Marble)) => (8.5, 4.2, 58.0),
+        (RigKind::Follow, Some(CtrlKind::Marble)) => (7.2, 3.4, 58.0),
         (RigKind::Follow, Some(CtrlKind::Platformer)) => (6.4, 2.7, 55.0),
         (RigKind::Follow, _) => (7.0, 3.0, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (11.0, 17.0, 45.0),
-        (RigKind::TopDown, _) => (10.0, 15.0, 45.0),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (9.5, 14.5, 45.0),
+        (RigKind::TopDown, _) => (8.5, 12.5, 45.0),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }
@@ -240,7 +240,7 @@ impl Core {
                 let base = Vec3::new(tpos.x, rig.ground_y.max(tpos.y - 4.0), tpos.z);
                 let look = base + Vec3::Y * (theight * 0.9 + 0.4) + rig.ahead;
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
-                (look + back * rig.distance + Vec3::Y * rig.height, look)
+                (look + back * rig.distance + Vec3::Y * rig.height, look - back * (rig.distance * 0.45))
             }
             RigKind::Chase => {
                 let want = tyaw;

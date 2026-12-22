@@ -50,6 +50,28 @@ pub fn cuboid(b: &mut Builder, center: Vec3, half: Vec3) {
     b.quad_flat(c(-1., -1., -1.), c(1., -1., -1.), c(1., -1., 1.), c(-1., -1., 1.));
 }
 
+pub fn grass_block_mesh() -> MeshData {
+    let grass = playset_scene::parse_color("#93bd55").unwrap();
+    let side = playset_scene::parse_color("#d2bf9c").unwrap();
+    let under = playset_scene::parse_color("#a98a64").unwrap();
+    let mut b = Builder::new(side);
+    let c = |x: f32, y: f32, z: f32| Vec3::new(x * 0.5, y * 0.5, z * 0.5);
+    let band = 0.76;
+    b.color = [grass[0], grass[1], grass[2], 1.0];
+    b.quad_flat(c(-1., 1., 1.), c(1., 1., 1.), c(1., 1., -1.), c(-1., 1., -1.));
+    for (top, bot, col) in [(1.0f32, band, grass), (band, -1.0, side)] {
+        let k = if col == grass { 0.92 } else { 1.0 };
+        b.color = [col[0] * k, col[1] * k, col[2] * k, 1.0];
+        b.quad_flat(c(-1., bot, 1.), c(1., bot, 1.), c(1., top, 1.), c(-1., top, 1.));
+        b.quad_flat(c(1., bot, -1.), c(-1., bot, -1.), c(-1., top, -1.), c(1., top, -1.));
+        b.quad_flat(c(1., bot, 1.), c(1., bot, -1.), c(1., top, -1.), c(1., top, 1.));
+        b.quad_flat(c(-1., bot, -1.), c(-1., bot, 1.), c(-1., top, 1.), c(-1., top, -1.));
+    }
+    b.color = [under[0], under[1], under[2], 1.0];
+    b.quad_flat(c(-1., -1., -1.), c(1., -1., -1.), c(1., -1., 1.), c(-1., -1., 1.));
+    b.finish()
+}
+
 pub fn box_mesh(color: [f32; 3]) -> MeshData {
     let mut b = Builder::new(color);
     cuboid(&mut b, Vec3::ZERO, Vec3::splat(0.5));

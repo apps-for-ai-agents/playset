@@ -154,7 +154,7 @@ impl Core {
     pub fn resolve_prefab(&mut self, name: &str, color: Option<[f32; 3]>, raw_color: Option<&Val>, extra: &Params) -> Result<Rc<PrefabEntry>, String> {
         let mut params = extra.clone();
         if let Some(c) = color {
-            let v = raw_color.and_then(|v| v.str().map(|s| s.to_string())).unwrap_or_else(|| color_hex(c));
+            let v = raw_color.and_then(|v| v.str().filter(|s| !crate::val::TOY_PALETTE.iter().any(|(n, _)| n.eq_ignore_ascii_case(s))).map(|s| s.to_string())).unwrap_or_else(|| color_hex(c));
             params.insert("color".into(), serde_json::Value::String(v));
         }
         let key = format!("{name}|{}", serde_json::to_string(&params).unwrap_or_default());
@@ -318,6 +318,7 @@ impl Core {
             uniform_m = Some(r * 2.0);
         }
         let raw_color = o.take(&["color", "colour"]);
+        let raw_color_none = raw_color.is_none();
         let color = match raw_color {
             Some(v) => Some(v.color().ok_or_else(|| {
                 let hint = v.str().map(|s| did_you_mean(s, playset_scene::presets::NAMED_COLORS.iter().map(|(n, _)| *n))).unwrap_or_default();
@@ -489,6 +490,26 @@ impl Core {
             BodyMode::Static
         });
         e.body = body;
+        if raw_color_none && body == BodyMode::Static && matches!(name, "block" | "box" | "cube" | "platform_block") && scale.x >= 1.2 && scale.z >= 1.2 && scale.y <= scale.x.max(scale.z) {
+            let mid = match self.meshes.cache.get("__grass_block").and_then(|en| en.parts.first().map(|p| p.mesh)) {
+                Some(m) => m,
+                None => {
+                    let m = self.meshes.add(crate::meshgen::grass_block_mesh());
+                    let mut en = (*entry).clone();
+                    if let Some(p) = en.parts.first_mut() {
+                        p.mesh = m;
+                    }
+                    self.meshes.cache.insert("__grass_block".into(), Rc::new(en));
+                    m
+                }
+            };
+            if let Some(v) = e.visual.first_mut() {
+                v.mesh = mid;
+                v.skel = None;
+                v.local = Mat4::IDENTITY;
+            }
+            e.visual.truncate(1);
+        }
         let density = o.num(&["mass", "density"])?;
         let bounce = o.num(&["bounce", "restitution"])?;
         let friction = o.num(&["friction"])?;
