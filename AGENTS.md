@@ -25,6 +25,10 @@ playset playtest game.js     # bots play it and report
 playset shot game.js         # render a screenshot without a window
 ```
 
+Through MCP (`playset mcp`) the same loop is `new_game`, `check`, `playtest`, `screenshot`, `clip`
+and `export_web`. A client without its own file tools can use `read_file`, `write_file` and
+`edit_file`, which work inside the folder the server runs in.
+
 ## Rules of thumb
 
 - Tag things by role. The tags `player`, `pickup` (or `coin`), `goal`, `checkpoint`, `hazard`,

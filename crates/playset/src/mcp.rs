@@ -2,7 +2,7 @@ use crate::drive::{parse_set, DriveOpts, Driver, View};
 use playset_playtest::media::{self, Image};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -109,6 +109,37 @@ pub fn tools() -> Value {
             "annotations": {"readOnlyHint": true}
         },
         {
+            "name": "read_file",
+            "title": "Read a file",
+            "description": "Reads a text file inside the game folder and returns it with line numbers (the numbers are not part of the file). For clients without their own file tools. Example: {\"path\": \"games/hop.js\"}",
+            "inputSchema": obj(json!({
+                "path": {"type": "string", "description": "Path inside the folder the server runs in, e.g. \"games/hop.js\"."},
+                "offset": {"type": "integer", "minimum": 1, "description": "First line, default 1."},
+                "limit": {"type": "integer", "minimum": 1, "description": "Most lines to return, default 2000."}
+            }), &["path"]),
+            "annotations": {"readOnlyHint": true}
+        },
+        {
+            "name": "write_file",
+            "title": "Write a file",
+            "description": "Writes a whole text file inside the game folder, creating folders as needed and replacing any file already there. For clients without their own file tools. Example: {\"path\": \"games/hop.js\", \"content\": \"g.world({ sky: \\\"day\\\" })\\n\"}",
+            "inputSchema": obj(json!({
+                "path": {"type": "string", "description": "Path inside the folder the server runs in, e.g. \"games/hop.js\"."},
+                "content": {"type": "string"}
+            }), &["path", "content"])
+        },
+        {
+            "name": "edit_file",
+            "title": "Edit a file",
+            "description": "Replaces exact text in a file inside the game folder. old_text must match the file exactly, spaces included, and occur once unless replace_all is true. For clients without their own file tools. Example: {\"path\": \"games/hop.js\", \"old_text\": \"sky: \\\"day\\\"\", \"new_text\": \"sky: \\\"sunset\\\"\"}",
+            "inputSchema": obj(json!({
+                "path": {"type": "string", "description": "Path inside the folder the server runs in, e.g. \"games/hop.js\"."},
+                "old_text": {"type": "string"},
+                "new_text": {"type": "string"},
+                "replace_all": {"type": "boolean", "description": "Replace every occurrence. Default false."}
+            }), &["path", "old_text", "new_text"])
+        },
+        {
             "name": "run_steps",
             "title": "Run with exact inputs",
             "description": "Plays the game with an exact input sequence and reports what happened: player position and speed over time, events (score, hits, deaths, wins), logs and errors, and optionally the final frame. Tokens are keys plus a frame count at 60 frames per second: W forward, S back, A left, D right, J jump, F fire, E action, H alt/drift, . nothing. Example: {\"path\": \"games/hop.js\", \"inputs\": \"W60 WJ20 W40 .30\", \"screenshot\": true}",
@@ -158,6 +189,99 @@ fn game_path(a: &Value) -> Result<String, String> {
         return Err(format!("{p}: no such file (use new_game to create one)"));
     }
     Ok(p.to_string())
+}
+
+fn local_path(a: &Value) -> Result<(PathBuf, String), String> {
+    let p = str_arg(a, "path").ok_or("missing \"path\"")?;
+    let root = std::env::current_dir().and_then(|d| d.canonicalize()).map_err(|e| format!("working folder: {e}"))?;
+    let mut norm = PathBuf::new();
+    for c in root.join(p).components() {
+        match c {
+            Component::ParentDir => {
+                norm.pop();
+            }
+            Component::CurDir => {}
+            c => norm.push(c.as_os_str()),
+        }
+    }
+    let mut base = norm;
+    let mut rest = Vec::new();
+    while !base.exists() {
+        match (base.file_name().map(|n| n.to_os_string()), base.parent().map(|q| q.to_path_buf())) {
+            (Some(n), Some(parent)) => {
+                rest.push(n);
+                base = parent;
+            }
+            _ => break,
+        }
+    }
+    let mut real = base.canonicalize().unwrap_or(base);
+    for n in rest.iter().rev() {
+        real.push(n);
+    }
+    if !real.starts_with(&root) {
+        return Err(format!("{p} is outside the game folder {}; use a path inside it, e.g. \"games/hop.js\"", root.display()));
+    }
+    Ok((real, p.to_string()))
+}
+
+fn read_file(a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
+    let (path, shown) = local_path(a)?;
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("{shown}: {e}"))?;
+    let total = src.lines().count();
+    let from = num_arg(a, "offset").map(|v| v.max(1.0) as usize).unwrap_or(1);
+    let limit = num_arg(a, "limit").map(|v| v.max(1.0) as usize).unwrap_or(2000);
+    let mut out = String::new();
+    for (i, line) in src.lines().enumerate().skip(from - 1).take(limit) {
+        out.push_str(&format!("{:>5}\t{line}\n", i + 1));
+    }
+    let last = (from - 1 + limit).min(total);
+    if last < total {
+        out.push_str(&format!("... {} more lines; pass offset {} to read on\n", total - last, last + 1));
+    }
+    if total == 0 {
+        out.push_str("(empty file)\n");
+    }
+    Ok((vec![text(out)], Some(json!({"path": shown, "lines": total}))))
+}
+
+fn write_file(a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
+    let (path, shown) = local_path(a)?;
+    let content = str_arg(a, "content").ok_or("missing \"content\"")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    std::fs::write(&path, content).map_err(|e| format!("{shown}: {e}"))?;
+    let n = content.lines().count();
+    let next = if shown.ends_with(".js") { " Next: check." } else { "" };
+    Ok((vec![text(format!("wrote {shown} ({n} lines).{next}"))], Some(json!({"path": shown, "lines": n}))))
+}
+
+fn edit_file(a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
+    let (path, shown) = local_path(a)?;
+    let old = str_arg(a, "old_text").ok_or("missing \"old_text\"")?;
+    let new = str_arg(a, "new_text").ok_or("missing \"new_text\"")?;
+    if old.is_empty() {
+        return Err("old_text is empty; use write_file to write a whole file".into());
+    }
+    if old == new {
+        return Err("old_text and new_text are the same".into());
+    }
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("{shown}: {e}"))?;
+    let n = src.matches(old).count();
+    let all = a.get("replace_all").and_then(|v| v.as_bool()).unwrap_or(false);
+    if n == 0 {
+        return Err(format!("old_text was not found in {shown}. It must match exactly, spaces and line breaks included; read_file shows the current text"));
+    }
+    if n > 1 && !all {
+        return Err(format!("old_text occurs {n} times in {shown}; include more of the surrounding lines so it occurs once, or set replace_all"));
+    }
+    let at = src.find(old).unwrap_or(0);
+    let out = if all { src.replace(old, new) } else { src.replacen(old, new, 1) };
+    std::fs::write(&path, &out).map_err(|e| format!("{shown}: {e}"))?;
+    let line = src[..at].lines().count().max(1);
+    let next = if shown.ends_with(".js") { " Next: check." } else { "" };
+    Ok((vec![text(format!("edited {shown}: replaced {} occurrence{} (first at line {line}).{next}", if all { n } else { 1 }, if all && n > 1 { "s" } else { "" }))], Some(json!({"path": shown, "replaced": if all { n } else { 1 }}))))
 }
 
 fn out_dir(game: &str) -> PathBuf {
@@ -794,6 +918,9 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
         }
         "api_search" => Ok((vec![text(api_search(str_arg(a, "query").unwrap_or("")))], None)),
         "run_steps" => run_steps(a).map(|(c, s)| (c, Some(s))),
+        "read_file" => read_file(a),
+        "write_file" => write_file(a),
+        "edit_file" => edit_file(a),
         _ => Err(format!("unknown tool \"{name}\"; tools: {}", tools().as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect::<Vec<_>>().join(", "))),
     }
 }
@@ -821,7 +948,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
                 "protocolVersion": ver,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "playset", "title": "Playset 3D game engine", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Playset makes 3D browser games from one JavaScript file. Read guide once, start with new_game, run check after every edit, playtest to learn whether novice and expert players can win and why not, look at screenshot and clip before calling a game done, then export_web."
+                "instructions": "Playset makes 3D browser games from one JavaScript file. Read guide once, start with new_game, run check after every edit, playtest to learn whether novice and expert players can win and why not, look at screenshot and clip before calling a game done, then export_web. A client without its own file tools can use read_file, write_file and edit_file inside the folder the server runs in."
             }))
         }
         "ping" => Ok(json!({})),

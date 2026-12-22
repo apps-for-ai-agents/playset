@@ -11,8 +11,11 @@ struct Session {
 
 impl Session {
     fn start() -> Session {
+        Session::start_in(&std::env::current_dir().unwrap())
+    }
+    fn start_in(dir: &std::path::Path) -> Session {
         let bin = std::env::var("PLAYSET_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_playset").to_string());
-        let mut child = Command::new(bin).arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("start playset mcp");
+        let mut child = Command::new(bin).arg("mcp").current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("start playset mcp");
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
         Session { child, stdin, stdout, next: 1 }
@@ -78,7 +81,7 @@ fn full_session() {
 
     let list = s.request("tools/list", json!({}));
     let names: Vec<String> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    for want in ["guide", "new_game", "check", "playtest", "screenshot", "clip", "export_web", "api_search", "run_steps"] {
+    for want in ["guide", "new_game", "check", "playtest", "screenshot", "clip", "export_web", "api_search", "run_steps", "read_file", "write_file", "edit_file"] {
         assert!(names.iter().any(|n| n == want), "missing tool {want}: {names:?}");
     }
     for t in list["result"]["tools"].as_array().unwrap() {
@@ -149,5 +152,42 @@ fn full_session() {
     assert_eq!(parse["error"]["code"], -32700);
     let batch = s.send_raw(&json!([{"jsonrpc": "2.0", "id": 900, "method": "ping"}, {"jsonrpc": "2.0", "id": 901, "method": "ping"}]).to_string());
     assert_eq!(batch.as_array().map(|a| a.len()), Some(2), "{batch}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn file_tools() {
+    let dir = std::env::temp_dir().join(format!("playset-mcp-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut s = Session::start_in(&dir);
+    s.request("initialize", json!({"protocolVersion": "2025-06-18"}));
+    let w = s.tool("write_file", json!({"path": "games/hop.js", "content": "g.world({ sky: \"day\" })\ng.title(\"Hop\")\n"}));
+    assert_eq!(w["isError"], false, "{}", text_of(&w));
+    assert_eq!(std::fs::read_to_string(dir.join("games/hop.js")).unwrap().lines().count(), 2);
+    let r = s.tool("read_file", json!({"path": "games/hop.js"}));
+    assert!(text_of(&r).contains("    2\tg.title(\"Hop\")"), "{}", text_of(&r));
+    let e = s.tool("edit_file", json!({"path": "games/hop.js", "old_text": "sky: \"day\"", "new_text": "sky: \"sunset\""}));
+    assert_eq!(e["isError"], false, "{}", text_of(&e));
+    assert!(std::fs::read_to_string(dir.join("games/hop.js")).unwrap().contains("sunset"));
+    let miss = s.tool("edit_file", json!({"path": "games/hop.js", "old_text": "nope", "new_text": "x"}));
+    assert_eq!(miss["isError"], true);
+    std::fs::write(dir.join("two.js"), "a a").unwrap();
+    let twice = s.tool("edit_file", json!({"path": "two.js", "old_text": "a", "new_text": "b"}));
+    assert_eq!(twice["isError"], true);
+    assert!(text_of(&twice).contains("2 times"), "{}", text_of(&twice));
+    let all = s.tool("edit_file", json!({"path": "two.js", "old_text": "a", "new_text": "b", "replace_all": true}));
+    assert_eq!(all["isError"], false, "{}", text_of(&all));
+    assert_eq!(std::fs::read_to_string(dir.join("two.js")).unwrap(), "b b");
+    for bad in ["../escape.js", "/etc/hosts", "games/../../escape.js"] {
+        let o = s.tool("write_file", json!({"path": bad, "content": "x"}));
+        assert_eq!(o["isError"], true, "{bad}: {}", text_of(&o));
+        let o = s.tool("read_file", json!({"path": bad}));
+        assert_eq!(o["isError"], true, "{bad}: {}", text_of(&o));
+    }
+    assert!(!dir.parent().unwrap().join("escape.js").exists());
+    let ck = s.tool("check", json!({"path": "games/hop.js", "seconds": 0.5}));
+    assert!(text_of(&ck).len() > 0);
+    drop(s);
     let _ = std::fs::remove_dir_all(&dir);
 }
