@@ -105,6 +105,117 @@ fn distinct(v: &[usize]) -> usize {
     x.len()
 }
 
+fn ordinal(p: u32) -> String {
+    format!("{p}{}", match (p % 10, p % 100) { (_, 11..=13) => "th", (1, _) => "st", (2, _) => "nd", (3, _) => "rd", _ => "th" })
+}
+
+fn race_why(world: &World, runs: &[&RunResult]) -> (Vec<String>, Option<String>, Option<&'static str>) {
+    let mut why = Vec::new();
+    let mut fix = None;
+    let mut code = None;
+    let ends: Vec<(&RunResult, &crate::run::RaceEnd)> = runs.iter().filter_map(|r| r.race_end.as_ref().map(|e| (*r, e))).collect();
+    if ends.is_empty() {
+        return (why, fix, code);
+    }
+    let laps = ends[0].1.laps;
+    let racers = ends[0].1.racers;
+    let need = ends[0].1.win_place;
+    let finished: Vec<&(&RunResult, &crate::run::RaceEnd)> = ends.iter().filter(|(_, e)| e.player_time.is_some()).collect();
+    let player_top = ends.iter().map(|(r, _)| r.player_top).fold(0.0, f32::max);
+    let rival = ends.iter().filter_map(|(r, _)| r.rival_top).max_by(|a, b| a.1.total_cmp(&b.1));
+    let place_word = ordinal;
+    if !finished.is_empty() {
+        let mut places: Vec<u32> = finished.iter().map(|(_, e)| e.place).collect();
+        places.sort();
+        let lost: Vec<&&(&RunResult, &crate::run::RaceEnd)> = finished.iter().filter(|(_, e)| e.place > need).collect();
+        if !lost.is_empty() {
+            places.retain(|p| *p > need);
+            let range = if places[0] == places[places.len() - 1] { place_word(places[0]) } else { format!("{} to {}", place_word(places[0]), place_word(places[places.len() - 1])) };
+            why.push(format!("in {} of {} runs the player finished all {laps} laps but placed {range} of {racers}; a win needs {}", lost.len(), ends.len(), if need == 1 { "1st".to_string() } else { format!("{} or better", place_word(need)) }));
+            let pt: Vec<f32> = lost.iter().filter_map(|(_, e)| e.player_time).collect();
+            let wt: Vec<f32> = lost.iter().filter_map(|(_, e)| e.winner_time).collect();
+            if !pt.is_empty() && !wt.is_empty() {
+                let p = pt.iter().sum::<f32>() / pt.len() as f32;
+                let w = wt.iter().sum::<f32>() / wt.len() as f32;
+                if p > w {
+                    why.push(format!("the winner takes {w:.0} s on average, the player {p:.0} s ({:.0} % slower)", (p / w.max(0.1) - 1.0) * 100.0));
+                }
+            }
+            code = Some("rivals_unbeatable");
+        }
+    } else {
+        let best = ends.iter().map(|(_, e)| e.laps_done).max().unwrap_or(0);
+        let limit = runs[0].spec.max_time;
+        why.push(format!("no run finished the race: the best run completed {best} of {laps} laps in the {limit:.0} s limit"));
+        code = Some("race_unfinished");
+    }
+    if let Some((id, v)) = rival {
+        let cap = world.caps.as_ref().map(|c| c.top_speed).unwrap_or(player_top);
+        if v > cap * 1.15 {
+            let line = world.line_of(id).map(|l| format!(" (line {l})")).unwrap_or_default();
+            why.push(format!("a rival{line} reaches {v:.0} m/s; the player's top speed is {cap:.0} m/s"));
+            fix = Some(format!("give the rivals the player's top speed or less{line}: control: {{ type: \"kart\", topSpeed: {cap:.0} }}"));
+            code = Some("rivals_too_fast");
+        }
+    }
+    let mut falls: Vec<(Vec3, usize)> = Vec::new();
+    for (i, (r, _)) in ends.iter().enumerate() {
+        for (_, p) in &r.falls {
+            falls.push((*p, i));
+        }
+    }
+    if let Some(c) = cluster(&falls, 8.0).first() {
+        if c.1.len() >= ends.len().max(3) {
+            why.push(format!("the player dropped off the track {} times near {} ({} of {} runs) and was put back each time", c.1.len(), fmt_v(c.0), distinct(&c.1), ends.len()));
+            if fix.is_none() || code == Some("race_unfinished") {
+                fix = Some(format!("the track has a gap or a drop near {}: join the road there, or add walls so karts cannot leave it", fmt_v(c.0)));
+            }
+            if code.is_none() || code == Some("race_unfinished") {
+                code = Some("track_gap");
+            }
+        }
+    }
+    if code == Some("race_unfinished") {
+        let far: Vec<(Vec3, usize)> = ends.iter().enumerate().map(|(i, (r, _))| (r.progress_at, i)).collect();
+        if let Some(c) = cluster(&far, 8.0).first().filter(|c| distinct(&c.1) * 3 >= ends.len()) {
+            why.push(format!("{} of {} runs got no further than {}", distinct(&c.1), ends.len(), fmt_v(c.0)));
+            let near = world.statics.iter().filter(|s| s.1.y > c.0.y - 0.3).min_by(|a, b| ((a.0 + a.1) * 0.5 - c.0).length().total_cmp(&((b.0 + b.1) * 0.5 - c.0).length()));
+            fix = Some(match near {
+                Some(s) if ((s.0 + s.1) * 0.5 - c.0).length() < 12.0 => {
+                    let ctr = (s.0 + s.1) * 0.5;
+                    format!("something blocks the road: move the {:.1} x {:.1} x {:.1} m solid at {} off the track", s.1.x - s.0.x, s.1.y - s.0.y, s.1.z - s.0.z, fmt_v(ctr))
+                }
+                _ => format!("clear the road near {}: karts cannot get past there", fmt_v(c.0)),
+            });
+            code = Some("track_blocked");
+        }
+    }
+    if fix.is_none() && code == Some("rivals_unbeatable") {
+        fix = Some("slower rivals: g.race({ skill: [0.75, 0.9] }) (default 0.84-0.95 of top speed), or let a podium place win: g.race({ win: 3 })".into());
+    }
+    (why, fix, code)
+}
+
+fn race_falls(world: &World, runs: &[&RunResult]) -> Option<Finding> {
+    world.race_laps?;
+    let mut falls: Vec<(Vec3, usize)> = Vec::new();
+    for (i, r) in runs.iter().enumerate() {
+        for (_, p) in &r.falls {
+            falls.push((*p, i));
+        }
+    }
+    let c = cluster(&falls, 8.0).into_iter().next()?;
+    let k = distinct(&c.1);
+    if k * 2 < runs.len().max(2) {
+        return None;
+    }
+    Some(
+        Finding::warning("off_track", format!("karts drop off the track near {} in {} of {} runs ({} times in all)", fmt_v(c.0), k, runs.len(), c.1.len()))
+            .at(c.0)
+            .fix("widen the road or add walls on that stretch, or ease the corner before it"),
+    )
+}
+
 fn who(r: &RunResult) -> String {
     format!("{} {}, seed {}", r.spec.skill.name(), r.spec.bot.name(), r.spec.seed)
 }
@@ -234,7 +345,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
                 .fix("spawn the player with a controller and the tag, e.g. g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
         );
     }
-    let calls_win = inp.source.map(|s| s.contains("g.win(") || s.contains(".win(")).unwrap_or(true);
+    let calls_win = world.race_laps.is_some() || inp.source.map(|s| s.contains("g.win(") || s.contains(".win(") || s.contains(".laps(") || s.contains(".race(")).unwrap_or(true);
     let won_any = runs.iter().any(|r| r.won());
     if world.goals.is_empty() && !calls_win && !won_any {
         out.push(Finding::warning("no_goal", "no way to win: nothing is tagged `goal` and the script never calls g.win").fix("tag the finish `goal` and call g.win when the player touches it, or call g.win when a score or wave is reached"));
@@ -245,11 +356,26 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
     let beatable = main_wins > 0 || runs.iter().any(|r| r.won());
     if !beatable && can_win && !main_runs.is_empty() && world.has_player {
         let best = main_runs.iter().max_by(|a, b| a.progress.partial_cmp(&b.progress).unwrap()).unwrap();
-        let mut f = Finding::error(
-            "unbeatable",
-            format!("no bot won in {} runs; best progress {:.0} % ({}) at {}", main_runs.len(), best.progress.min(1.0) * 100.0, who(best), fmt_v(best.progress_at)),
-        )
-        .at(best.progress_at);
+        let race = world.race_laps.is_some();
+        let finish = main_runs.iter().filter_map(|r| r.race_end.as_ref().filter(|e| e.player_time.is_some()).map(|e| (e.place, e.racers, *r))).min_by_key(|x| x.0);
+        let head = match finish {
+            Some((p, n, r)) if race => format!("no bot won the race in {} runs; best finish {} of {n} ({})", main_runs.len(), ordinal(p), who(r)),
+            _ if race => format!("no bot finished the race in {} runs; best progress {:.0} % ({}) at {}", main_runs.len(), best.progress.min(1.0) * 100.0, who(best), fmt_v(best.progress_at)),
+            _ => format!("no bot won in {} runs; best progress {:.0} % ({}) at {}", main_runs.len(), best.progress.min(1.0) * 100.0, who(best), fmt_v(best.progress_at)),
+        };
+        let mut f = Finding::error("unbeatable", head).at(best.progress_at);
+        if race {
+            let (why, fix, code) = race_why(world, &main_runs);
+            if let Some(c) = code {
+                f.code = c.into();
+            }
+            for w in why {
+                f = f.why(w);
+            }
+            if let Some(x) = fix {
+                f = f.fix(x);
+            }
+        }
         for g in &world.goals {
             if let Some(w) = geometric_unreachable(world, g) {
                 let (txt, need) = why_text(&w, &g.name, g.pos, world);
@@ -272,7 +398,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
             f = f.why(format!("{} of {} runs gave up on the goal near {}", distinct(&c.1), main_runs.len(), fmt_v(c.0)));
         }
         let losses: Vec<&&RunResult> = main_runs.iter().filter(|r| r.outcome == Outcome::Lost).collect();
-        if losses.len() * 2 > main_runs.len() {
+        if losses.len() * 2 > main_runs.len() && !race {
             let mut by: BTreeMap<&str, usize> = BTreeMap::new();
             for r in &losses {
                 *by.entry(r.message.as_str()).or_insert(0) += 1;
@@ -281,7 +407,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
             f = f.why(format!("{} of {} runs lost: \"{}\" ({}x)", losses.len(), main_runs.len(), top.0, top.1));
         }
         let timeouts = main_runs.iter().filter(|r| r.outcome == Outcome::Timeout).count();
-        if timeouts * 2 > main_runs.len() {
+        if timeouts * 2 > main_runs.len() && !race {
             f = f.why(format!("{} of {} runs ran out the {:.0} s limit without winning or losing", timeouts, main_runs.len(), main_runs[0].spec.max_time));
         }
         out.push(f);
@@ -294,16 +420,29 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         if let (Some((nw, nr)), Some((ew, er))) = (nov, exp) {
             let nrate = nw as f32 / nr.max(1) as f32;
             let erate = ew as f32 / er.max(1) as f32;
+            let race_fix = world.race_laps.is_some().then(|| race_why(world, &main_runs)).and_then(|w| w.1);
             if erate < 0.5 {
-                out.push(Finding::warning("too_hard", format!("even the expert bot wins only {ew}/{er}; novice {nw}/{nr}")).fix("make the hardest part easier (see the loss and stuck findings), or sweep a g.tune value"));
+                let mut f = Finding::warning("too_hard", format!("even the expert bot wins only {ew}/{er}; novice {nw}/{nr}")).fix(race_fix.clone().unwrap_or_else(|| "make the hardest part easier (see the loss and stuck findings), or sweep a g.tune value".into()));
+                if world.race_laps.is_some() {
+                    for w in race_why(world, &main_runs).0 {
+                        f = f.why(w);
+                    }
+                }
+                out.push(f);
             } else if nrate < 0.2 {
-                out.push(Finding::warning("too_hard", format!("novice wins {nw}/{nr} while expert wins {ew}/{er}: a first-time player will not finish")).fix("aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values"));
+                let fix = if world.race_laps.is_some() {
+                    "slower rivals for everyone: g.race({ skill: [0.75, 0.9] }) (default 0.84-0.95 of top speed), or let a podium place win: g.race({ win: 3 })".to_string()
+                } else {
+                    "aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values".to_string()
+                };
+                out.push(Finding::warning("too_hard", format!("novice wins {nw}/{nr} while expert wins {ew}/{er}: a first-time player will not finish")).fix(fix));
             }
             let damage_any = main_runs.iter().any(|r| !r.damage.is_empty() || r.outcome == Outcome::Lost);
             let gw = good.map(|g| g.0 == g.1).unwrap_or(true);
             if nw == nr && ew == er && gw && !damage_any {
                 let med = stats.iter().find(|s| s.skill == "novice").and_then(|s| s.median_win_s).unwrap_or(0.0);
                 let fix = match world.genre {
+                    Genre::Kart if world.race_laps.is_some() => "faster rivals: g.race({ skill: [0.92, 1.0] }), or a tighter track with more corners",
                     Genre::Kart => "add a lap time limit (g.countdown(secs, () => g.lose(\"Too slow\"))), make rivals able to win (g.lose when a rival finishes first), or tighten the track; sweep a g.tune value to find where novice drops to ~70 %",
                     Genre::TwinStick | Genre::TopDown => "make enemies faster, more numerous or able to shoot, or add a timer; sweep a g.tune value to find where novice drops to ~70 %",
                     Genre::Pointer => "shorten the time limit or make targets smaller or faster; sweep a g.tune value to find where novice drops to ~70 %",
@@ -397,6 +536,11 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         out.push(f.fix("widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)"));
     }
 
+    if beatable {
+        if let Some(f) = race_falls(world, &main_runs) {
+            out.push(f);
+        }
+    }
     let fell: Vec<&RunResult> = runs.iter().filter(|r| r.fell.is_some()).collect();
     if !fell.is_empty() {
         let (t, from, at) = fell[0].fell.unwrap();
@@ -410,7 +554,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
     let mut loss_pts: BTreeMap<String, Vec<(Vec3, usize)>> = BTreeMap::new();
     let mut total_losses = 0;
     for (i, r) in runs.iter().enumerate() {
-        if r.outcome == Outcome::Lost {
+        if r.outcome == Outcome::Lost && r.race_end.is_none() {
             total_losses += 1;
             loss_pts.entry(r.message.clone()).or_default().push((r.loss_at.unwrap_or(r.progress_at), i));
         }
@@ -439,11 +583,20 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         let mut lens: Vec<f32> = q.iter().map(|r| r.quiet.len).collect();
         lens.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let median = lens[lens.len() / 2];
-        if median >= 20.0 || worst.quiet.len >= 35.0 {
+        let race = world.race_laps.is_some();
+        if median >= 20.0 || (worst.quiet.len >= 35.0 && !race) {
             out.push(
-                Finding::warning("boring", format!("{:.0} s without a score, pickup, hit or checkpoint ({}, from {:.0} s near {}); median longest quiet stretch {:.0} s", worst.quiet.len, who(worst), worst.quiet.start, fmt_v(worst.quiet.at), median))
+                Finding::warning("boring", if world.race_laps.is_some() {
+                    format!("{:.0} s racing alone: no overtake, lap, boost or rival within {:.0} m along the track ({}, from {:.0} s near {}); median longest lonely stretch {:.0} s", worst.quiet.len, crate::run::CLOSE_GAP_M, who(worst), worst.quiet.start, fmt_v(worst.quiet.at), median)
+                } else {
+                    format!("{:.0} s without a score, pickup, hit or checkpoint ({}, from {:.0} s near {}); median longest quiet stretch {:.0} s", worst.quiet.len, who(worst), worst.quiet.start, fmt_v(worst.quiet.at), median)
+                })
                     .at(worst.quiet.at)
-                    .fix("put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch"),
+                    .fix(if world.race_laps.is_some() {
+                        "keep the pack closer: narrow the rivals' skill range toward the player's pace with g.race({ skill: [lo, hi] }) (default 0.84-0.95 of top speed), or race fewer laps"
+                    } else {
+                        "put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch"
+                    }),
             );
         }
         let idle: f32 = main_runs.iter().map(|r| r.idle_time / r.time.max(0.1)).sum::<f32>() / main_runs.len() as f32;
@@ -583,6 +736,10 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         if mean > 4000.0 {
             out.push(Finding::warning("slow_step", format!("a simulation step costs {:.1} ms on average (worst {:.0} ms); a browser frame has 16.7 ms for physics, script and drawing together", mean / 1000.0, max / 1000.0)).fix("fewer dynamic bodies or less work per onUpdate; avoid spawning in every tick"));
         }
+    }
+    let blocked: Vec<Vec3> = out.iter().filter(|f| f.code == "track_blocked").filter_map(|f| f.at).collect();
+    if world.race_laps.is_some() && !blocked.is_empty() {
+        out.retain(|f| f.code != "stuck" || !f.at.is_some_and(|a| blocked.iter().any(|b| (*b - a).length() < 10.0)));
     }
     out.sort_by_key(|f| f.severity);
     (out, stats, beatable)

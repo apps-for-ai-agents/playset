@@ -2,6 +2,7 @@ use crate::bots::BotKind;
 use crate::report::{Finding, Report};
 use crate::run::{run_one, Outcome, RunSpec};
 use crate::sim::{Body, LoadOpts, Loader, Obs};
+use playset_scene::Input;
 use crate::skill::Skill;
 use crate::world::{fmt_v, World, GOAL};
 use std::collections::BTreeMap;
@@ -243,36 +244,6 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
     o.min_element()
 }
 
-pub fn touch_static(source: &str, obs: &Obs) -> Vec<Finding> {
-    let mut out = Vec::new();
-    let mut seen: Vec<String> = Vec::new();
-    for (i, line) in source.lines().enumerate() {
-        let mut rest = line;
-        while let Some(k) = rest.find("onTouch(") {
-            let call = &rest[k + 8..];
-            let end = call.find("=>").or_else(|| call.find("function")).unwrap_or(call.len());
-            let args = &call[..end];
-            let tags: Vec<&str> = args.split(['"', '\'']).skip(1).step_by(2).collect();
-            for t in tags {
-                if t == "player" || seen.iter().any(|x| x == t) {
-                    continue;
-                }
-                let ents: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.has(t) || e.prefab == t).collect();
-                if !ents.is_empty() && ents.iter().all(|e| e.body == Body::Static) {
-                    seen.push(t.to_string());
-                    out.push(
-                        Finding::warning("touch_static", format!("onTouch with \"{t}\" on line {} never fires: all {} entities tagged {t} are static, and touches only fire for moving bodies and sensors", i + 1, ents.len()))
-                            .line(Some(i as u32 + 1))
-                            .fix(format!("spawn them with body: \"sensor\" (the player then passes through), or add a sensor zone around each {t}")),
-                    );
-                }
-            }
-            rest = &call[end.min(call.len())..];
-        }
-    }
-    out
-}
-
 pub fn check_verdict(r: &Report) -> String {
     let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
     if !r.loaded {
@@ -284,11 +255,12 @@ pub fn check_verdict(r: &Report) -> String {
     }
 }
 
-pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
+pub fn spawn_checks(obs: &Obs, _world: &World, ground: &dyn Fn(f32, f32, f32) -> Option<f32>) -> Vec<Finding> {
     let mut out = Vec::new();
+    let terrain = obs.entities.iter().any(|e| crate::world::mesh_only(&e.prefab));
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
     let movers: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| solid(e)).collect();
-    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::MESH_ONLY.contains(&e.prefab.as_str())).collect();
+    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::mesh_only(&e.prefab)).collect();
     let mut n = 0;
     for (i, a) in movers.iter().enumerate() {
         for b in movers.iter().skip(i + 1) {
@@ -319,7 +291,25 @@ pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
                 out.push(f.at(a.pos).line(a.line));
             }
         }
+        if terrain && n < 6 {
+            if let Some(g) = ground(a.pos.x, a.pos.z, a.pos.y + a.half.y + 200.0) {
+                if a.bottom() < g - 0.3 {
+                    n += 1;
+                    out.push(
+                        Finding::error("under_ground", format!("{} at {}{} spawns {:.1} m under the terrain, whose surface there is at y {:.1}", a.label(), fmt_v(a.pos), line_of(a), g - a.bottom(), g))
+                            .fix(format!("spawn it at y {:.2} or higher, or leave out y so it lands on the ground", g + 0.05))
+                            .at(a.pos)
+                            .line(a.line),
+                    );
+                }
+            }
+        }
     }
+    out
+}
+
+pub fn camera_check(obs: &Obs, world: &World) -> Vec<Finding> {
+    let mut out = Vec::new();
     if obs.camera_follow.is_none() && world.has_player {
         if let (Some(c), Some(p)) = (obs.camera.as_ref(), obs.player_ent()) {
             let target = glam::Vec3::from(c.target);
@@ -345,6 +335,7 @@ pub struct CheckRun {
 }
 
 pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
+    let t0 = std::time::Instant::now();
     let label = loader.label();
     let names = Names::engine();
     let mut findings = loader.source().map(|s| static_check(s, &names)).unwrap_or_default();
@@ -360,24 +351,30 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
             return CheckRun { report: r, obs: None };
         }
     };
+    let mut sim = sim;
     let obs = sim.observe();
     let world = World::read(sim.as_ref(), &obs);
-    drop(sim);
-    findings.extend(spawn_checks(&obs, &world));
-    if let Some(src) = loader.source() {
-        findings.extend(touch_static(src, &obs));
+    findings.extend(spawn_checks(&obs, &world, &|x, z, from| sim.ground_height(x, z, from)));
+    let mut later = obs.clone();
+    for _ in 0..75 {
+        if sim.step(&Input::default()).is_err() {
+            break;
+        }
+        later = sim.observe();
     }
+    drop(sim);
+    findings.extend(camera_check(&later, &world));
     if !world.has_player {
         findings.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller")
                 .fix("g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
         );
     }
-    let calls_win = loader.source().map(|s| s.contains(".win(") || s.contains(".laps(")).unwrap_or(true);
+    let calls_win = world.race_laps.is_some() || loader.source().map(|s| s.contains(".win(") || s.contains(".laps(") || s.contains(".race(")).unwrap_or(true);
     if world.goals.is_empty() && !calls_win {
         findings.push(Finding::warning("no_goal", "no way to win: nothing is tagged `goal` and the script never calls g.win").fix("tag the finish `goal` and call g.win on touch, or call g.win at a score"));
     }
-    let main = BotKind::for_genre(world.genre);
+    let main = if world.race_laps.is_some() { BotKind::Script } else { BotKind::for_genre(world.genre) };
     let mut runs = Vec::new();
     for (i, bot) in [BotKind::Idle, main, BotKind::Explorer].iter().enumerate() {
         let spec = RunSpec { index: i, bot: *bot, skill: Skill::Good, seed: 1 + i as u64, max_time: seconds, tunables: BTreeMap::new(), overrides: BTreeMap::new() };
@@ -399,10 +396,11 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let mut r = Report {
         game: label,
         genre: world.genre.name().into(),
-        bot: main.name().into(),
+        bot: if world.race_laps.is_some() && main == BotKind::Script { "racing line".into() } else { main.name().into() },
         goal: world.goal_text.clone(),
         runs: runs.len(),
         sim_seconds: runs.iter().map(|r| r.time).sum(),
+        wall_ms: t0.elapsed().as_secs_f32() * 1000.0,
         caps: world.caps.clone(),
         findings,
         tunables: world.tunables.clone(),

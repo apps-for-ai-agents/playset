@@ -83,6 +83,32 @@ pub struct RunResult {
     pub jumps: u32,
     pub script_bot: bool,
     pub laps: u32,
+    #[serde(default)]
+    pub race_end: Option<RaceEnd>,
+    #[serde(default)]
+    pub rival_top: Option<(u32, f32)>,
+    #[serde(default)]
+    pub player_top: f32,
+    #[serde(default)]
+    pub place_changes: u32,
+    #[serde(default)]
+    pub frozen_time: f32,
+    #[serde(default)]
+    pub falls: Vec<(f32, Vec3)>,
+    #[serde(default)]
+    pub boosts: u32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct RaceEnd {
+    pub place: u32,
+    pub racers: u32,
+    pub laps: u32,
+    pub laps_done: u32,
+    pub player_time: Option<f32>,
+    pub winner_time: Option<f32>,
+    pub winner: Option<u32>,
+    pub win_place: u32,
 }
 
 impl RunResult {
@@ -120,6 +146,13 @@ impl RunResult {
             jumps: 0,
             script_bot: false,
             laps: 0,
+            race_end: None,
+            rival_top: None,
+            player_top: 0.0,
+            place_changes: 0,
+            frozen_time: 0.0,
+            falls: Vec::new(),
+            boosts: 0,
         }
     }
     pub fn won(&self) -> bool {
@@ -141,6 +174,44 @@ fn noisy(mut input: Input, rng: &mut Rng, deg: f32) -> Input {
     input
 }
 
+pub const CLOSE_GAP_M: f32 = 45.0;
+
+#[derive(Default)]
+struct RaceDriver {
+    queue: std::collections::VecDeque<Input>,
+    wobble: f32,
+    lift: f32,
+}
+
+impl RaceDriver {
+    fn drive(&mut self, line: Input, skill: Skill, frozen: bool, dt: f32, rng: &mut Rng) -> Input {
+        let (delay, sigma, lifts) = match skill {
+            Skill::Expert => (0, 0.0, 0.0),
+            Skill::Good => (4, 0.3, 0.06),
+            Skill::Novice => (9, 0.75, 0.2),
+        };
+        self.queue.push_back(line);
+        let mut out = self.queue.front().cloned().unwrap_or_default();
+        while self.queue.len() > delay {
+            out = self.queue.pop_front().unwrap_or_default();
+        }
+        if frozen {
+            return out;
+        }
+        self.wobble += -2.0 * self.wobble * dt + sigma * dt.sqrt() * rng.normal();
+        if self.lift > 0.0 {
+            self.lift -= dt;
+        } else if rng.f32() < lifts * dt {
+            self.lift = 0.6;
+        }
+        out.move_dir[0] = (out.move_dir[0] + self.wobble).clamp(-1.0, 1.0);
+        if self.lift > 0.0 {
+            out.move_dir[1] = out.move_dir[1].min(0.4);
+        }
+        out
+    }
+}
+
 struct ProgressMeter {
     route: Option<Route>,
     seg: Option<usize>,
@@ -148,6 +219,7 @@ struct ProgressMeter {
     laps: u32,
     start_cost: Option<f32>,
     genre: Genre,
+    crossed: bool,
 }
 
 impl ProgressMeter {
@@ -162,10 +234,23 @@ impl ProgressMeter {
         } else {
             None
         };
-        ProgressMeter { route, seg: None, lap_s: 0.0, laps: 0, start_cost: None, genre: world.genre }
+        ProgressMeter { route, seg: None, lap_s: 0.0, laps: 0, start_cost: None, genre: world.genre, crossed: false }
     }
 
     fn measure(&mut self, obs: &Obs, world: &World, taken: usize) -> Option<f32> {
+        if let Some(r) = &obs.race {
+            if let Some(me) = r.racers.iter().find(|x| x.player) {
+                self.laps = me.laps;
+                if me.laps == 0 && !self.crossed {
+                    if me.progress.fract() < 0.5 && r.started {
+                        self.crossed = true;
+                    } else {
+                        return Some(0.0);
+                    }
+                }
+                return Some((me.progress / r.laps.max(1) as f32).clamp(0.0, 1.0));
+            }
+        }
         for e in &obs.events {
             if let Event::Metric { name, value } = e {
                 if name == "progress" {
@@ -250,6 +335,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let max_steps = (spec.max_time / dt).ceil() as u64;
     let mut obs = sim.observe();
     let mut last_event_t = 0.0f32;
+    let mut last_place: Option<u32> = None;
     let mut last_score = obs.score;
     let mut last_health = obs.health;
     let mut total_us = 0f64;
@@ -259,6 +345,10 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut fell_since: Option<(f32, Vec3, Vec3)> = None;
     let mut enemies_ids: HashSet<u32> = HashSet::new();
     let mut input = Input::default();
+    let mut race_driver = RaceDriver::default();
+    let boost_at = if world.genre == Genre::Kart { world.caps.as_ref().map(|c| c.top_speed * 1.08).filter(|t| *t > 1.0) } else { None };
+    let mut boosting = false;
+    let track_len = world.track_length().max(1.0);
     let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
     for step in 0..max_steps {
         let seen_owned;
@@ -279,6 +369,10 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         };
         if spec.bot == BotKind::Script {
             match sim.bot_input() {
+                Some(Ok(i)) if world.race_laps.is_some() => {
+                    res.script_bot = true;
+                    input = race_driver.drive(i, spec.skill, obs.frozen, dt, &mut ctx.rng);
+                }
                 Some(Ok(i)) => {
                     res.script_bot = true;
                     script_queue.push_back(i);
@@ -311,8 +405,22 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             res.time = obs.time;
             break;
         }
+        let before = obs.player_ent().map(|p| p.pos);
         obs = sim.observe();
         let now = obs.time;
+        let frozen = obs.frozen;
+        if frozen {
+            last_event_t = now;
+            res.frozen_time += dt;
+            window.clear();
+        }
+        if let Some(r) = &obs.race {
+            if r.started && last_place.is_some_and(|p| p != r.place) {
+                last_event_t = now;
+                res.place_changes += 1;
+            }
+            last_place = Some(r.place);
+        }
         for ev in &obs.events {
             match ev {
                 Event::Score { .. } | Event::Hit { .. } | Event::Died { .. } | Event::Checkpoint { .. } | Event::Interact { .. } | Event::Lap { .. } => last_event_t = now,
@@ -325,6 +433,11 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 Event::Wave { n } => {
                     res.waves.push((*n, now));
                     last_event_t = now;
+                }
+                Event::Fell { id } if Some(*id) == obs.player => {
+                    if let Some(p) = before {
+                        res.falls.push((now, p));
+                    }
                 }
                 _ => {}
             }
@@ -361,8 +474,16 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 break;
             }
             let hs = Vec3::new(me.vel.x, 0.0, me.vel.z).length();
-            if hs < 0.3 && me.vel.y.abs() < 0.3 {
+            if hs < 0.3 && me.vel.y.abs() < 0.3 && !frozen {
                 res.idle_time += dt;
+            }
+            res.player_top = res.player_top.max(hs);
+            if let Some(top) = boost_at {
+                if hs > top && !boosting {
+                    res.boosts += 1;
+                    last_event_t = now;
+                }
+                boosting = hs > top * 0.97;
             }
             if me.grounded {
                 last_ground = me.pos;
@@ -376,7 +497,22 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                     res.fell = Some((t, from, at));
                 }
             }
-            if step % 15 == 0 {
+            if step % 5 == 0 && obs.race.is_some() {
+                if let (Some(r), false) = (&obs.race, frozen) {
+                    let mine = r.racers.iter().find(|x| x.player).map(|x| x.progress);
+                    let close = mine.is_some_and(|m| r.racers.iter().any(|x| !x.player && x.finished.is_none() && (x.progress - m).abs() * track_len < CLOSE_GAP_M));
+                    if close {
+                        last_event_t = now;
+                    }
+                }
+                for e in obs.entities.iter().filter(|e| Some(e.id) != obs.player && (e.has("rival") || e.has("racer"))) {
+                    let v = Vec3::new(e.vel.x, 0.0, e.vel.z).length();
+                    if res.rival_top.is_none_or(|r| v > r.1) {
+                        res.rival_top = Some((e.id, v));
+                    }
+                }
+            }
+            if step % 15 == 0 && !frozen {
                 res.path.push((now, me.pos));
                 let push = input.move_dir[0].abs() + input.move_dir[1].abs() > 0.5;
                 window.push((now, me.pos, if push { 1.0 } else { 0.0 }));
@@ -445,6 +581,20 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     }
     res.score = obs.score;
     res.laps = meter.laps;
+    if let Some(r) = &obs.race {
+        let me = r.racers.iter().find(|x| x.player);
+        let winner = r.racers.iter().filter_map(|x| x.finished.map(|f| (x.id, f))).min_by(|a, b| a.1 .0.cmp(&b.1 .0));
+        res.race_end = Some(RaceEnd {
+            place: me.and_then(|m| m.finished.map(|f| f.0)).unwrap_or(r.place),
+            racers: r.racers.len() as u32,
+            laps: r.laps,
+            laps_done: me.map(|m| m.laps).unwrap_or(0),
+            player_time: me.and_then(|m| m.finished.map(|f| f.1)),
+            winner_time: winner.map(|w| w.1 .1),
+            winner: winner.map(|w| w.0),
+            win_place: r.win_place,
+        });
+    }
     res.enemies_seen = enemies_ids.len();
     res.step_us_mean = if res.steps > 0 { (total_us / res.steps as f64) as f32 } else { 0.0 };
     res.gave_up = ctx.gave_up;

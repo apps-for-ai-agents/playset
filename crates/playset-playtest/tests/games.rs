@@ -14,6 +14,38 @@ fn has(r: &playset_playtest::report::Report, code: &str) -> bool {
     r.findings.iter().any(|f| f.code == code)
 }
 
+fn race(name: &str) -> playset_playtest::report::Report {
+    let path = format!("{}/tests/games/{name}", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let cfg = Config { runs_per_skill: 2, max_time: 60.0, threads: 8, fixes: false, ..Config::default() };
+    let r = playtest(&loader, &cfg);
+    println!("{}", r.to_text());
+    r
+}
+
+#[test]
+fn race_fair_is_beatable() {
+    let r = race("race_fair.js");
+    assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+    assert_eq!(r.bot, "racing line");
+}
+
+#[test]
+fn race_fast_rivals_is_reported() {
+    let r = race("race_fast_rivals.js");
+    let f = r.findings.iter().find(|f| f.code == "rivals_too_fast").unwrap_or_else(|| panic!("{}", r.to_text()));
+    assert!(f.fix.contains("topSpeed: 24"), "{}", r.to_text());
+    assert!(r.verdict.starts_with("NOT beatable: rivals_too_fast"), "{}", r.verdict);
+}
+
+#[test]
+fn race_blocked_is_reported() {
+    let r = race("race_blocked.js");
+    let f = r.findings.iter().find(|f| f.code == "track_blocked").unwrap_or_else(|| panic!("{}", r.to_text()));
+    assert!(f.fix.contains("off the track"), "{}", r.to_text());
+    assert!(!has(&r, "stuck"), "{}", r.to_text());
+}
+
 #[test]
 fn steps_is_beatable() {
     let r = run("steps.js");

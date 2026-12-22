@@ -83,7 +83,17 @@ pub fn world_for(loader: &dyn Loader, seed: u64, tunables: &BTreeMap<String, f64
 }
 
 pub fn main_bot(world: &World, cfg: &Config) -> BotKind {
-    cfg.bot.unwrap_or_else(|| BotKind::for_genre(world.genre))
+    cfg.bot.unwrap_or_else(|| if world.race_laps.is_some() { BotKind::Script } else { BotKind::for_genre(world.genre) })
+}
+
+pub fn time_limit(world: &World, cfg: &Config) -> f32 {
+    match (world.race_laps, world.caps.as_ref()) {
+        (Some(laps), Some(c)) if c.top_speed > 0.1 => {
+            let est = laps as f32 * world.track_length() / c.top_speed * 2.0 + 10.0;
+            cfg.max_time.max(est.min(1800.0))
+        }
+        _ => cfg.max_time,
+    }
 }
 
 pub fn plan(world: &World, cfg: &Config, has_script_bot: bool) -> Vec<RunSpec> {
@@ -98,7 +108,7 @@ pub fn plan(world: &World, cfg: &Config, has_script_bot: bool) -> Vec<RunSpec> {
             push(main, sk, cfg.seed + i as u64);
         }
     }
-    if main != BotKind::Explorer {
+    if main != BotKind::Explorer && world.race_laps.is_none() {
         for i in 0..cfg.explorer_runs {
             push(BotKind::Explorer, Skill::Good, cfg.seed + 500 + i as u64);
         }
@@ -120,13 +130,11 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
     };
     let world = &p.world;
     let main = main_bot(world, cfg);
+    let cfg = &Config { max_time: time_limit(world, cfg), ..cfg.clone() };
     let specs = plan(world, cfg, p.has_script_bot);
     let runs = run_many(loader, world, &specs, cfg.threads);
     let inp = analyse::Input { world, runs: &runs, main, source: loader.source(), label: &label };
     let (mut findings, skills, beatable) = analyse::analyse(&inp);
-    if let Some(src) = loader.source() {
-        findings.extend(check::touch_static(src, &p.obs));
-    }
     let mut sweeps = Vec::new();
     if cfg.fixes && world.has_player {
         apply_fixes(loader, world, cfg, main, &runs, &mut findings, &mut sweeps, &skills);
@@ -138,7 +146,7 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
     let mut report = Report {
         game: label,
         genre: world.genre.name().into(),
-        bot: main.name().into(),
+        bot: if main == BotKind::Script && world.race_laps.is_some() { "racing line".into() } else { main.name().into() },
         goal: world.goal_text.clone(),
         runs: runs.len(),
         sim_seconds,
@@ -153,7 +161,23 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
         beatable,
         loaded: true,
         verdict: String::new(),
+        run_list: Vec::new(),
     };
+    report.run_list = runs
+        .iter()
+        .map(|r| report::RunLine {
+            bot: r.spec.bot.name().into(),
+            skill: r.spec.skill.name().into(),
+            seed: r.spec.seed,
+            outcome: format!("{:?}", r.outcome).to_lowercase(),
+            time: (r.time * 10.0).round() / 10.0,
+            progress: (r.progress.min(1.0) * 100.0).round() / 100.0,
+            message: r.message.clone(),
+            place: r.race_end.as_ref().map(|e| e.place),
+            laps: r.race_end.as_ref().map(|e| e.laps_done),
+            falls: r.race_end.as_ref().map(|_| r.falls.len()),
+        })
+        .collect();
     report.sort();
     report.verdict = verdict(&report, &runs);
     report
@@ -223,6 +247,29 @@ fn apply_fixes(loader: &dyn Loader, world: &World, cfg: &Config, main: BotKind, 
         }
     }
     let _ = skills;
+    if world.race_laps.is_some() && loader.source().is_some() {
+        let harder = findings.iter().any(|f| f.code == "too_easy");
+        let easier = findings.iter().any(|f| matches!(f.code.as_str(), "too_hard" | "rivals_unbeatable"));
+        if harder || easier {
+            let rb = fix::Budget { seeds: 4, ..budget.clone() };
+            let sw = fix::sweep_race(loader, world, main, harder && !easier, &rb);
+            let line = loader.source().and_then(|s| s.lines().position(|l| l.contains("g.race(")).map(|i| i + 1));
+            let at = line.map(|l| format!(" on line {l}")).unwrap_or_default();
+            for f in findings.iter_mut().filter(|f| matches!(f.code.as_str(), "too_hard" | "rivals_unbeatable" | "too_easy")) {
+                if sw.recommended.is_some() {
+                    f.fix = sw.note.replace('@', &at);
+                } else if !sw.note.is_empty() {
+                    f.why.push(sw.note.clone());
+                }
+                if let Some(l) = line {
+                    f.line = f.line.or(Some(l as u32));
+                }
+            }
+            let mut sw = sw;
+            sw.note = sw.note.replace('@', &at);
+            sweeps.push(sw);
+        }
+    }
     let Some(caps) = world.caps.as_ref() else { return };
     if !matches!(world.genre, Genre::Platformer | Genre::Marble) || caps.jump_height <= 0.0 {
         return;
