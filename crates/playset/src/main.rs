@@ -1,10 +1,12 @@
 mod check;
 mod clip;
 mod drive;
+mod export;
 mod mcp;
 mod playtest;
 mod run;
 mod shot;
+mod site;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -23,8 +25,10 @@ fn main() {
         Some("shot") => shot::main(rest),
         Some("clip") => clip::main(rest),
         Some("mcp") => mcp::main(rest),
+        Some("export") => export::main(rest),
+        Some("site") => site::main(rest),
         _ => {
-            eprintln!("usage: playset <run|check|playtest|shot|clip|export|mcp|new|bench> ...");
+            eprintln!("usage: playset <run|check|playtest|shot|clip|export|site|mcp|new|bench> ...");
             2
         }
     };

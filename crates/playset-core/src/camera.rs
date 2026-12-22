@@ -102,7 +102,8 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Follow, Some(CtrlKind::Marble)) => (8.5, 4.2, 58.0),
         (RigKind::Follow, _) => (7.5, 3.4, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
-        (RigKind::Chase, _) => (6.8, 2.5, 62.0),
+        (RigKind::Chase, Some(CtrlKind::Kart)) => (7.4, 3.5, 58.0),
+        (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
         (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (11.0, 17.0, 45.0),
         (RigKind::TopDown, _) => (10.0, 15.0, 45.0),
@@ -126,7 +127,7 @@ impl Core {
         rig.distance = o.num_or(&["distance", "dist"], d)?;
         rig.height = o.num_or(&["height"], h)?;
         rig.fov = o.num_or(&["fov"], f)?;
-        rig.smooth = o.num_or(&["smooth", "smoothing"], 6.0)?;
+        rig.smooth = o.num_or(&["smooth", "smoothing"], if kind == RigKind::Chase { 10.0 } else { 6.0 })?;
         rig.look_ahead = o.num_or(&["lookAhead", "ahead"], 0.35)?;
         rig.auto_turn = o.bool(&["turn", "autoTurn"]).unwrap_or(true);
         rig.orbit_speed = o.num_or(&["speed", "spin"], 6.0)?;
@@ -164,7 +165,8 @@ impl Core {
         };
         let (d, h, f) = rig_defaults(kind, ctrl);
         let yaw = self.store.get(pid).map(|e| e.yaw()).unwrap_or(0.0);
-        self.cam = CamRig { kind, target: Some(pid), distance: d, height: h, fov: f, yaw, init: false, ..CamRig::default() };
+        let smooth = if kind == RigKind::Chase { 10.0 } else { 6.0 };
+        self.cam = CamRig { kind, target: Some(pid), distance: d, height: h, fov: f, yaw, init: false, smooth, ..CamRig::default() };
     }
 
     pub fn update_camera(&mut self, dt: f32) -> Camera {
@@ -216,9 +218,11 @@ impl Core {
                 rig.yaw = if snap { want } else { rig.yaw + wrap(want - rig.yaw) * damp(4.5, dt) };
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let fwd = -back;
-                let d = rig.distance + speed * 0.05;
-                fov = rig.fov + (speed * 0.45).min(16.0);
-                let look = tpos + fwd * 3.5 + Vec3::Y * 1.0;
+                let d = rig.distance + speed * 0.04;
+                fov = rig.fov + (speed * 0.35).min(12.0);
+                let vdir = Vec3::new(tvel.x, 0.0, tvel.z).normalize_or(fwd);
+                let ahead_dir = (fwd * 0.6 + vdir * 0.4).normalize_or(fwd);
+                let look = tpos + ahead_dir * (rig.distance * 0.7) + Vec3::Y * 1.0;
                 (tpos + back * d + Vec3::Y * rig.height, look)
             }
             RigKind::Orbit => {

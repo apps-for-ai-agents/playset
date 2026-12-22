@@ -1113,7 +1113,143 @@ The playtester reads geometry from `EntityObs.center` (collider centre) and `hal
 is the entity origin (feet for characters), which is what JS sees as `e.pos`.
 
 ### Web runtime and export
-(owner writes)
+
+A game is played in the browser from one self-contained HTML file. The engine runs there as
+WebAssembly (core, physics, mesh, fx, renderer, audio mixer); the game file runs in the
+browser's own JS engine through the same `prelude.js` the native host uses.
+
+**Files.** `crates/playset-web` (the wasm-bindgen `Runtime`), `web/page.html` (page template),
+`web/host.js` (loader, input, loop, audio, overlays), `web/worklet.js` (AudioWorklet),
+`web/site/index.html` (gallery template), `web/build.sh` (wasm build), `web/test/` (Playwright
+harness, run scripts, fixture games), `crates/playset/src/export.rs` and `site.rs`,
+`crates/playset/build.rs`.
+
+**Build.** `web/build.sh` runs `cargo build --profile wasm --target wasm32-unknown-unknown -p
+playset-web` (opt-level `s`, fat LTO, `panic = abort`; `strip` is turned off for this one build so
+wasm-bindgen can read the target features, wasm-opt strips afterwards), then `wasm-bindgen
+--target no-modules` 0.2.130 (must equal the crate version, pinned with `=0.2.130`), then
+`wasm-opt -Oz` (binaryen 133 via the `wasm-opt` crate on the box, Homebrew 134 on the Mac). It
+writes `playset_web_bg.wasm`, its raw-deflate copy, the glue `playset_web.js` and `runtime.json`
+(sizes) into `web/dist/` or `$PLAYSET_WEB_DIST`. `crates/playset/build.rs` embeds whatever is in
+that folder; when it is empty the binary still builds and `playset export` says how to build the
+runtime. `dist/` is not committed, so a release build runs `web/build.sh` first. The prelude is
+compiled into the wasm (`crates/playset-web/build.rs` copies `crates/playset-script/js/prelude.js`,
+or `web/stub/prelude.js` when it is missing), so the op table and the prelude in one export always
+match.
+
+**Exported page.** `playset export game.js -o game.html` fills six slots in `web/page.html`:
+`ps-meta` (title, seed, backend override, as JSON), `ps-wasm` (base64 of the raw-deflated wasm with
+`data-codec="deflate-raw"` and `data-size`), `ps-game` (`{name, source}` as JSON with `<`, `>`, `&`
+escaped, so any source text is safe inside a script tag and round-trips exactly), `ps-worklet`,
+`ps-glue` and `ps-host` (our own JS, with `</script` escaped). The title comes from the first
+`g.title("...")` in the source, else the file or folder name. The file works from `file://` and
+from any static host; nothing is fetched.
+
+**Boot.** `host.js` decodes base64 (`Uint8Array.fromBase64` or `atob`), inflates with
+`DecompressionStream('deflate-raw')` while the loading bar follows the bytes, compiles with
+`WebAssembly.compile`, initialises the glue, sizes the canvas (device pixel ratio capped at 2 and a
+budget of 2.4 MP, `#pixels=` overrides), picks the backend, creates the `Runtime`, binds the ops,
+runs `prelude.js` then the game as dynamic classic scripts (`//# sourceURL=game.js`, so stack
+frames and `ErrorEvent.lineno` carry game lines), calls `finish_load`, renders one frame and shows
+the title card. `__playset` on `window` exposes phase times, frames, steps, backend, adapter and
+errors for the harness.
+
+**Backend.** WebGPU first, WebGL2 automatically. JS asks `navigator.gpu.requestAdapter()` up to
+three times (a fresh Chromium on Linux returned no adapter on the first call), then passes
+`webgpu` or `webgl2` to the renderer through `RenderOptions.backends`. If creating the WebGPU
+renderer still fails, the canvas is replaced by a fresh one (a canvas that had a `webgpu` context
+cannot get `webgl2`) and WebGL2 is tried. `#backend=webgl2` forces WebGL2.
+
+**Ops.** `Runtime::op(id, json)` decodes a JSON array into `Val`s, calls
+`playset_core::ops::call` and returns JSON (empty string for `Nil`, read as `undefined`). The
+host exposes `__ps(id, ...args)`, `__ps_ops` (names), `__ops.<name>(...args)` and `__ps_host =
+"web"`; `prelude.js` runs unchanged. An op error becomes a JS `Error` created inside the call, so
+its stack holds the `game.js` frame and the overlay shows the game line. JSON both ways is simple
+and fast enough for now (`stepMs` in the harness shows the whole script tick); a typed fast path
+for hot getters is the first optimisation if profiles ask for it.
+
+**Loop.** Fixed 60 Hz steps on `requestAnimationFrame`, at most 4 steps per frame (the rest of
+the backlog is dropped so a slow frame never spirals), one render per animation frame. Per step:
+poll input, `set_input`, `__playsetTick` (the prelude calls the `begin` and `end` ops itself; the
+host steps core from Rust only when no tick exists), drain audio commands, print `g.log` lines to
+the console as `[game] ...`, and restart when core asks: a new `Core` (with `skip_title`, the
+old mesh registry moved over so uploaded meshes stay valid), then prelude and game run again. A
+hidden tab pauses; on return the accumulator restarts so there is no catch-up burst. At 120 Hz
+displays a 60 Hz state is drawn twice; interpolation needs previous transforms from core
+(not done).
+
+**Title card and chrome.** The page owns the title screen (core runs with `skip_title`): the
+first rendered frame of the game sits behind a dark radial veil, the title, "Made with Playset",
+a large Play button ("Tap to play" on touch) and the controls hint. The click is the user gesture
+that unlocks audio and, for games that declare mouse look, pointer lock. While playing there is a
+fullscreen button (hidden where the Fullscreen API is missing), a mute button (also `M`), a hint
+bar that fades after 6 s, and a pause veil when the tab was hidden or pointer lock was lost. The
+error overlay names the kind (script error, engine error), the message, `game.js, line L, column
+C` and five source lines with the failing one marked; panics in Rust reach it through a panic
+hook. Fonts are the system stack (`ui-rounded`/SF Rounded on Apple, Noto or Segoe elsewhere): no
+font files are shipped, so there is nothing to license.
+
+**Input.** One packed `Float32Array` of 14 numbers and a key string per step become
+`playset_scene::Input` (`crates/playset-web/src/input.rs`, unit-tested):
+- move: WASD or arrows; `move_dir[1] > 0` is forward. Diagonals are normalised.
+- jump Space; fire left mouse button or F; action E; alt Shift or right mouse button; pause Esc or P.
+- `pointer` is the mouse position in [0, 1] from the top-left corner (core's `pointer_ray`
+  convention), `pointer_down` the left button.
+- `keys` holds layout-independent lowercase names from `KeyboardEvent.code` (`w`, `e`, `1`,
+  `space`, `arrowup`, `shift`), which is what `Core::key_down` compares.
+- Gamepad (standard mapping): left stick or d-pad move, right stick `aim` (with `aim_active`),
+  A jump, B action, X or RT fire, Y, bumpers or LT alt, Start pause; radial dead zone 0.15.
+- Touch: the first touch shows a floating stick on the left half (radius 56 px) and round buttons
+  on the right for the actions the game declares, jump largest.
+Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
+
+**Controls hint.** From `Runtime::controls()`: until the spine exposes declared controls it maps
+the player's controller kind to labels (platformer run/jump, kart drive/drift/hop, marble
+roll/jump, twinstick move/shoot/dash, topdown move/use, flyer steer/climb/boost). The same labels
+name the touch buttons.
+
+**Audio.** The mixer runs in the wasm on the main thread. With an AudioWorklet the main thread
+keeps about 60 ms of interleaved stereo queued in the worklet (rendered on each animation frame
+and whenever the worklet reports what it played), with transfer of the buffers so nothing is
+copied twice. The worklet module is loaded from a `data:` URL: a `blob:` URL fails on `file://`
+pages (opaque origin) in Chromium. Without AudioWorklet (insecure http origins, old browsers)
+a ScriptProcessorNode of 1024 frames pulls from the mixer directly. Commands that arrive before
+the click (music started by top-level code) are kept, sfx are dropped. A hidden tab suspends the
+context. Moving the mixer into the worklet (its own small wasm) would make audio immune to
+main-thread stalls; it is the next step if the harness shows underruns.
+
+**Gallery.** `playset site <games-dir> -o <out>` takes every `<games-dir>/<name>/game.js` with
+optional `prompt.txt` or `prompt.md`, `meta.json` (`title`, `prompt`, `description`, `order`) and
+`cover.png`/`shot.png`/`screenshot.png`, and writes `<out>/index.html` (cards with cover, title,
+the prompt, Play link and file size), `<out>/<slug>/index.html` (the exported game, with
+`og:image` and the prompt as description) and `.nojekyll`, ready for GitHub Pages.
+`node web/test/harness.js --covers <games-dir> --playset <bin>` makes covers from the canvas
+after 4 s of play.
+
+**Harness.** `web/test/harness.js` (Playwright, Chromium) opens each exported page twice, once as
+is and once with `navigator.gpu` removed so the WebGL2 fallback is the real path, and records:
+backend and adapter, time to first frame and its phases (unpack, compile, GPU, script), fps and
+frame time p50/p95/max over N seconds of play with a scripted key sequence, sim steps per second,
+average script-step and render CPU time, audio path, game errors with lines, console errors and
+warnings, a page screenshot of the title card and of play, and a readback of the canvas itself
+(`toDataURL` right after the frame is submitted). It also measures an empty page first, so the
+browser's own frame rate in that environment is known. `web/test/run-box.sh` builds, exports
+the fixtures and `examples/*.js`, and runs it on the box; `web/test/run-mac.sh` runs it on the Mac
+through `mac-heavy.sh` with Chrome for Testing headless (Metal).
+Profiles: `linux-vulkan` (`--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE,
+DefaultANGLEVulkan --use-vulkan=native --use-angle=vulkan --ignore-gpu-blocklist
+--disable-vulkan-surface --disable-gpu-sandbox`): WebGPU and WebGL2 both run on the RTX 3070, but
+headless frame pacing on the shared box is uneven (an empty page measures 21 to 57 fps) and page
+screenshots come back fully transparent, so on the box trust the canvas readback and read fps
+against the baseline; `linux-vulkan-uncapped` adds `--disable-gpu-vsync --disable-frame-rate-limit`
+to measure throughput; `linux-swiftshader` is software WebGL2; `linux-swiftshader-webgpu`
+(`--use-webgpu-adapter=swiftshader`) starts but its frames are not usable; without
+`--disable-vulkan-surface` neither API starts. `mac` (Chrome for Testing headless on Apple M4 Max,
+Metal) gives steady 60 Hz and correct screenshots, so Mac numbers are the ones that stand for "a
+laptop".
+
+**Size.** See the numbers in the web notes and the latest report; the top contributors come
+from `twiggy top` on a names-preserving build (`PLAYSET_KEEP_NAMES=1 web/build.sh`).
 
 ### Packaging and numbers
 
