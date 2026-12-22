@@ -1,0 +1,217 @@
+'use strict'
+
+const fs = require('fs')
+const path = require('path')
+const http = require('http')
+const { execFileSync } = require('child_process')
+const { chromium } = require('playwright')
+
+const PROFILES = {
+  'linux-vulkan': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface', '--disable-gpu-sandbox'],
+  'linux-swiftshader': ['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  mac: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
+  plain: []
+}
+
+function parseArgs(argv) {
+  const o = { pages: [], out: 'box-out/harness', seconds: 10, backends: ['webgpu', 'webgl2'], profile: process.platform === 'darwin' ? 'mac' : 'linux-vulkan', http: false, covers: null, playset: null, keys: true, width: 1280, height: 720, label: '' }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    const v = () => argv[++i]
+    if (a === '--out') o.out = v()
+    else if (a === '--seconds') o.seconds = Number(v())
+    else if (a === '--backends') o.backends = v().split(',')
+    else if (a === '--profile') o.profile = v()
+    else if (a === '--http') o.http = true
+    else if (a === '--covers') o.covers = v()
+    else if (a === '--playset') o.playset = v()
+    else if (a === '--no-keys') o.keys = false
+    else if (a === '--size') { const [w, h] = v().split('x').map(Number); o.width = w; o.height = h }
+    else if (a === '--label') o.label = v()
+    else o.pages.push(a)
+  }
+  return o
+}
+
+function serve(root) {
+  const types = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp' }
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0])
+    if (p.endsWith('/')) p += 'index.html'
+    const f = path.join(root, path.normalize(p).replace(/^(\.\.[/\\])+/, ''))
+    fs.readFile(f, (err, data) => {
+      if (err) { res.writeHead(404); res.end('not found'); return }
+      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' })
+      res.end(data)
+    })
+  })
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)))
+}
+
+function stats(list) {
+  if (!list.length) return { p50: 0, p95: 0, max: 0 }
+  const s = [...list].sort((a, b) => a - b)
+  const q = (f) => s[Math.min(s.length - 1, Math.floor(f * s.length))]
+  return { p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), max: +s[s.length - 1].toFixed(2) }
+}
+
+async function runOne(browser, url, name, backend, o) {
+  const context = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1 })
+  if (backend === 'webgl2') {
+    await context.addInitScript(() => {
+      try { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }) } catch (e) {}
+      try { Object.defineProperty(navigator, 'gpu', { get: () => undefined, configurable: true }) } catch (e) {}
+    })
+  }
+  const page = await context.newPage()
+  const consoleErrors = []
+  const consoleWarnings = []
+  const pageErrors = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') consoleErrors.push(m.text())
+    if (m.type() === 'warning') consoleWarnings.push(m.text())
+  })
+  page.on('pageerror', (e) => pageErrors.push(String(e && e.message || e)))
+  const tag = (o.label ? o.label + '-' : '') + name + '-' + backend
+  const r = { page: name, requested: backend, url, label: o.label }
+  const wall0 = Date.now()
+  await page.goto(url, { waitUntil: 'load', timeout: 120000 })
+  try {
+    await page.waitForFunction(() => globalThis.__playset && ['title', 'error'].includes(globalThis.__playset.state), null, { timeout: 120000, polling: 50 })
+  } catch (e) {
+    r.timeout = true
+  }
+  const s0 = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__playset || {})))
+  r.wall_to_title_ms = Date.now() - wall0
+  r.state = s0.state
+  r.backend = s0.backend
+  r.adapter = s0.adapter
+  r.first_frame_ms = s0.firstFrameMs
+  r.phases_ms = s0.t
+  fs.mkdirSync(o.out, { recursive: true })
+  r.shot_title = path.join(o.out, tag + '-title.png')
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: r.shot_title })
+  if (s0.state === 'title') {
+    await page.click('#play')
+    await page.waitForTimeout(500)
+    const a = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now() }))
+    const t0 = Date.now()
+    if (o.keys) {
+      const plan = [[0, 'down', 'KeyW'], [1500, 'press', 'Space'], [3000, 'up', 'KeyW'], [3000, 'down', 'KeyD'], [5000, 'up', 'KeyD'], [6000, 'press', 'Space']]
+      for (const [at, kind, key] of plan) {
+        const wait = at - (Date.now() - t0)
+        if (wait > 0) await page.waitForTimeout(wait)
+        if (kind === 'down') await page.keyboard.down(key)
+        else if (kind === 'up') await page.keyboard.up(key)
+        else await page.keyboard.press(key)
+      }
+    }
+    const rest = o.seconds * 1000 - (Date.now() - t0)
+    if (rest > 0) await page.waitForTimeout(rest)
+    const b = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now(), dt: globalThis.__playset.frameDt.slice(-600), stepMs: globalThis.__playset.stepMs, renderMs: globalThis.__playset.renderMs, audio: globalThis.__playset.audio, state: globalThis.__playset.state }))
+    const secs = (b.t - a.t) / 1000
+    r.fps = +((b.f - a.f) / secs).toFixed(1)
+    r.steps_per_s = +((b.s - a.s) / secs).toFixed(1)
+    r.frame_ms = stats(b.dt)
+    r.step_ms = +b.stepMs.toFixed(3)
+    r.render_ms = +b.renderMs.toFixed(3)
+    r.audio = b.audio
+    r.state = b.state
+    r.shot_play = path.join(o.out, tag + '-play.png')
+    await page.screenshot({ path: r.shot_play })
+  }
+  const s1 = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__playset || {})))
+  r.game_errors = s1.errors || []
+  r.console_errors = consoleErrors
+  r.console_warnings = consoleWarnings.filter((w) => !/GPU stall due to ReadPixels|Automatic fallback to software WebGL/.test(w)).slice(0, 12)
+  r.page_errors = pageErrors
+  await context.close()
+  return r
+}
+
+async function baselineFps(browser, o) {
+  const context = await browser.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: 1 })
+  const page = await context.newPage()
+  await page.goto('data:text/html,<body style="margin:0;background:%23345"></body>')
+  const r = await page.evaluate(() => new Promise((done) => {
+    const dts = []
+    let last = 0
+    let n = 0
+    const t0 = performance.now()
+    const f = (t) => {
+      if (last) dts.push(t - last)
+      last = t
+      n++
+      document.body.style.background = n % 2 ? '#345' : '#354'
+      if (t - t0 < 3000) requestAnimationFrame(f)
+      else done({ n, secs: (t - t0) / 1000, dts })
+    }
+    requestAnimationFrame(f)
+  }))
+  await context.close()
+  const st = stats(r.dts)
+  return { fps: +(r.n / r.secs).toFixed(1), p50: st.p50, p95: st.p95 }
+}
+
+async function covers(o) {
+  const dirs = fs.readdirSync(o.covers).map((d) => path.join(o.covers, d)).filter((d) => fs.existsSync(path.join(d, 'game.js')))
+  const browser = await chromium.launch({ headless: true, channel: 'chromium', args: PROFILES[o.profile] })
+  for (const d of dirs) {
+    const html = path.join(o.out, path.basename(d) + '.html')
+    fs.mkdirSync(o.out, { recursive: true })
+    execFileSync(o.playset, ['export', path.join(d, 'game.js'), '-o', html], { stdio: 'inherit' })
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
+    const page = await context.newPage()
+    await page.goto('file://' + path.resolve(html))
+    await page.waitForFunction(() => globalThis.__playset && ['title', 'error'].includes(globalThis.__playset.state), null, { timeout: 120000 })
+    await page.click('#play').catch(() => {})
+    await page.waitForTimeout(4000)
+    await page.evaluate(() => { for (const id of ['corner', 'hud-hint', 'touch']) { const el = document.getElementById(id); if (el) el.hidden = true } })
+    await page.screenshot({ path: path.join(d, 'cover.png') })
+    console.log('cover ' + path.join(d, 'cover.png'))
+    await context.close()
+  }
+  await browser.close()
+}
+
+async function main() {
+  const o = parseArgs(process.argv.slice(2))
+  if (o.covers) return covers(o)
+  if (!o.pages.length) {
+    console.error('usage: node web/test/harness.js <page.html>... [--out dir] [--seconds 10] [--backends webgpu,webgl2] [--profile linux-vulkan|linux-swiftshader|mac|plain] [--http] [--label name]')
+    process.exit(2)
+  }
+  const args = PROFILES[o.profile] || PROFILES.plain
+  const browser = await chromium.launch({ headless: true, channel: 'chromium', args })
+  const results = []
+  const baseline = await baselineFps(browser, o)
+  console.log('baseline rAF on an empty page: ' + baseline.fps + ' fps, frame p50 ' + baseline.p50 + ' ms, p95 ' + baseline.p95 + ' ms')
+  let server = null
+  if (o.http) server = await serve(path.dirname(path.resolve(o.pages[0])))
+  for (const p of o.pages) {
+    const name = path.basename(p, '.html')
+    const url = server ? 'http://127.0.0.1:' + server.address().port + '/' + path.basename(p) : 'file://' + path.resolve(p)
+    for (const backend of o.backends) {
+      const r = await runOne(browser, url, name, backend, o)
+      r.profile = o.profile
+      r.transport = server ? 'http' : 'file'
+      r.html_bytes = fs.statSync(p).size
+      results.push(r)
+      const errs = r.console_errors.length + r.page_errors.length
+      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs].join('  '))
+      for (const e of r.game_errors) console.log('    game error: ' + e.kind + ': ' + e.message + (e.line ? ' (' + e.file + ':' + e.line + ':' + e.col + ')' : ''))
+      for (const e of r.console_errors.slice(0, 5)) console.log('    console.error: ' + e.slice(0, 300))
+      for (const e of r.page_errors.slice(0, 5)) console.log('    pageerror: ' + e.slice(0, 300))
+    }
+  }
+  if (server) server.close()
+  await browser.close()
+  const ua = { platform: process.platform, profile: o.profile, args, baseline }
+  fs.mkdirSync(o.out, { recursive: true })
+  const file = path.join(o.out, (o.label ? o.label + '-' : '') + 'report.json')
+  fs.writeFileSync(file, JSON.stringify({ env: ua, results }, null, 1))
+  console.log('report ' + file)
+}
+
+main().catch((e) => { console.error(e); process.exit(1) })
