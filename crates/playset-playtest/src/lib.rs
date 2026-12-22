@@ -124,6 +124,9 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
     let runs = run_many(loader, world, &specs, cfg.threads);
     let inp = analyse::Input { world, runs: &runs, main, source: loader.source(), label: &label };
     let (mut findings, skills, beatable) = analyse::analyse(&inp);
+    if let Some(src) = loader.source() {
+        findings.extend(check::touch_static(src, &p.obs));
+    }
     let mut sweeps = Vec::new();
     if cfg.fixes && world.has_player {
         apply_fixes(loader, world, cfg, main, &runs, &mut findings, &mut sweeps, &skills);

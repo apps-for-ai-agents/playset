@@ -107,3 +107,14 @@ fn trace_inputs() {
         sim.step(&i).unwrap();
     }
 }
+
+#[test]
+fn starters_load_and_are_beatable() {
+    for g in ["platformer", "kart", "marble", "twinstick", "topdown", "pointer"] {
+        let path = format!("{}/../playset/starters/{g}.js", env!("CARGO_MANIFEST_DIR"));
+        let loader = GameLoader::from_path(&path).unwrap();
+        let cfg = Config { runs_per_skill: 2, max_time: 90.0, explorer_runs: 1, threads: 8, fixes: false, ..Config::default() };
+        let r = playtest(&loader, &cfg);
+        assert!(r.loaded && r.beatable, "{}", r.to_text());
+    }
+}

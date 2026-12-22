@@ -13,7 +13,7 @@ pub const INTERACT: &[&str] = &["interact", "npc", "switch", "lever", "chest", "
 pub const SPOT: &[&str] = &["spot", "build", "slot", "buildspot", "tower_spot", "pad"];
 pub const TARGET: &[&str] = &["target", "clickable", "balloon"];
 
-pub const MESH_ONLY: &[&str] = &["track_wall"];
+pub const MESH_ONLY: &[&str] = &["track_wall", "track"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Genre {
