@@ -304,7 +304,7 @@ Properties: `pos`, `x`, `y`, `z`, `move` (relative), `scale`, `rot`, `spin`, `co
 g.camera.follow(hero)                                 // third person, default for walkers
 g.camera.chase(kart)                                  // behind a vehicle, FOV kick at speed
 g.camera.orbit(castle, { distance: 30, speed: 10 })
-g.camera.topdown(hero)
+g.camera.topdown(hero)                                // pans with the player, never rotates, about 55 degrees down
 g.camera.side(hero)                                   // 2.5D side view
 g.camera.fixed([0, 10, -15], [0, 0, 0])
 g.camera.shake(0.5)

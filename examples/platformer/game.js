@@ -1,31 +1,24 @@
-g.title("Sky Meadow", { goal: "Grab the coins and reach the flag" })
-g.world({ sky: "day", ground: "grass" })
-g.music("adventure")
+g.title("Sky Meadow", { goal: "Climb the floating isles, grab the coins and reach the flag" })
+g.world({ ground: false })
+g.music("upbeat")
 
 const hero = g.spawn("hero", { at: [0, 0, 0], control: "platformer", tag: "player" })
-g.camera.follow(hero)
+g.spawn("platform", { at: [0, -1, 0.5], size: [9, 1, 9] })
 
-const steps = [
-  [0, 1, 7], [3, 2, 11], [0, 3.2, 15], [-3, 4.4, 19], [0, 5.6, 23.5],
-]
-for (const [x, y, z] of steps) {
-  g.spawn("platform", { at: [x, y, z], scale: [2.2, 1, 2.2] })
-  g.spawn("coin", { at: [x, y + 1.4, z], tag: "pickup" })
+g.spawn("slime", { at: [-3.5, 0, 3.5], ai: { type: "patrol", points: [[-3.5, 0, 3.5], [3.5, 0, 3.5]], speed: 1.5 }, tag: "enemy" })
+
+const isles = [[0, 0, 6.5], [2.5, 1, 10.5], [0, 2, 14.5], [-2.5, 3, 18.5], [0, 4, 22.5]]
+for (const [x, y, z] of isles) {
+  g.spawn("platform", { at: [x, y, z], size: [3.5, 1, 3.5] })
+  g.spawn("coin", { at: [x, y + 2, z], tag: "pickup", spin: 90 })
 }
 
-const lift = g.spawn("platform", { at: [4, 5.6, 27], scale: [2.4, 1, 2.4], color: "orange" })
-lift.tween({ x: -4 }, { time: 2.2, loop: "yoyo", ease: "sineInOut" })
+g.spawn("platform", { at: [0, 4, 28], size: [9, 1, 5] })
+g.spawn("checkpoint", { at: [0, 5, 28], params: { width: 6 }, scale: 1.35, tag: "checkpoint" })
 
-g.spawn("platform", { at: [0, 6.4, 32], scale: [3.5, 1, 3.5] })
-g.spawn("checkpoint", { at: [0, 6.4, 32], tag: "checkpoint" })
+g.spawn("platform", { at: [0, 5, 34], size: [4, 1, 6] })
+g.spawn("spikes", { at: [-1.1, 6, 34], tag: "hazard", scale: 0.8 })
+g.spawn("coin", { at: [1, 7.4, 34], tag: "pickup", spin: 90 })
 
-for (let i = 0; i < 3; i++) {
-  const s = g.spawn("slime", { at: [-6 + i * 6, 0, 14 + i * 4], ai: { type: "patrol", points: [[-6 + i * 6, 0, 12 + i * 4], [-6 + i * 6, 0, 18 + i * 4]], speed: 2 }, tag: "enemy" })
-}
-
-g.spawn("platform", { at: [0, 7.6, 38], scale: [3, 1, 3] })
-g.spawn("spikes", { at: [0, 7.6, 38.6], tag: "hazard", scale: 0.8 })
-g.spawn("platform", { at: [0, 8.8, 44], scale: [4, 1, 4] })
-g.spawn("flag", { at: [0, 8.8, 45], tag: "goal" })
-
-g.scatter(["tree", "pine", "bush", "rock", "flowers", "grass"], { count: 140, area: [-40, -20, 40, 70], seed: 3 })
+g.spawn("platform", { at: [0, 6, 40.5], size: [5, 1, 5] })
+g.spawn("flag", { at: [0, 7, 41.5], tag: "goal" })
