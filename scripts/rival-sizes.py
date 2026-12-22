@@ -5,6 +5,7 @@ import re
 import sys
 import tarfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -14,15 +15,29 @@ GODOT_API = "https://api.github.com/repos/godotengine/godot/releases/latest"
 UA = {"User-Agent": "playset-rival-sizes"}
 
 
+def retry(f):
+    for attempt in range(4):
+        try:
+            return f()
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 3:
+                raise
+            time.sleep(2 + 4 * attempt)
+
+
 def fetch(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-        return r.read()
+    def go():
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            return r.read()
+    return retry(go)
 
 
 def head(url):
-    req = urllib.request.Request(url, headers=UA, method="HEAD")
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return int(r.headers["Content-Length"]), r.geturl()
+    def go():
+        req = urllib.request.Request(url, headers=UA, method="HEAD")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return int(r.headers["Content-Length"]), r.geturl()
+    return retry(go)
 
 
 class RangeFile(io.RawIOBase):
@@ -50,8 +65,11 @@ class RangeFile(io.RawIOBase):
             return b""
         end = min(self.size, self.pos + n) - 1
         req = urllib.request.Request(self.url, headers={**UA, "Range": f"bytes={self.pos}-{end}"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = r.read()
+
+        def go():
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        data = retry(go)
         self.pos += len(data)
         return data
 
