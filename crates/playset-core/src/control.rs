@@ -20,8 +20,8 @@ impl Core {
 
     pub fn camera_relative(&self, m: Vec2) -> Vec3 {
         let yaw = self.cam.yaw;
-        let fwd = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
-        let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+        let fwd = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let right = fwd.cross(Vec3::Y);
         let v = right * m.x + fwd * m.y;
         if v.length() > 1.0 {
             v.normalize()

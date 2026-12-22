@@ -170,6 +170,9 @@ impl Core {
     pub fn update_camera(&mut self, dt: f32) -> Camera {
         self.auto_camera();
         let mut rig = self.cam.clone();
+        if rig.target.is_none() && matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown | RigKind::Side) {
+            rig.target = self.player_id();
+        }
         let tgt = rig.target.and_then(|t| self.store.get(t));
         let (tpos, tvel, tyaw, grounded, theight) = match tgt {
             Some(e) => (e.pos, e.vel, e.yaw(), e.ctrl_state.grounded || e.ctrl.is_none(), (e.half.y * e.scale.y).max(0.3)),
@@ -183,8 +186,8 @@ impl Core {
             RigKind::Follow => {
                 if rig.auto_turn && speed > 1.2 && !snap {
                     let vdir = tvel.normalize_or_zero();
-                    let heading = (-vdir.x).atan2(-vdir.z);
-                    let fwd = Vec3::new(-rig.yaw.sin(), 0.0, -rig.yaw.cos());
+                    let heading = vdir.x.atan2(vdir.z);
+                    let fwd = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                     let along = Vec3::new(vdir.x, 0.0, vdir.z).normalize_or_zero().dot(fwd);
                     if along > -0.35 {
                         let rate = 1.1 * (speed / 7.0).clamp(0.0, 1.0) * (1.0 - along.max(0.0) * 0.3);
@@ -205,13 +208,13 @@ impl Core {
                 rig.ahead = if snap { ahead_goal } else { rig.ahead.lerp(ahead_goal, damp(2.5, dt)) };
                 let base = Vec3::new(tpos.x, rig.ground_y.max(tpos.y - 4.0), tpos.z);
                 let look = base + Vec3::Y * (theight * 0.9 + 0.4) + rig.ahead;
-                let back = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
+                let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 (look + back * rig.distance + Vec3::Y * rig.height, look)
             }
             RigKind::Chase => {
                 let want = tyaw;
                 rig.yaw = if snap { want } else { rig.yaw + wrap(want - rig.yaw) * damp(4.5, dt) };
-                let back = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
+                let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let fwd = -back;
                 let d = rig.distance + speed * 0.05;
                 fov = rig.fov + (speed * 0.45).min(16.0);
@@ -220,13 +223,13 @@ impl Core {
             }
             RigKind::Orbit => {
                 rig.yaw += rig.orbit_speed.to_radians() * dt;
-                let back = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
+                let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 (tpos + back * rig.distance + Vec3::Y * rig.height, tpos + Vec3::Y * 0.8)
             }
             RigKind::TopDown => {
                 let ahead_goal = (Vec3::new(tvel.x, 0.0, tvel.z) * rig.look_ahead * 0.6).clamp_length_max(2.5);
                 rig.ahead = if snap { ahead_goal } else { rig.ahead.lerp(ahead_goal, damp(2.0, dt)) };
-                let back = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
+                let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let look = tpos + rig.ahead;
                 (look + back * rig.distance + Vec3::Y * rig.height, look)
             }
@@ -259,7 +262,7 @@ impl Core {
         if rig.kind != RigKind::Follow && rig.kind != RigKind::Chase && rig.kind != RigKind::Orbit {
             let d = rig.look - rig.eye;
             if Vec3::new(d.x, 0.0, d.z).length() > 0.1 {
-                rig.yaw = (-d.x).atan2(-d.z);
+                rig.yaw = d.x.atan2(d.z);
             }
         }
         rig.init = true;

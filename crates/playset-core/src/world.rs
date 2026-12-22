@@ -1,5 +1,4 @@
 use glam::{Mat4, Quat, Vec3};
-use playset_mesh::Rig;
 use playset_physics::{BodyId, ControllerDesc, ControllerState};
 use playset_scene::MeshId;
 use serde::{Deserialize, Serialize};
@@ -92,12 +91,18 @@ impl CtrlKind {
 }
 
 #[derive(Clone, Debug)]
+pub struct Skel {
+    pub prefab: playset_mesh::Prefab,
+    pub rest: Vec<Mat4>,
+    pub animated: bool,
+}
+
+#[derive(Clone, Debug)]
 pub struct VisualPart {
     pub mesh: MeshId,
     pub local: Mat4,
-    pub pivot: Vec3,
-    pub name: String,
-    pub rig: Rig,
+    pub skel: Option<std::rc::Rc<Skel>>,
+    pub idx: usize,
     pub flags: u32,
     pub tint: [f32; 4],
 }
@@ -129,6 +134,7 @@ pub struct Entity {
     pub body: BodyMode,
     pub body_id: Option<BodyId>,
     pub center: Vec3,
+    pub pose_off: Vec3,
     pub half: Vec3,
     pub radius: f32,
     pub control: Option<ControllerDesc>,
@@ -152,6 +158,10 @@ pub struct Entity {
     pub life: Option<f32>,
     pub line: Option<u32>,
     pub anim_time: f32,
+    pub anim_dist: f32,
+    pub action: f32,
+    pub light_off: Vec3,
+    pub muzzle: Option<Vec3>,
     pub turn: f32,
     pub home: Vec3,
     pub projectile: Option<Projectile>,
@@ -181,6 +191,7 @@ impl Entity {
             body: BodyMode::None,
             body_id: None,
             center: Vec3::ZERO,
+            pose_off: Vec3::ZERO,
             half: Vec3::splat(0.5),
             radius: 0.5,
             control: None,
@@ -204,6 +215,10 @@ impl Entity {
             life: None,
             line: None,
             anim_time: 0.0,
+            anim_dist: 0.0,
+            action: 0.0,
+            light_off: Vec3::new(0.0, 1.0, 0.0),
+            muzzle: None,
             turn: 0.0,
             home: pos,
             projectile: None,
@@ -214,11 +229,11 @@ impl Entity {
         }
     }
     pub fn yaw(&self) -> f32 {
-        let f = self.rot * Vec3::NEG_Z;
-        (-f.x).atan2(-f.z)
+        let f = self.rot * Vec3::Z;
+        f.x.atan2(f.z)
     }
     pub fn forward(&self) -> Vec3 {
-        self.rot * Vec3::NEG_Z
+        self.rot * Vec3::Z
     }
     pub fn world_half(&self) -> Vec3 {
         let h = self.half * self.scale.abs();

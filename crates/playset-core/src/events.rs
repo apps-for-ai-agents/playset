@@ -343,7 +343,7 @@ impl Core {
                 self.damage(b, 1000.0, Some(a));
                 if let Some(body) = self.store.get(a).and_then(|e| e.body_id) {
                     let v = self.physics.velocity(body).unwrap_or_default();
-                    self.physics.set_velocity(body, Vec3::new(v.x, 9.0, v.z));
+                    self.physics.knockback(body, Vec3::new(0.0, (10.0 - v.y).max(0.0), 0.0));
                 }
                 self.squash(a, -0.25);
                 self.shake(0.25);
@@ -411,7 +411,7 @@ impl Core {
                     let mut away = pos - fp;
                     away.y = 0.0;
                     let away = away.normalize_or(Vec3::Z) * 7.0 + Vec3::Y * 5.0;
-                    self.physics.set_velocity(b, away);
+                    self.physics.knockback(b, away);
                 }
             }
         } else {

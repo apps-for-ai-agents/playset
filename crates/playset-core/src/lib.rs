@@ -373,9 +373,9 @@ impl Core {
         if let Some(r) = rot {
             e.rot = r;
         }
-        let (body, rot, center, scale) = (e.body_id, e.rot, e.center, e.scale);
+        let (body, rot, off) = (e.body_id, e.rot, e.pose_off);
         if let Some(b) = body {
-            self.physics.set_pose(b, pos + rot * (center * scale), rot);
+            self.physics.set_pose(b, pos + rot * off, rot);
         }
     }
 
@@ -571,16 +571,15 @@ impl Core {
         let mut landed = Vec::new();
         let mut jumped = Vec::new();
         for id in ids {
-            let (b, center, scale, has_ctrl, kinematic_ai) = {
+            let (b, off, has_ctrl, kinematic_ai) = {
                 let e = self.store.get(id).unwrap();
-                (e.body_id.unwrap(), e.center, e.scale, e.ctrl.is_some(), e.body == BodyMode::Kinematic)
+                (e.body_id.unwrap(), e.pose_off, e.ctrl.is_some(), e.body == BodyMode::Kinematic && e.ctrl.is_none())
             };
             if kinematic_ai {
                 if let Some(e) = self.store.get_mut(id) {
                     e.vel = (e.pos - e.prev_pos) / dt.max(1e-5);
-                    if e.vel.length_squared() > 1e-4 {
-                        e.anim_time += dt;
-                    }
+                    e.anim_dist += Vec3::new(e.vel.x, 0.0, e.vel.z).length() * dt;
+                    e.anim_time += dt;
                 }
                 continue;
             }
@@ -590,7 +589,7 @@ impl Core {
             let e = self.store.get_mut(id).unwrap();
             let old_yaw = e.yaw();
             e.rot = r;
-            e.pos = p - r * (center * scale);
+            e.pos = p - r * off;
             e.vel = v;
             if let Some(s) = st {
                 if s.just_landed {
@@ -611,6 +610,7 @@ impl Core {
             }
             e.turn = dy / dt.max(1e-5);
             e.anim_time += dt;
+            e.anim_dist += if e.ctrl.is_some() { e.ctrl_state.speed.abs() } else { Vec3::new(v.x, 0.0, v.z).length() } * dt;
         }
         for (id, vy) in landed {
             let k = (-vy / 14.0).clamp(0.12, 0.45);
@@ -663,7 +663,7 @@ impl Core {
                 e.projectile = Some(p.clone());
                 if p.vel.length_squared() > 1e-4 {
                     let d = p.vel.normalize();
-                    e.rot = Quat::from_rotation_arc(Vec3::NEG_Z, d);
+                    e.rot = Quat::from_rotation_arc(Vec3::Z, d);
                 }
             }
             self.move_entity(id, pos + step, None);
@@ -789,8 +789,8 @@ impl Core {
     pub fn input_for_world_dir(&self, dir: [f32; 3]) -> [f32; 2] {
         let d = Vec3::new(dir[0], 0.0, dir[2]);
         let yaw = self.cam.yaw;
-        let fwd = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
-        let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+        let fwd = Vec3::new(yaw.sin(), 0.0, yaw.cos());
+        let right = fwd.cross(Vec3::Y);
         let v = glam::Vec2::new(d.dot(right), d.dot(fwd));
         if v.length() > 1.0 {
             v.normalize().into()

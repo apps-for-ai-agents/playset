@@ -1,5 +1,5 @@
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var depth_tex: texture_depth_2d;
+@group(0) @binding(1) var depth_tex: texture_2d<f32>;
 @group(0) @binding(2) var normal_tex: texture_2d<f32>;
 @group(0) @binding(3) var ao_in: texture_2d<f32>;
 
@@ -19,7 +19,7 @@ fn vs_full(@builtin(vertex_index) i: u32) -> FullOut {
 
 fn view_pos_at(pix: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
     let p = clamp(pix, vec2<i32>(0), dims - 1);
-    let d = textureLoad(depth_tex, p, 0);
+    let d = textureLoad(depth_tex, p, 0).r;
     let ndc = vec2<f32>((f32(p.x) + 0.5) / f32(dims.x) * 2.0 - 1.0, 1.0 - (f32(p.y) + 0.5) / f32(dims.y) * 2.0);
     let v = g.inv_proj * vec4<f32>(ndc, d, 1.0);
     return vec4<f32>(v.xyz / v.w, d);

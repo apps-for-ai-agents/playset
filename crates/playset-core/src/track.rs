@@ -1,5 +1,4 @@
 use glam::{Mat4, Quat, Vec3};
-use playset_mesh::Rig;
 use playset_physics::{BodyDesc, BodyKind, Shape};
 use playset_scene::{flags, MeshData};
 
@@ -92,7 +91,7 @@ impl Core {
         let mid = self.meshes.add(mesh);
         let id = self.store.alloc();
         let mut e = Entity::new(id, name, Vec3::ZERO);
-        e.visual.push(VisualPart { mesh: mid, local: Mat4::IDENTITY, pivot: Vec3::ZERO, name: "body".into(), rig: Rig::None, flags: 0, tint: [1.0; 4] });
+        e.visual.push(VisualPart { mesh: mid, local: Mat4::IDENTITY, skel: None, idx: 0, flags: 0, tint: [1.0; 4] });
         e.flags = fl;
         e.center = (lo + hi) * 0.5;
         e.half = ((hi - lo) * 0.5).max(Vec3::splat(0.05));
@@ -215,7 +214,7 @@ impl Core {
         }
         let ncp = 8.min(n);
         let cps: Vec<Vec3> = (0..ncp).map(|k| c[k * n / ncp]).collect();
-        let start_yaw = (-t0.x).atan2(-t0.z);
+        let start_yaw = t0.x.atan2(t0.z);
         self.track = Some(TrackInfo {
             centreline: c.iter().map(|p| (*p).into()).collect(),
             width,

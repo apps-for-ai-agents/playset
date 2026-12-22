@@ -43,8 +43,8 @@ impl Default for RenderOptions {
             shadow_size: 2048,
             ssao: true,
             bloom: true,
-            tonemap: Tonemap::AgX,
-            warmth: 0.15,
+            tonemap: Tonemap::Neutral,
+            warmth: 0.05,
             webgl2_limits: true,
             backends: None,
             profile: false,
@@ -131,6 +131,7 @@ struct Pipes {
     outline: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
+    particles: wgpu::RenderPipeline,
     ssao: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
     bloom_first: wgpu::RenderPipeline,
@@ -263,6 +264,19 @@ const SKY_SRC: &str = include_str!("shaders/sky.wgsl");
 const SSAO_SRC: &str = include_str!("shaders/ssao.wgsl");
 const BLOOM_SRC: &str = include_str!("shaders/bloom.wgsl");
 const POST_SRC: &str = include_str!("shaders/post.wgsl");
+const PARTICLES_SRC: &str = include_str!("shaders/particles.wgsl");
+
+pub fn shader_modules() -> Vec<(&'static str, String)> {
+    vec![
+        ("depth", [COMMON, DEPTH_SRC].concat()),
+        ("mesh", [COMMON, BINDINGS, MESH_SRC].concat()),
+        ("sky", [COMMON, BINDINGS, SKY_SRC].concat()),
+        ("particles", [COMMON, BINDINGS, PARTICLES_SRC].concat()),
+        ("ssao", [COMMON, SSAO_SRC].concat()),
+        ("bloom", BLOOM_SRC.to_string()),
+        ("post", POST_SRC.to_string()),
+    ]
+}
 
 struct PipeCtx<'a> {
     device: &'a wgpu::Device,
@@ -588,14 +602,14 @@ impl Gpu {
                 bgl_entry(2, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison)),
                 bgl_entry(3, f, tex_ty(true)),
                 bgl_entry(4, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
-                bgl_entry(5, f, depth_ty(wgpu::TextureViewDimension::D2)),
+                bgl_entry(5, f, tex_ty(false)),
             ],
         });
         let ssao = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ssao"),
             entries: &[
                 bgl_entry(0, f, uniform_ty()),
-                bgl_entry(1, f, depth_ty(wgpu::TextureViewDimension::D2)),
+                bgl_entry(1, f, tex_ty(false)),
                 bgl_entry(2, f, tex_ty(false)),
                 bgl_entry(3, f, tex_ty(false)),
             ],
@@ -632,6 +646,7 @@ impl Gpu {
         let depth_mod = shader(device, "depth", &[COMMON, DEPTH_SRC]);
         let mesh_mod = shader(device, "mesh", &[COMMON, BINDINGS, MESH_SRC]);
         let sky_mod = shader(device, "sky", &[COMMON, BINDINGS, SKY_SRC]);
+        let part_mod = shader(device, "particles", &[COMMON, BINDINGS, PARTICLES_SRC]);
         let ssao_mod = shader(device, "ssao", &[COMMON, SSAO_SRC]);
         let bloom_mod = shader(device, "bloom", &[BLOOM_SRC]);
         let post_mod = shader(device, "post", &[POST_SRC]);
@@ -724,6 +739,24 @@ impl Gpu {
             multiview_mask: None,
             cache: None,
         });
+        let pa = [
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 0, shader_location: 0 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 16, shader_location: 1 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 32, shader_location: 2 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 48, shader_location: 3 },
+        ];
+        let part_bufs = [Some(wgpu::VertexBufferLayout { array_stride: PART_STRIDE, step_mode: wgpu::VertexStepMode::Instance, attributes: &pa })];
+        let particles = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("particles"),
+            layout: Some(&full_l),
+            vertex: wgpu::VertexState { module: &part_mod, entry_point: Some("vs_particle"), compilation_options: co(), buffers: &part_bufs },
+            primitive: prim(None),
+            depth_stencil: ds(false, wgpu::CompareFunction::Greater),
+            multisample: ms(pc.samples),
+            fragment: Some(wgpu::FragmentState { module: &part_mod, entry_point: Some("fs_particle"), compilation_options: co(), targets: &hdr_premul }),
+            multiview_mask: None,
+            cache: None,
+        });
         let full_pipe = |label: &str, module: &wgpu::ShaderModule, layout: &wgpu::PipelineLayout, fs: &str, format: wgpu::TextureFormat, blend: Option<wgpu::BlendState>| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
@@ -744,7 +777,7 @@ impl Gpu {
         let bloom_up = full_pipe("bloom_up", &bloom_mod, &bloom_l, "fs_up", pc.hdr, additive);
         let post_out = full_pipe("post_out", &post_mod, &post_l, "fs_post", out_format, None);
         let post_capture = full_pipe("post_capture", &post_mod, &post_l, "fs_post", CAPTURE_FMT, None);
-        Pipes { shadow, prepass, main, trans, outline, water, sky, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture }
+        Pipes { shadow, prepass, main, trans, outline, water, sky, particles, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1120,6 +1153,13 @@ impl Gpu {
             if !p.trans.is_empty() {
                 pass.set_pipeline(&self.pipes.trans);
                 Self::draw_batches(&mut pass, &self.meshes, &self.inst_buf.buf, &p.trans, false, &mut stats.draw_calls);
+            }
+            if !p.particles.is_empty() {
+                let n = p.particles.len() as u64;
+                pass.set_pipeline(&self.pipes.particles);
+                pass.set_vertex_buffer(0, self.part_buf.buf.slice(0..n * PART_STRIDE));
+                pass.draw(0..6, 0..n as u32);
+                stats.draw_calls += 1;
             }
         }
         self.ts(&mut enc, "main");
