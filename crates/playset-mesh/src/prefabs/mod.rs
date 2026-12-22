@@ -7,13 +7,18 @@ pub(crate) use playset_scene::flags;
 
 mod animals;
 mod buildings;
+mod desert;
+mod dungeon;
 mod characters;
 mod kits;
 mod nature;
 pub mod pal;
 mod prims;
 mod props;
+mod sea;
+mod space;
 mod vehicles;
+mod winter;
 
 pub(crate) fn v3(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
@@ -84,6 +89,8 @@ registry! {
     "mountain" "nature" nature::mountain, "distant mountain with snow cap", "seed, color, snow";
     "floating_island" "nature" nature::floating_island, "floating island: grass top with an irregular rim, rocky underside tapering to a point, hanging roots; pivot at the centre of the grass rim (top is y=0)", "seed, color (grass), earth, rock, radius, depth, decor";
     "cactus" "nature" nature::cactus, "saguaro cactus", "seed, color";
+    "mesa" "nature" desert::mesa, "layered red rock butte with strata bands, scree skirt, sometimes two tiers, shrubs and boulders", "seed, color (rock), height, radius";
+    "arch_rock" "nature" desert::arch_rock, "natural sandstone arch with strata bands, rubble and shrubs at the feet", "seed, color (rock), span, height";
     "crate" "prop" props::crate_, "wooden crate", "seed, color";
     "barrel" "prop" props::barrel, "wooden barrel", "seed, color";
     "coin" "pickup" props::coin, "spinning gold coin", "color";
@@ -132,6 +139,7 @@ registry! {
     "duck" "character" animals::duck, "chibi duckling hero with wing arms (Biped)", "color (feathers), belly";
     "pig" "character" animals::pig, "chibi pig hero with snout and curly tail (Biped)", "color (skin), belly";
     "panda" "character" animals::panda, "chibi panda hero (Biped)", "color (white fur), accent (black fur)";
+    "skeleton" "character" dungeon::skeleton, "chibi skeleton enemy with glowing eyes and a rusty sword (Biped); variant 1 adds a shield, 2 a horned helmet", "color (bone), glow, variant 0-2";
     "hero" "character" characters::hero, "chibi hero (Biped)", "color (tunic), hair, skin";
     "knight" "character" characters::knight, "armoured knight with sword and shield (Biped)", "color (plume/cloth)";
     "robot" "character" characters::robot, "friendly robot (Biped)", "color";
@@ -143,6 +151,16 @@ registry! {
     "sheep" "character" characters::sheep, "fluffy sheep (Quadruped)", "color";
     "ghost" "character" characters::ghost, "floating ghost (Flyer)", "color";
     "golem" "character" characters::golem, "boss rock golem with glowing core (Biped)", "color, glow";
+    "asteroid" "space" space::asteroid, "lumpy cratered space rock, pivot at the centre", "seed, color, radius";
+    "planet" "space" space::planet, "planet, pivot at the centre: 0 ringed gas giant with a storm spot, 1 ringed ice giant, 2 earthlike with clouds and ice caps, 3 lava world", "seed, variant 0-3, color, radius, ring";
+    "satellite" "space" space::satellite, "gold-foil satellite with solar wings and a dish, slow spin (Spinner, part spin)", "color (foil)";
+    "space_station" "space" space::space_station, "space station with a spinning habitat ring, solar arrays and a docking port (Spinner, ring is part spin)", "color (accent)";
+    "pillar" "dungeon" dungeon::pillar, "stone pillar: 0 round drums, 1 square blocks, 2 broken with rubble; moss at the base", "seed, variant 0-2, color, height, width";
+    "dungeon_floor" "dungeon" dungeon::dungeon_floor, "square of flagstone tiles over dark mortar, some cracked or missing, moss in the gaps; top at y 0.15", "seed, color, tiles (per side, 1-8), tile (metres)";
+    "snowman" "winter" winter::snowman, "snowman with coal face, carrot nose, stick arms and a striped scarf; hat 0 top hat, 1 beanie, 2 bucket; head sways (Swayer, part crown)", "seed, variant 0-2, color (scarf)";
+    "ice_block" "winter" winter::ice_block, "glossy ice block with bevel highlights, cracks, bubbles, snow cap and icicles: 0 cube, 1 tall, 2 slab", "seed, variant 0-2, color";
+    "fish" "sea" sea::fish, "cartoon fish, pivot at the centre (Swimmer): 0 clownfish, 1 blue tang, 2 goldfish, 3 striped", "seed, variant 0-3, color";
+    "coral" "sea" sea::coral, "coral on a rock: 0 staghorn, 1 brain, 2 sea fan (sways, part sway), 3 tube cluster", "seed, variant 0-3, color";
     "kart" "vehicle" vehicles::kart, "go-kart with driver (Vehicle)", "color, driver";
     "car" "vehicle" vehicles::car, "rounded hatchback car (Vehicle)", "color";
     "truck" "vehicle" vehicles::truck, "pickup truck (Vehicle)", "color";
@@ -170,6 +188,27 @@ registry! {
 }
 
 pub static ALIASES: &[(&str, &str)] = &[
+    ("meteor", "asteroid"),
+    ("space_rock", "asteroid"),
+    ("gas_giant", "planet"),
+    ("moon", "planet"),
+    ("station", "space_station"),
+    ("butte", "mesa"),
+    ("plateau", "mesa"),
+    ("natural_arch", "arch_rock"),
+    ("rock_arch", "arch_rock"),
+    ("skelly", "skeleton"),
+    ("undead", "skeleton"),
+    ("column", "pillar"),
+    ("tiles", "dungeon_floor"),
+    ("floor_tiles", "dungeon_floor"),
+    ("flagstones", "dungeon_floor"),
+    ("snow_man", "snowman"),
+    ("ice", "ice_block"),
+    ("ice_cube", "ice_block"),
+    ("clownfish", "fish"),
+    ("goldfish", "fish"),
+    ("reef", "coral"),
     ("island", "floating_island"),
     ("sky_island", "floating_island"),
     ("floating_platform", "floating_island"),

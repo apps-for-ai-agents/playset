@@ -827,6 +827,30 @@ impl Geo {
         }
         (a, b)
     }
+    pub fn bucket(&self, n: usize, pick: impl Fn(Vec3, Vec3) -> usize) -> Vec<Geo> {
+        let mut out: Vec<Geo> = (0..n.max(1)).map(|_| Geo::new()).collect();
+        let mut fm: Vec<std::collections::HashMap<u32, u32>> = (0..n.max(1)).map(|_| std::collections::HashMap::new()).collect();
+        for (t, f) in self.tris.iter().zip(self.face.iter()) {
+            let p = [self.pos[t[0] as usize], self.pos[t[1] as usize], self.pos[t[2] as usize]];
+            let nn = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+            let cen = (p[0] + p[1] + p[2]) / 3.0;
+            let k = pick(cen, nn).min(out.len() - 1);
+            let g = &mut out[k];
+            let fid = *fm[k].entry(*f).or_insert_with(|| g.new_face());
+            let ids: Vec<u32> = (0..3).map(|q| g.v(p[q], self.nrm[t[q] as usize])).collect();
+            g.tri(ids[0], ids[1], ids[2], fid);
+        }
+        out
+    }
+    pub fn flipped(mut self) -> Geo {
+        for t in self.tris.iter_mut() {
+            t.swap(1, 2);
+        }
+        for n in self.nrm.iter_mut() {
+            *n = -*n;
+        }
+        self
+    }
     pub fn jag(self, amount: f32, freq: f32, seed: u32) -> Geo {
         let mut g = self;
         for p in g.pos.iter_mut() {
@@ -863,7 +887,7 @@ pub fn thick_surface(f: impl Fn(f32, f32) -> Vec3, nu: usize, nv: usize, thick: 
             g.quad(back[i][j], back[i][j + 1], back[i + 1][j + 1], back[i + 1][j]);
         }
     }
-    let mut edge = |a: (usize, usize), b: (usize, usize), out: Vec3, g: &mut Geo| {
+    let edge = |a: (usize, usize), b: (usize, usize), out: Vec3, g: &mut Geo| {
         let pa = pts[a.0][a.1];
         let pb = pts[b.0][b.1];
         let o = out.normalize_or_zero();

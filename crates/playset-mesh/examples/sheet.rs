@@ -38,9 +38,11 @@ struct Shot {
     el: f32,
     env: String,
     zoom: f32,
+    frac: f32,
+    ground: Option<[f32; 3]>,
 }
 
-fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> Vec<u8> {
+fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> (Vec<u8>, f32) {
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);
     for (part, m) in p.parts.iter().zip(poses.iter()) {
@@ -53,31 +55,47 @@ fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> Vec<u8> 
     let c = (lo + hi) * 0.5;
     let rad = ((hi - lo).length() * 0.5).max(0.2);
     let fov = 30f32.to_radians();
-    let dist = rad / (fov * 0.5).sin() * 1.02 / shot.zoom;
+    let ext = (hi.y - lo.y).max((hi.x - lo.x).max(hi.z - lo.z) * 0.5).max(0.05);
+    let dist = if shot.frac > 0.0 { ext / (shot.frac * 2.0 * (fov * 0.5).tan()) } else { rad / (fov * 0.5).sin() * 1.02 / shot.zoom };
     let az = shot.az.to_radians();
     let el = shot.el.to_radians();
     let dir = Vec3::new(az.sin() * el.cos(), el.sin(), az.cos() * el.cos());
     let eye = c + dir * dist;
-    let gsize = (rad * 8.0).max(30.0);
+    let gsize = (rad * 8.0).max(30.0).max(dist * 4.0);
     r.upload_mesh(0, &ground(gsize));
     let mut fr = Frame::default();
     fr.env = presets::environment(&shot.env).unwrap_or_default();
     fr.env.fog_density = 0.0;
     fr.env.shadow_distance = (dist + rad) * 2.0;
-    fr.camera = Camera { eye: eye.to_array(), target: c.to_array(), up: [0.0, 1.0, 0.0], fov_y: fov, near: (dist - rad * 2.0).max(0.05), far: dist + gsize, ortho_height: 0.0 };
+    fr.camera = Camera { eye: eye.to_array(), target: c.to_array(), up: [0.0, 1.0, 0.0], fov_y: fov, near: (dist - rad * 2.0).max(0.05).min(dist * 0.05).max(0.05), far: dist + gsize, ortho_height: 0.0 };
     let floor = if p.flags & playset_scene::flags::WATER != 0 { -0.8 } else if matches!(p.collider, playset_mesh::ColliderHint::Convex) && lo.y < -0.5 { lo.y - 2.5 } else { lo.y.min(0.0) - 0.001 };
-    fr.instances.push(Instance { mesh: 0, model: Mat4::from_translation(Vec3::new(0.0, floor, 0.0)).to_cols_array_2d(), tint: [1.0; 4], emissive: 0.0, flags: playset_scene::flags::RECEIVE_SHADOW });
+    if let Some(g) = shot.ground {
+        fr.instances.push(Instance { mesh: 0, model: Mat4::from_translation(Vec3::new(0.0, floor, 0.0)).to_cols_array_2d(), tint: [g[0], g[1], g[2], 1.0], emissive: 0.0, flags: playset_scene::flags::RECEIVE_SHADOW });
+    }
     for (i, (part, m)) in p.parts.iter().zip(poses.iter()).enumerate() {
         let id = 1000 + i as u32;
         r.upload_mesh(id, &part.mesh);
         fr.instances.push(Instance { mesh: id, model: m.to_cols_array_2d(), tint: [1.0; 4], emissive: 0.0, flags: p.flags });
+    }
+    let fw = (c - eye).normalize();
+    let right = fw.cross(Vec3::Y).normalize();
+    let upv = right.cross(fw);
+    let th = (fov * 0.5).tan();
+    let (mut ylo, mut yhi) = (f32::MAX, f32::MIN);
+    for (part, m) in p.parts.iter().zip(poses.iter()) {
+        for v in &part.mesh.vertices {
+            let d = m.transform_point3(Vec3::from(v.pos)) - eye;
+            let y = d.dot(upv) / (d.dot(fw).max(1e-3) * th);
+            ylo = ylo.min(y);
+            yhi = yhi.max(y);
+        }
     }
     r.render(&fr);
     let img = r.capture();
     for i in 0..p.parts.len() {
         r.remove_mesh(1000 + i as u32);
     }
-    img
+    (img, (yhi - ylo) * 0.5)
 }
 
 fn demo_params(name: &str, params: &Params) -> Option<Params> {
@@ -137,6 +155,14 @@ fn poses_for(rig: Rig, q: f32) -> Vec<(&'static str, AnimState)> {
             ("stretch", st(0.0, 0.0, 6.0, false, 0.0, 0.0, 0.0)),
         ],
         Rig::Spinner | Rig::Swayer => vec![("t0", st(0.0, 0.0, 0.0, true, 0.0, 0.0, 0.0)), ("t1", st(0.6, 0.0, 0.0, true, 0.0, 0.0, 0.0))],
+        Rig::Swimmer => vec![
+            ("idle", st(0.3, 0.0, 0.0, true, 0.0, 0.0, 0.0)),
+            ("swim_a", st(0.9, 2.0, 0.0, true, 0.0, 0.0, 0.0)),
+            ("swim_b", st(1.2, 2.0, 0.0, true, 0.0, 0.0, 0.0)),
+            ("fast", st(1.0, 6.0, 0.0, true, 0.0, 0.0, 0.0)),
+            ("turn", st(1.0, 2.0, 0.0, true, 1.0, 0.0, 0.0)),
+            ("dive", st(1.0, 2.0, -3.0, true, 0.0, 0.0, 0.0)),
+        ],
         Rig::None => vec![("rest", st(0.0, 0.0, 0.0, true, 0.0, 0.0, 0.0)), ("action", st(0.0, 0.0, 0.0, true, 0.0, 1.0, 0.0))],
     }
 }
@@ -147,7 +173,7 @@ fn main() {
     let mut mode = "prefabs".to_string();
     let mut only: Vec<String> = Vec::new();
     let mut size = 384u32;
-    let mut shot = Shot { az: 35.0, el: 22.0, env: "day".into(), zoom: 1.0 };
+    let mut shot = Shot { az: 35.0, el: 22.0, env: "day".into(), zoom: 1.0, frac: 0.0, ground: Some([1.0; 3]) };
     let mut params: Params = Params::new();
     let mut i = 1;
     while i < args.len() {
@@ -162,6 +188,17 @@ fn main() {
             "--el" => shot.el = next.parse().unwrap(),
             "--env" => shot.env = next,
             "--zoom" => shot.zoom = next.parse().unwrap(),
+            "--frac" => shot.frac = next.parse().unwrap(),
+            "--ground" => {
+                shot.ground = match next.as_str() {
+                    "none" => None,
+                    "grass" => Some([1.0; 3]),
+                    hex => {
+                        let b = playset_scene::parse_color("#a9c98a").unwrap();
+                        playset_scene::parse_color(hex).map(|c| [c[0] / b[0], c[1] / b[1], c[2] / b[2]])
+                    }
+                }
+            }
             "--params" => params = serde_json::from_str(&next).unwrap(),
             _ => {
                 i += 1;
@@ -185,10 +222,10 @@ fn main() {
                 let p = prefab(info.name, demo.as_ref().unwrap_or(&params)).unwrap();
                 let ms = t0.elapsed().as_secs_f64() * 1000.0;
                 let poses = p.pose(&AnimState { time: 0.3, grounded: true, ..Default::default() });
-                let img = render(&mut r, &p, &poses, &shot);
+                let (img, fr) = render(&mut r, &p, &poses, &shot);
                 save_png(&format!("{out}/{idx:03}_{}.png", info.name), size, size, &img);
                 let (lo, hi) = p.bounds();
-                writeln!(stats, "{}\t{}\t{}\t{}\t{:.2}x{:.2}x{:.2}\t{:.2}ms\t{:?}", info.name, info.category, p.tri_count(), p.parts.len(), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, ms, p.rig).unwrap();
+                writeln!(stats, "{}\t{}\t{}\t{}\t{:.2}x{:.2}x{:.2}\t{:.2}ms\t{:?}\t1/{:.1}", info.name, info.category, p.tri_count(), p.parts.len(), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, ms, p.rig, 1.0 / fr.max(1e-4)).unwrap();
             }
             "seeds" => {
                 for s in 0..6 {
@@ -196,15 +233,16 @@ fn main() {
                     pp.insert("seed".into(), serde_json::json!(s));
                     let p = prefab(info.name, &pp).unwrap();
                     let poses = p.pose(&AnimState { time: 0.3, grounded: true, ..Default::default() });
-                    let img = render(&mut r, &p, &poses, &shot);
+                    let (img, _) = render(&mut r, &p, &poses, &shot);
                     save_png(&format!("{out}/{}_{s}.png", info.name), size, size, &img);
+                    writeln!(stats, "{}\t{}\t{}", info.name, s, p.tri_count()).unwrap();
                 }
             }
             "poses" => {
                 let p = prefab(info.name, &params).unwrap();
                 for (k, (label, st)) in poses_for(p.rig, p.anim.stride * p.anim.scale).into_iter().enumerate() {
                     let poses = p.pose(&st);
-                    let img = render(&mut r, &p, &poses, &shot);
+                    let (img, _) = render(&mut r, &p, &poses, &shot);
                     save_png(&format!("{out}/{}_{k}_{label}.png", info.name), size, size, &img);
                 }
             }

@@ -147,6 +147,7 @@ fn parse_rig(s: &str) -> Option<Rig> {
         "spinner" | "spin" | "rotator" => Rig::Spinner,
         "bobber" | "bob" | "squash" | "slime" | "blob" => Rig::Bobber,
         "swayer" | "sway" | "plant" => Rig::Swayer,
+        "swimmer" | "swim" | "fish" => Rig::Swimmer,
         _ => return None,
     })
 }
@@ -161,6 +162,8 @@ fn guess_rig(names: &[String]) -> Rig {
         Rig::Biped
     } else if has("wing") {
         Rig::Flyer
+    } else if has("fin_l") || has("fin_r") {
+        Rig::Swimmer
     } else if has("spin") || has("rotor") || has("orbit") {
         Rig::Spinner
     } else if has("crown") || has("sway") || has("cloth") {
