@@ -1,6 +1,8 @@
 use playset_render::{wgpu, RenderOptions, Renderer};
 use playset_scene::{flags, shapes, Anchor, Frame, HudItem, Instance, MeshData, Particle, PointLight, Vertex};
 
+static GPU: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn cube() -> MeshData {
     let mut m = MeshData::default();
     let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
@@ -54,6 +56,7 @@ fn every_feature_frame() -> Frame {
 }
 
 fn render_with(backends: wgpu::Backends) -> Option<(String, Vec<u8>)> {
+    let _gpu = GPU.lock().unwrap_or_else(|e| e.into_inner());
     let opts = RenderOptions { backends: Some(backends), webgl2_limits: true, ..Default::default() };
     let mut r = match Renderer::new_offscreen_blocking(320, 180, opts) {
         Ok(r) => r,
