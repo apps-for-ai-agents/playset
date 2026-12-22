@@ -1621,13 +1621,19 @@ agents see images, not video.
 #### MCP
 
 JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
-Tools take a game path; the agent writes files with its own tools. Every tool returns text first
-(the report), structured JSON second, and images inline as base64 PNG.
+Tools take a game path. An agent with its own file tools writes the game with them; a client
+that only has the Playset server uses `read_file`, `write_file` and `edit_file`, which resolve
+paths against the server's working folder and refuse anything outside it (`..`, absolute paths
+elsewhere, symlinks out). Every tool returns text first (the report) and images inline as base64
+PNG. Structured JSON goes out only with results that carry an image: Claude Code shows a text-only
+result's `structuredContent` to the model instead of its text, which hid the readable playtest
+report and made `new_game` and `read_file` return only a path and a line count.
 
 | Tool | Does |
 |---|---|
 | `guide` | AGENTS.md found next to the game, the working directory or the binary (or `PLAYSET_GUIDE`); otherwise a short built-in guide generated from the prelude's API and the engine's name lists |
-| `new_game` | writes one of six starters (platformer, kart, marble, twinstick, topdown, pointer); refuses to overwrite unless asked |
+| `new_game` | writes one of seven starters (platformer, kart, marble, twinstick, topdown, pointer, flyer) and returns its source; refuses to overwrite unless asked |
+| `read_file`, `write_file`, `edit_file` | numbered lines with offset and limit; whole-file write that creates folders; exact-text replace that must match once unless `replace_all` |
 | `check` | static names check, load, spawn checks, 5 s of bot play, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
 | `playtest` | the full playtester; `set` takes g.tune names or physics override keys |
 | `screenshot` | bot plays to `at`, then the game camera or computed angles (overview, top, side, front, player, all = 2x2); saved under `.playset/` next to the game |
