@@ -13,16 +13,13 @@ pub fn config_from(a: &Args) -> Result<Config, String> {
     if let Some(s) = a.get("skill") {
         let mut v = Vec::new();
         for part in s.split(',') {
-            v.push(match part.trim() {
-                "novice" => Skill::Novice,
-                "good" => Skill::Good,
-                "expert" => Skill::Expert,
-                "all" => {
-                    v.extend([Skill::Novice, Skill::Good]);
-                    Skill::Expert
-                }
+            match part.trim() {
+                "novice" => v.push(Skill::Novice),
+                "good" => v.push(Skill::Good),
+                "expert" => v.push(Skill::Expert),
+                "all" => v.extend([Skill::Novice, Skill::Good, Skill::Expert]),
                 o => return Err(format!("unknown skill \"{o}\"; skills: novice, good, expert, all")),
-            });
+            }
         }
         c.skills = v;
     }

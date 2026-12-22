@@ -97,8 +97,8 @@ pub fn tools() -> Value {
         {
             "name": "export_web",
             "title": "Export for the web",
-            "description": "Builds a self-contained web page that plays the game in a browser. Example: {\"path\": \"games/hop.js\", \"out\": \"dist/hop\"}",
-            "inputSchema": obj(json!({"path": path_prop(), "out": {"type": "string", "description": "Output directory. Default dist/<game> next to the game."}}), &["path"])
+            "description": "Builds one self-contained HTML file that plays the game in a browser (WebGPU, WebGL2 fallback), openable from disk. Example: {\"path\": \"games/hop.js\", \"out\": \"dist/hop.html\"}",
+            "inputSchema": obj(json!({"path": path_prop(), "out": {"type": "string", "description": "Output .html path. Default dist/<game>.html next to the game."}, "title": {"type": "string"}}), &["path"])
         },
         {
             "name": "api_search",
@@ -411,7 +411,7 @@ fn run_steps(a: &Value) -> Result<(Vec<Value>, Value), String> {
     }
     let st = d.sim.game.status();
     let logs = d.sim.game.take_logs();
-    let mut out = format!("{} frames ({:.2} s) of {}\nstate {} score {} health {} lives {}\n\nplayer every 0.5 s:\n{}\n", frames, frames as f32 / 60.0, d.loader.file_name(), st.state.name(), st.score, st.health, st.lives, lines.join("\n"));
+    let mut out = format!("{} frames ({:.2} s) of {}\nstate {} score {} health {} lives {}\n\nplayer every 0.5 s:\n{}\n", frames, frames as f32 / 60.0, d.loader.file_name(), st.state.name(), st.score, st.health.map(|h| format!("{h}")).unwrap_or_else(|| "-".into()), st.lives, lines.join("\n"));
     if !events.is_empty() {
         out.push_str(&format!("\nevents:\n{}\n", events.iter().take(80).cloned().collect::<Vec<_>>().join("\n")));
     }
@@ -535,9 +535,19 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
         }
         "export_web" => {
             let path = game_path(a)?;
-            let out = str_arg(a, "out").map(|s| s.to_string()).unwrap_or_else(|| Path::new(&path).parent().unwrap_or(Path::new(".")).join("dist").join(stem(&path)).display().to_string());
+            let out = str_arg(a, "out").map(|s| s.to_string()).unwrap_or_else(|| Path::new(&path).parent().unwrap_or(Path::new(".")).join("dist").join(format!("{}.html", stem(&path))).display().to_string());
+            if let Some(dir) = Path::new(&out).parent() {
+                if !dir.as_os_str().is_empty() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+            }
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let o = std::process::Command::new(exe).args(["export", &path, "-o", &out]).output().map_err(|e| e.to_string())?;
+            let mut cmd = std::process::Command::new(exe);
+            cmd.args(["export", &path, "-o", &out]);
+            if let Some(t) = str_arg(a, "title") {
+                cmd.args(["--title", t]);
+            }
+            let o = cmd.output().map_err(|e| e.to_string())?;
             let msg = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
             if o.status.code() == Some(2) && msg.contains("usage: playset <") {
                 return Err("export_web is not available in this build yet (the web exporter has not landed)".into());

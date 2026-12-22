@@ -50,7 +50,7 @@ impl Driver {
                 }
             }
             Some("none") | Some("idle") => None,
-            Some(b) => Some(BotKind::parse(b).ok_or_else(|| format!("unknown bot \"{b}\"; bots: platformer, kart, marble, twinstick, topdown, pointer, explorer, script, none")))?,
+            Some(b) => Some(BotKind::parse(b).ok_or_else(|| format!("unknown bot \"{b}\"; bots: platformer, kart, marble, twinstick, topdown, pointer, explorer, script, none"))?),
         };
         let bot_name = kind.map(|k| k.name().to_string()).unwrap_or_else(|| "none".into());
         let skill = Skill::Expert.params();
