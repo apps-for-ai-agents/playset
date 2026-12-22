@@ -234,6 +234,25 @@ JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 an
 Tools take a game path; the agent writes files with its own tools. Every tool returns text first
 (the report), structured JSON second, and images inline as base64 PNG.
 
+| Tool | Does |
+|---|---|
+| `guide` | AGENTS.md found next to the game, the working directory or the binary (or `PLAYSET_GUIDE`); otherwise a short built-in guide generated from the prelude's API and the engine's name lists |
+| `new_game` | writes one of six starters (platformer, kart, marble, twinstick, topdown, pointer); refuses to overwrite unless asked |
+| `check` | static names check, load, spawn checks, 5 s of bot play, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
+| `playtest` | the full playtester; `set` takes g.tune names or physics override keys |
+| `screenshot` | bot plays to `at`, then the game camera or computed angles (overview, top, side, front, player, all = 2x2); saved under `.playset/` next to the game |
+| `clip` | GIF or MP4 plus a 3x2 contact sheet returned inline, and how much the picture moves per frame |
+| `export_web` | runs `playset export` (web agent's command) and relays its output |
+| `api_search` | matches g.* and entity methods parsed from the prelude, name lists and AGENTS.md lines; "did you mean" on no match |
+| `run_steps` | exact inputs (`W60 WJ20 .30`), player position every 0.5 s, events, logs, script errors, optional final frame |
+
+Tool panics are caught and returned as `isError` results so one bad game never kills the session.
+The CLI commands share `drive.rs`: one bot driver (same bots as the playtester at expert skill, or
+the game's own `g.bot`), one offscreen view, the camera angle framing and argument parsing.
+
+Known gaps: core reports entity origins, not collider centres, so the ground (origin y=0, box
+-2..0) is special-cased until `EntityObs.center` exists.
+
 ### Web runtime and export
 (owner writes)
 

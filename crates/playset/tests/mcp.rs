@@ -1,0 +1,152 @@
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+struct Session {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+    next: u64,
+}
+
+impl Session {
+    fn start() -> Session {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_playset")).arg("mcp").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("start playset mcp");
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        Session { child, stdin, stdout, next: 1 }
+    }
+    fn send_raw(&mut self, line: &str) -> Value {
+        writeln!(self.stdin, "{line}").unwrap();
+        self.stdin.flush().unwrap();
+        let mut s = String::new();
+        self.stdout.read_line(&mut s).unwrap();
+        serde_json::from_str(&s).unwrap_or_else(|e| panic!("bad reply {s}: {e}"))
+    }
+    fn notify(&mut self, method: &str) {
+        writeln!(self.stdin, "{}", json!({"jsonrpc": "2.0", "method": method})).unwrap();
+        self.stdin.flush().unwrap();
+    }
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        let r = self.send_raw(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string());
+        assert_eq!(r["id"], json!(id), "{r}");
+        r
+    }
+    fn tool(&mut self, name: &str, args: Value) -> Value {
+        let r = self.request("tools/call", json!({"name": name, "arguments": args}));
+        r["result"].clone()
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn text_of(r: &Value) -> String {
+    r["content"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
+}
+
+fn images(r: &Value) -> usize {
+    r["content"].as_array().unwrap().iter().filter(|c| c["type"] == "image").count()
+}
+
+#[test]
+fn full_session() {
+    let dir = std::env::temp_dir().join(format!("playset-mcp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let game = dir.join("hop.js");
+    let game_s = game.display().to_string();
+    let render = std::env::var("PLAYSET_TEST_RENDER").map(|v| v != "0").unwrap_or(true);
+
+    let mut s = Session::start();
+    let init = s.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}));
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(init["result"]["serverInfo"]["name"], "playset");
+    let old = s.request("initialize", json!({"protocolVersion": "2024-11-05"}));
+    assert_eq!(old["result"]["protocolVersion"], "2024-11-05");
+    let odd = s.request("initialize", json!({"protocolVersion": "1999-01-01"}));
+    assert_eq!(odd["result"]["protocolVersion"], "2025-06-18");
+    s.notify("notifications/initialized");
+    assert_eq!(s.request("ping", json!({}))["result"], json!({}));
+
+    let list = s.request("tools/list", json!({}));
+    let names: Vec<String> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    for want in ["guide", "new_game", "check", "playtest", "screenshot", "clip", "export_web", "api_search", "run_steps"] {
+        assert!(names.iter().any(|n| n == want), "missing tool {want}: {names:?}");
+    }
+    for t in list["result"]["tools"].as_array().unwrap() {
+        assert!(t["description"].as_str().unwrap().contains("Example"), "{} has no example", t["name"]);
+        assert_eq!(t["inputSchema"]["type"], "object");
+    }
+
+    let g = s.tool("guide", json!({}));
+    assert_eq!(g["isError"], false);
+    assert!(text_of(&g).contains("g.spawn"), "{}", text_of(&g));
+
+    let api = s.tool("api_search", json!({"query": "camera"}));
+    assert!(text_of(&api).contains("g.camera.follow"), "{}", text_of(&api));
+    let typo = s.tool("api_search", json!({"query": "spwan"}));
+    assert!(text_of(&typo).contains("spawn"), "{}", text_of(&typo));
+
+    let made = s.tool("new_game", json!({"path": game_s, "genre": "platformer"}));
+    assert_eq!(made["isError"], false, "{}", text_of(&made));
+    assert!(game.exists());
+    let again = s.tool("new_game", json!({"path": game_s, "genre": "platformer"}));
+    assert_eq!(again["isError"], true);
+
+    let pt = s.tool("playtest", json!({"path": game_s, "runs": 3, "seconds": 60}));
+    assert_eq!(pt["isError"], false, "{}", text_of(&pt));
+    let report = &pt["structuredContent"];
+    assert_eq!(report["beatable"], true, "{}", text_of(&pt));
+    assert!(text_of(&pt).contains("wins"), "{}", text_of(&pt));
+
+    let steps = s.tool("run_steps", json!({"path": game_s, "inputs": "W90 WJ20 W60"}));
+    assert_eq!(steps["isError"], false, "{}", text_of(&steps));
+    assert!(text_of(&steps).contains("player"), "{}", text_of(&steps));
+    let bad = s.tool("run_steps", json!({"path": game_s, "inputs": "Q30"}));
+    assert_eq!(bad["isError"], true);
+    assert!(text_of(&bad).contains("unknown key"), "{}", text_of(&bad));
+
+    let broken = dir.join("broken.js");
+    std::fs::write(&broken, "g.world({ sky: \"day\" })\nconst p = g.spawn(\"capsul\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })\n").unwrap();
+    let ck = s.tool("check", json!({"path": broken.display().to_string()}));
+    let t = text_of(&ck);
+    assert!(t.contains("capsule"), "{t}");
+    assert!(t.contains("line 2") || t.contains(":2"), "{t}");
+
+    let missing = s.tool("check", json!({"path": dir.join("nope.js").display().to_string()}));
+    assert_eq!(missing["isError"], true);
+
+    if render {
+        let ck = s.tool("check", json!({"path": game_s}));
+        assert_eq!(ck["isError"], false, "{}", text_of(&ck));
+        assert_eq!(images(&ck), 1, "{}", text_of(&ck));
+        let shot = s.tool("screenshot", json!({"path": game_s, "at": 1.5, "angles": "all", "size": "640x360"}));
+        assert_eq!(shot["isError"], false, "{}", text_of(&shot));
+        assert_eq!(images(&shot), 1);
+        let p = shot["structuredContent"]["path"].as_str().unwrap().to_string();
+        assert!(std::fs::metadata(&p).unwrap().len() > 10_000);
+        let clip = s.tool("clip", json!({"path": game_s, "seconds": 1.5, "fps": 10}));
+        assert_eq!(clip["isError"], false, "{}", text_of(&clip));
+        assert_eq!(images(&clip), 1);
+        for f in clip["structuredContent"]["files"].as_array().unwrap() {
+            assert!(std::fs::metadata(f.as_str().unwrap()).unwrap().len() > 1000, "{f}");
+        }
+    }
+
+    let unknown = s.request("tools/call", json!({"name": "nope", "arguments": {}}));
+    assert_eq!(unknown["error"]["code"], -32602);
+    let m = s.request("no/such", json!({}));
+    assert_eq!(m["error"]["code"], -32601);
+    let parse = s.send_raw("{not json");
+    assert_eq!(parse["error"]["code"], -32700);
+    let batch = s.send_raw(&json!([{"jsonrpc": "2.0", "id": 900, "method": "ping"}, {"jsonrpc": "2.0", "id": 901, "method": "ping"}]).to_string());
+    assert_eq!(batch.as_array().map(|a| a.len()), Some(2), "{batch}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

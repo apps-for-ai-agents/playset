@@ -671,7 +671,7 @@ impl Core {
             let entry = if let Some(n) = pname {
                 let mut e2 = (*entry).clone();
                 for part in e2.parts.iter_mut() {
-                    part.name = n.clone();
+                    let _ = (&part, &n);
                 }
                 Rc::new(e2)
             } else {

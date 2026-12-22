@@ -11,6 +11,7 @@ pub struct Surface {
     pub lo: Vec2,
     pub hi: Vec2,
     pub top: f32,
+    pub bottom: f32,
     pub ent: u32,
 }
 
@@ -101,7 +102,7 @@ impl Nav {
             if (hi.x - lo.x) < 0.25 || (hi.z - lo.z) < 0.25 {
                 continue;
             }
-            let s = Surface { lo: Vec2::new(lo.x, lo.z), hi: Vec2::new(hi.x, hi.z), top: hi.y, ent: *id };
+            let s = Surface { lo: Vec2::new(lo.x, lo.z), hi: Vec2::new(hi.x, hi.z), top: hi.y, bottom: lo.y, ent: *id };
             let covered = statics.iter().any(|(l2, h2, id2)| {
                 id2 != id && l2.y <= hi.y + 0.05 && h2.y > hi.y + 0.05 && l2.y < hi.y + body && l2.x <= lo.x && h2.x >= hi.x && l2.z <= lo.z && h2.z >= hi.z
             });
@@ -229,7 +230,11 @@ impl Nav {
         }
         let bottom = target.y - half.y;
         let top = target.y + half.y;
-        top >= sf.top - 0.05 && bottom <= sf.top + caps.touch_height() + 0.05
+        if !(top >= sf.top - 0.05 && bottom <= sf.top + caps.touch_height() + 0.05) {
+            return false;
+        }
+        let xz = Vec2::new(target.x, target.z);
+        !self.surfaces.iter().any(|o| o.bottom >= sf.top + 0.1 && o.top <= bottom + 0.05 && o.contains(xz, -0.05))
     }
 
     pub fn touch_set(&self, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> Vec<usize> {

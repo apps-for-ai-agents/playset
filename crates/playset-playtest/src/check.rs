@@ -14,7 +14,7 @@ pub const API: &[&str] = &[
 ];
 
 pub const CONTROLLERS: &[&str] = &["platformer", "kart", "marble", "twinstick", "topdown", "flyer"];
-pub const AIS: &[&str] = &["chase", "patrol", "wander", "path", "turret", "racer", "flee"];
+pub const AIS: &[&str] = &["chase", "patrol", "wander", "path", "turret", "racer", "flee", "follow"];
 pub const SPAWN_OPTS: &[&str] = &[
     "at", "pos", "color", "colour", "scale", "size", "rot", "rotation", "yaw", "tag", "tags", "control", "ai", "body", "mass", "data", "speed", "jump",
     "health", "static", "sensor", "params", "target", "path", "range", "emissive", "shadow", "name", "friction", "bounce", "gravity", "label", "parent",
