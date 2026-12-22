@@ -187,8 +187,8 @@ function dist(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 }
 
-async function grabCanvas(page) {
-  await page.evaluate(() => { globalThis.__playset.grabbed = null; globalThis.__playset.grab = true })
+async function grabCanvas(page, type) {
+  await page.evaluate((t) => { globalThis.__playset.grabbed = null; globalThis.__playset.grabType = t || 'image/png'; globalThis.__playset.grab = true }, type)
   try {
     await page.waitForFunction(() => globalThis.__playset.grabbed, null, { timeout: 5000 })
   } catch (e) {
@@ -234,13 +234,14 @@ async function covers(o) {
     await page.waitForFunction(() => globalThis.__playset && ['title', 'error'].includes(globalThis.__playset.state), null, { timeout: 120000 })
     await page.click('#play').catch(() => {})
     await page.waitForTimeout(4000)
-    const url = await grabCanvas(page)
-    if (url.startsWith('data:image/png;base64,')) fs.writeFileSync(path.join(d, 'cover.png'), Buffer.from(url.slice(22), 'base64'))
+    const url = await grabCanvas(page, 'image/jpeg')
+    for (const ext of ['png', 'jpg', 'jpeg', 'webp']) fs.rmSync(path.join(d, 'cover.' + ext), { force: true })
+    if (url.startsWith('data:image/jpeg;base64,')) fs.writeFileSync(path.join(d, 'cover.jpg'), Buffer.from(url.slice(23), 'base64'))
     else {
       await page.evaluate(() => { for (const id of ['corner', 'hud-hint', 'touch']) { const el = document.getElementById(id); if (el) el.hidden = true } })
       await page.screenshot({ path: path.join(d, 'cover.png') })
     }
-    console.log('cover ' + path.join(d, 'cover.png'))
+    console.log('cover ' + path.join(d, fs.existsSync(path.join(d, 'cover.jpg')) ? 'cover.jpg' : 'cover.png'))
     await context.close()
   }
   await browser.close()

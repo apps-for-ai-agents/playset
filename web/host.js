@@ -604,7 +604,7 @@
     P.renderMs = P.renderMs * 0.95 + (performance.now() - t1) * 0.05
     if (P.grab) {
       P.grab = false
-      try { P.grabbed = canvas.toDataURL('image/png') } catch (e) { P.grabbed = 'error: ' + message(e) }
+      try { P.grabbed = canvas.toDataURL(P.grabType || 'image/png', 0.86) } catch (e) { P.grabbed = 'error: ' + message(e) }
     }
     P.frames++
     if ((P.frames & 15) === 0) P.gameState = rt.state()
