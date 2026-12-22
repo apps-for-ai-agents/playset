@@ -9,6 +9,7 @@ playset-scene = { workspace = true }
 playset-physics = { workspace = true }
 playset-mesh = { workspace = true }
 playset-fx = { workspace = true }
+playset-audio = { workspace = true }
 glam = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
