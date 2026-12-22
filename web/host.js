@@ -487,6 +487,8 @@
   function enableTouch() {
     if (touch.on || P.state !== 'playing') return
     touch.on = true
+    $('corner').classList.add('touch')
+    $('corner').classList.remove('idle')
     setupTouch(controls || {})
     $('touch').hidden = false
     $('hud-hint').hidden = true
