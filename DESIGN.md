@@ -1428,7 +1428,25 @@ less than 0.8 s ahead, or shorten the gap.
   chase camera behind a plane climbing over a ridge shows only sky for a moment, which is ordinary
   flight (flyer_rings flagged 21 of 28 runs before).
 - Explorer: random held directions and buttons biased toward the least visited cells; finds
-  crashes, NaNs, stuck spots and falls out of the world.
+  crashes, NaNs, stuck spots and falls out of the world. When the camera follows the player it
+  also plays like a first-timer: a quarter of its choices walk back toward the camera (S for
+  0.6-2 s, then S+A or S+D for 0.8-2.5 s), and three in ten pick the nearest unvisited obstacle
+  within 20 m (a static at least 0.5 m tall and 0.6 m across) and walk one lap around it,
+  hugging it 0.25 m off its box, giving up after 14 s or 2.5 s without moving 1 m. Those are the
+  moves that put a follow camera into walls and hair; the main bots walk forward and never do
+  them. In games without a follow camera it makes the same random draws as before.
+- Camera probe (every 0.1 s in every run, and in check's walks): the eye is inside a solid when a
+  0.1 m sphere (the near plane) at the eye overlaps any visible non-sensor collider other than the
+  player's own (static, moving or dynamic), or terrain; it is too close when a follow, chase or
+  top-down camera on the player is within 1.2 m of the point the camera arm pivots on (the
+  player's head). The camera arm pulls the eye in toward that point when a solid at least 2.2 m
+  across blocks the view, down to 0.25 m, and the frame is then the player's hair: in
+  lantern-village 16 of 28 runs had it (0.4 m from the head) walking past houses and the market
+  stall, and the twin-stick starter's explorer pressed into an arena corner looked at the top of
+  the robot's head for 23 s. Each stretch of 0.3 s or more becomes `camera_inside` with the
+  position, the distance, whether the arm was pulled in, and the keys held, as "S for 1.9 s,
+  then S+A for 0.3 s". Check walks S, A, D, W, S+A and S+D from the start (six loads; lanterns
+  check 1.8 s). Golden: `camera_head.js`, a wall just behind a hero whose camera does not turn.
 - Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.
 
 The main bot is chosen from the player's controller; `--bot` overrides it.
@@ -1484,13 +1502,20 @@ under 1/14), playset check gives the camera fix`.
 
 Shots render one `Frame` offscreen after N steps driven by a bot or given inputs; `--angle`
 replaces the game camera by a framing computed from the scene bounds (top, side, front, three
-quarter, or several at once). Clips capture every few steps; the GIF encoder builds one global
-palette for the whole clip (median cut over pixels sampled from all frames, then a few k-means
-passes in a perceptual colour space), maps pixels through a 32x32x32 cache with ordered
-dithering (stable between frames, unlike error diffusion), and writes only the changed rectangle
-of each frame, with unchanged pixels transparent. MP4 goes through `ffmpeg` when it exists, with
-the game's audio rendered offline by `playset-audio` into a WAV. Every clip also writes a contact
-sheet PNG (3x2 frames with timestamps), because agents see images, not video.
+quarter, or several at once). Clips capture every few steps. The GIF gives every frame its own
+255-colour palette, built only from the pixels that frame changes (median cut, then a few k-means
+passes in a perceptual colour space), and maps them through a 64x64x64 cache with half-strength
+ordered dithering (stable between frames, unlike error diffusion). A pixel is rewritten when a channel moved more than 3 levels from the
+value last written; otherwise it stays transparent and the frame only covers the changed
+rectangle. Small drifts left faint copies of faded banners, so each frame also rewrites one band
+of 8-pixel rows exactly, and every pixel is refreshed once every 15 frames. Above 3 MB the
+encoder raises the threshold to 8 and 14 levels, then keeps every second frame, then scales the
+frames down, and the clip summary says which. Canyon-flyer at 640x360 and 15 fps: 9.1 MB for
+8 s before, 2.9 MB now, 3.6 levels mean difference from an MP4 of the same frames. The contact
+sheet is cut from the raw frames, never from the GIF, so colours on it are what `shot` shows. MP4
+goes through `ffmpeg` when it exists, with the game's audio rendered offline by `playset-audio`
+into a WAV. Every clip also writes a contact sheet PNG (3x2 frames with timestamps), because
+agents see images, not video.
 
 #### MCP
 

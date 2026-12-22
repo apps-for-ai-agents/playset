@@ -8,7 +8,7 @@ mod stats;
 mod wav;
 
 pub use font::{draw_text, label, label_size, label_with, text_height, text_width};
-pub use gif::{encode_gif, encode_gif_delays, encode_gif_fps};
+pub use gif::{encode_gif, encode_gif_capped, encode_gif_delays, encode_gif_fps, GifOut, GIF_CAP};
 pub use image::Image;
 pub use mp4::{ffmpeg_available, Mp4Writer};
 pub use png::{decode_png, encode_png};

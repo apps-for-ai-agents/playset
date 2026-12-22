@@ -242,3 +242,9 @@ fn sword_bot_swings_at_enemies() {
         assert_eq!(e.wins, e.runs, "{}", r.to_text());
     }
 }
+
+#[test]
+fn camera_pulled_into_the_head_is_reported() {
+    let r = race("camera_head.js");
+    assert!(r.findings.iter().any(|f| f.code == "camera_inside" && f.message.contains("player's head")), "{}", r.to_text());
+}

@@ -1,5 +1,5 @@
 use crate::drive::{angle_camera, parse_set, parse_size, Args, DriveOpts, Driver, View};
-use playset_playtest::media::{self, diff_fraction, encode_gif_fps, encode_wav, Image, Mp4Writer};
+use playset_playtest::media::{self, diff_fraction, encode_gif_capped, encode_wav, Image, Mp4Writer, GIF_CAP};
 use std::path::{Path, PathBuf};
 
 pub struct ClipOpts {
@@ -110,8 +110,11 @@ pub fn clip(path: &str, out: &Path, o: &ClipOpts) -> Result<Clip, String> {
             audio_note = ", no sound played".into();
         }
     } else {
-        let bytes = encode_gif_fps(&gif_frames, fps);
-        std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+        let g = encode_gif_capped(&gif_frames, fps, GIF_CAP);
+        if !g.note.is_empty() {
+            audio_note = format!("; kept under {} MB: {}", GIF_CAP >> 20, g.note);
+        }
+        std::fs::write(out, g.bytes).map_err(|e| format!("{}: {e}", out.display()))?;
     }
     files.push(out.display().to_string());
     let title = format!("{}  bot {}  {} frames at {} fps", d.loader.file_name(), d.bot_name, n, fps);

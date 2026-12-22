@@ -96,8 +96,13 @@ pub enum Event {
 pub struct CamProbe {
     pub eye: Vec3,
     pub inside: Option<String>,
+    pub close: Option<f32>,
+    pub pulled: bool,
     pub sky: bool,
 }
+
+pub const CAM_CLOSE_M: f32 = 1.2;
+const CAM_NEAR_M: f32 = 0.1;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RacerObs {
@@ -432,13 +437,25 @@ pub fn camera_probe(c: &playset_core::Core) -> CamProbe {
     let cam = c.last_camera;
     let eye = Vec3::from(cam.eye);
     let mut inside = None;
-    for b in c.physics.overlap_sphere(eye, 0.05) {
-        if c.physics.kind(b) == Some(playset_physics::BodyKind::Static) {
-            let name = c.physics.user(b).and_then(|u| c.store.get(playset_core::world::EntityId(u as u32))).map(|e| e.prefab.clone()).unwrap_or_else(|| "a solid".into());
-            inside = Some(name);
-            break;
+    let me = c.player_id().and_then(|id| c.store.get(id));
+    let mine = me.and_then(|e| e.body_id);
+    for b in c.physics.overlap_shape(&playset_physics::Shape::Sphere { radius: CAM_NEAR_M }, eye, glam::Quat::IDENTITY, u32::MAX, false) {
+        if Some(b) == mine || c.physics.kind(b) == Some(playset_physics::BodyKind::Sensor) {
+            continue;
         }
+        let ent = c.physics.user(b).and_then(|u| c.store.get(playset_core::world::EntityId(u as u32)));
+        if ent.is_some_and(|e| !e.visible) {
+            continue;
+        }
+        inside = Some(ent.map(|e| e.prefab.clone()).unwrap_or_else(|| "a solid".into()));
+        break;
     }
+    let follows = matches!(c.cam.kind, playset_core::camera::RigKind::Follow | playset_core::camera::RigKind::Chase | playset_core::camera::RigKind::TopDown) && c.cam.target.is_some() && c.cam.target == c.player_id();
+    let close = me.filter(|_| follows).and_then(|e| {
+        let head = e.pos + Vec3::Y * ((e.half.y * e.scale.y).max(0.3) * 1.5).clamp(0.4, 1.6);
+        let d = (eye - head).length();
+        (d < CAM_CLOSE_M).then_some(d)
+    });
     if inside.is_none() && c.terrain_height(eye.x, eye.z).is_some_and(|h| h > eye.y + 0.05) {
         inside = Some("terrain".into());
     }
@@ -461,7 +478,8 @@ pub fn camera_probe(c: &playset_core::Core) -> CamProbe {
             }
         }
     }
-    CamProbe { eye, inside, sky: !hit }
+    let pulled = (c.cam.out_eye - c.cam.eye).length() > 0.05;
+    CamProbe { eye, inside, close, pulled, sky: !hit }
 }
 
 pub fn observe_game(game: &playset_script::Game) -> Obs {

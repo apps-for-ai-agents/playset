@@ -131,6 +131,64 @@ pub struct CamIssue {
     pub eye: Vec3,
     pub player: Vec3,
     pub what: String,
+    #[serde(default)]
+    pub keys: String,
+    #[serde(default)]
+    pub dist: f32,
+}
+
+pub fn keys_of(i: &Input) -> String {
+    let [x, y] = i.move_dir;
+    let mut k: Vec<&str> = Vec::new();
+    if y > 0.35 {
+        k.push("W");
+    }
+    if y < -0.35 {
+        k.push("S");
+    }
+    if x < -0.35 {
+        k.push("A");
+    }
+    if x > 0.35 {
+        k.push("D");
+    }
+    if i.jump {
+        k.push("Space");
+    }
+    if k.is_empty() {
+        "no keys".into()
+    } else {
+        k.join("+")
+    }
+}
+
+#[derive(Default)]
+pub struct KeyLog {
+    cur: String,
+    since: f32,
+    prev: Option<(String, f32)>,
+}
+
+impl KeyLog {
+    pub fn see(&mut self, i: &Input, now: f32) {
+        let k = keys_of(i);
+        if k != self.cur {
+            if now - self.since >= 0.25 && !self.cur.is_empty() {
+                self.prev = Some((self.cur.clone(), now - self.since));
+            }
+            self.cur = k;
+            self.since = now;
+        }
+    }
+
+    pub fn text(&self, now: f32) -> String {
+        let t = now - self.since;
+        match &self.prev {
+            Some((p, d)) if t < 0.15 => format!("after {p} for {d:.1} s, now {}", self.cur),
+            Some((p, d)) if t < 3.0 => format!("{p} for {d:.1} s, then {} for {t:.1} s", self.cur),
+            _ => format!("holding {} for {t:.1} s", self.cur),
+        }
+    }
 }
 
 pub fn bot_rng(seed: u64, skill: Skill, bot: BotKind) -> Rng {
@@ -175,10 +233,18 @@ impl Pilot {
 pub const CAM_MIN_S: f32 = 0.3;
 pub const LAUNCH_VY: f32 = 40.0;
 
-fn cam_track(slot: &mut Option<CamIssue>, on: bool, kind: &str, now: f32, eye: Vec3, player: Vec3, what: &str, out: &mut Vec<CamIssue>) {
+#[allow(clippy::too_many_arguments)]
+pub fn cam_track(slot: &mut Option<CamIssue>, on: bool, kind: &str, now: f32, eye: Vec3, player: Vec3, what: &str, keys: &dyn Fn() -> String, dist: f32, out: &mut Vec<CamIssue>) {
     match (on, slot.as_mut()) {
-        (true, None) => *slot = Some(CamIssue { kind: kind.into(), start: now, len: 0.0, eye, player, what: what.into() }),
-        (true, Some(s)) => s.len = now - s.start,
+        (true, None) => *slot = Some(CamIssue { kind: kind.into(), start: now, len: 0.0, eye, player, what: what.into(), keys: keys(), dist }),
+        (true, Some(s)) => {
+            s.len = now - s.start;
+            if dist < s.dist {
+                s.dist = dist;
+                s.eye = eye;
+                s.player = player;
+            }
+        }
         (false, Some(_)) => {
             if let Some(s) = slot.take() {
                 if s.len >= CAM_MIN_S && out.len() < 8 {
@@ -454,6 +520,8 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut cam_inside: Option<CamIssue> = None;
     let mut last_hit: Option<f32> = None;
     let mut cam_sky: Option<CamIssue> = None;
+    let mut cam_close: Option<CamIssue> = None;
+    let mut keylog = KeyLog::default();
     let track_len = world.track_length().max(1.0);
     let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
     for step in 0..max_steps {
@@ -486,6 +554,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             input = if spec.bot == BotKind::Pointer { raw } else { pilot.press(raw) };
         }
         let t0 = Instant::now();
+        keylog.see(&input, obs.time);
         let r = sim.step(&input);
         let us = t0.elapsed().as_secs_f64() * 1e6;
         total_us += us;
@@ -690,8 +759,10 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         if step % 6 == 0 {
             if let Some(p) = sim.camera_probe() {
                 let pp = obs.player_ent().map(|e| e.pos).unwrap_or(Vec3::ZERO);
-                cam_track(&mut cam_inside, p.inside.is_some(), "inside", now, p.eye, pp, p.inside.as_deref().unwrap_or(""), &mut res.camera);
-                cam_track(&mut cam_sky, p.sky && p.inside.is_none(), "sky", now, p.eye, pp, "", &mut res.camera);
+                let keys = || keylog.text(now);
+                cam_track(&mut cam_inside, p.inside.is_some(), "inside", now, p.eye, pp, p.inside.as_deref().unwrap_or(""), &keys, 0.0, &mut res.camera);
+                cam_track(&mut cam_close, p.close.is_some() && p.inside.is_none(), "close", now, p.eye, pp, if p.pulled { "pulled" } else { "" }, &keys, p.close.unwrap_or(0.0), &mut res.camera);
+                cam_track(&mut cam_sky, p.sky && p.inside.is_none(), "sky", now, p.eye, pp, "", &keys, 0.0, &mut res.camera);
             }
         }
         if step % 60 == 0 {
@@ -725,7 +796,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     if let Some(s) = stuck_open.take() {
         res.stuck.push(s);
     }
-    for s in [cam_inside.take(), cam_sky.take()].into_iter().flatten() {
+    for s in [cam_inside.take(), cam_close.take(), cam_sky.take()].into_iter().flatten() {
         if s.len >= CAM_MIN_S && res.camera.len() < 8 {
             res.camera.push(s);
         }
