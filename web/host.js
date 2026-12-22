@@ -229,6 +229,8 @@
   const PAD_LABEL = { move: ['L stick'], jump: ['A'], fire: ['X', 'RT'], action: ['B'], alt: ['LB', 'RB'] }
   const KART_PAD_LABEL = { move: ['RT', 'LT', 'L stick'], jump: ['A'], fire: ['X'], action: ['B'], alt: ['RB'] }
   let padMode = false
+  const coarse = !!(globalThis.matchMedia && matchMedia('(pointer: coarse)').matches)
+  const embedded = (() => { try { return window.self !== window.top } catch (e) { return true } })()
 
   function showHints() {
     for (const id of ['title-hint', 'play-hint']) {
@@ -253,7 +255,33 @@
     return c
   }
 
+  function touchHint(c) {
+    const frag = document.createDocumentFragment()
+    if (c.move) {
+      const span = document.createElement('span')
+      const kb = document.createElement('kbd')
+      kb.textContent = 'Drag left side'
+      span.appendChild(kb)
+      span.appendChild(document.createTextNode(' ' + c.move))
+      frag.appendChild(span)
+    }
+    const names = ['jump', 'fire', 'action', 'alt'].filter((k) => c[k])
+    if (names.length) {
+      const span = document.createElement('span')
+      names.forEach((k) => {
+        const kb = document.createElement('kbd')
+        kb.className = 'tap'
+        kb.textContent = c[k]
+        span.appendChild(kb)
+      })
+      span.appendChild(document.createTextNode(' buttons'))
+      frag.appendChild(span)
+    }
+    return frag
+  }
+
   function hintHtml(c, pad) {
+    if (coarse && !pad) return touchHint(c)
     const frag = document.createDocumentFragment()
     for (const k of PAD_ORDER) {
       if (!c[k]) continue
@@ -280,6 +308,9 @@
   }
 
   const down = new Set()
+  const held = new Map()
+  const latch = (k) => held.set(k, performance.now() + 50)
+  const tapped = (k) => (held.get(k) || 0) > performance.now()
   const axes = new Float32Array(14)
   const mouse = { x: 0.5, y: 0.5, valid: false, left: false, right: false }
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
@@ -291,9 +322,15 @@
     if (GAME_KEYS.has(e.code)) e.preventDefault()
     if (e.code === 'KeyM' && !e.repeat) toggleMute()
     down.add(e.code)
+    if (!e.repeat) latch(e.code)
   })
   addEventListener('keyup', (e) => { down.delete(e.code) })
-  addEventListener('blur', () => { down.clear(); mouse.left = mouse.right = false; touch.btn.clear() })
+  addEventListener('blur', () => {
+    down.clear()
+    mouse.left = mouse.right = false
+    touch.btn.clear()
+    if (embedded && !touch.on && P.state === 'playing') setPaused(true, 'Click to play')
+  })
 
   function pointerPos(e) {
     const r = canvas.getBoundingClientRect()
@@ -309,8 +346,8 @@
     if (e.pointerType === 'touch') return
     canvas.focus()
     pointerPos(e)
-    if (e.button === 0) mouse.left = true
-    if (e.button === 2) mouse.right = true
+    if (e.button === 0) { mouse.left = true; latch('mouse0') }
+    if (e.button === 2) { mouse.right = true; latch('mouse2') }
     if (controls && controls.look === 'mouse' && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
       try { canvas.requestPointerLock() } catch (err) {}
     }
@@ -336,12 +373,12 @@
   function dead0(v, z) { return Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z) }
 
   function pollInput() {
-    const k = (c) => (down.has(c) ? 1 : 0)
+    const k = (c) => (down.has(c) || tapped(c) ? 1 : 0)
     let mx = Math.max(k('KeyD'), k('ArrowRight')) - Math.max(k('KeyA'), k('ArrowLeft'))
     let my = Math.max(k('KeyW'), k('ArrowUp')) - Math.max(k('KeyS'), k('ArrowDown'))
     let ax = 0, ay = 0, aimOn = false
-    let jump = down.has('Space'), fire = down.has('KeyF') || mouse.left, action = down.has('KeyE')
-    let alt = down.has('ShiftLeft') || down.has('ShiftRight') || mouse.right
+    let jump = !!k('Space'), fire = !!k('KeyF') || mouse.left || tapped('mouse0'), action = !!k('KeyE')
+    let alt = !!k('ShiftLeft') || !!k('ShiftRight') || mouse.right || tapped('mouse2')
     let pause = down.has('Escape') || down.has('KeyP')
     const pads = navigator.getGamepads ? navigator.getGamepads() : []
     for (const gp of pads) {
@@ -383,10 +420,11 @@
         mx = dx * s
         my = -dy * s
       }
-      jump = jump || touch.btn.has('jump')
-      fire = fire || touch.btn.has('fire')
-      action = action || touch.btn.has('action')
-      alt = alt || touch.btn.has('alt')
+      const tb = (n) => touch.btn.has(n) || tapped('touch-' + n)
+      jump = jump || tb('jump')
+      fire = fire || tb('fire')
+      action = action || tb('action')
+      alt = alt || tb('alt')
     }
     axes[0] = mx; axes[1] = my; axes[2] = ax; axes[3] = ay; axes[4] = aimOn ? 1 : 0
     axes[5] = jump ? 1 : 0; axes[6] = fire ? 1 : 0; axes[7] = action ? 1 : 0; axes[8] = alt ? 1 : 0; axes[9] = pause ? 1 : 0
@@ -410,7 +448,7 @@
       b.type = 'button'
       b.textContent = c[k]
       if (cls) b.className = cls
-      const on = (e) => { e.preventDefault(); touch.btn.add(k); b.classList.add('down') }
+      const on = (e) => { e.preventDefault(); touch.btn.add(k); latch('touch-' + k); b.classList.add('down') }
       const off = (e) => { e.preventDefault(); touch.btn.delete(k); b.classList.remove('down') }
       b.addEventListener('pointerdown', on)
       b.addEventListener('pointerup', off)
@@ -418,8 +456,12 @@
       b.addEventListener('pointerleave', off)
       btns.appendChild(b)
     }
+    stick.classList.add('ghost')
+    stick.style.left = Math.round(innerWidth * 0.18) + 'px'
+    stick.style.top = Math.round(innerHeight * 0.68) + 'px'
     zone.addEventListener('pointerdown', (e) => {
       if (touch.id >= 0) return
+      stick.classList.remove('ghost')
       touch.id = e.pointerId
       touch.ox = touch.x = e.clientX
       touch.oy = touch.y = e.clientY
@@ -450,6 +492,8 @@
   function enableTouch() {
     if (touch.on || P.state !== 'playing') return
     touch.on = true
+    $('corner').classList.add('touch')
+    $('corner').classList.remove('idle')
     setupTouch(controls || {})
     $('touch').hidden = false
     $('hud-hint').hidden = true
@@ -633,11 +677,20 @@
     startAudio()
     if (controls && controls.look === 'mouse' && canvas.requestPointerLock) { try { canvas.requestPointerLock() } catch (e) {} }
     canvas.focus()
-    if (globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) enableTouch()
+    if (coarse) enableTouch()
+    else armIdle()
     last = performance.now()
     acc = 0
     raf = requestAnimationFrame(loop)
   }
+
+  let idleTimer = 0
+  function armIdle() {
+    $('corner').classList.remove('idle')
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => { if (P.state === 'playing' && !touch.on) $('corner').classList.add('idle') }, 2500)
+  }
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && P.state === 'playing') armIdle() }, { passive: true })
 
   $('title-card').addEventListener('click', play)
   $('b-mute').addEventListener('click', toggleMute)
@@ -645,7 +698,7 @@
     if (document.fullscreenElement) document.exitFullscreen()
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {})
   })
-  if (!document.documentElement.requestFullscreen) $('b-full').hidden = true
+  if (!document.documentElement.requestFullscreen || document.fullscreenEnabled === false) $('b-full').hidden = true
   $('err-reload').addEventListener('click', () => location.reload())
   $('err-copy').addEventListener('click', () => {
     const t = $('err-kind').textContent + ': ' + $('err-msg').textContent + '\n' + $('err-where').textContent
@@ -683,7 +736,7 @@
     $('game-title').textContent = title
     controls = readControls()
     showHints()
-    if (globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) $('play-label').textContent = 'Tap to play'
+    if (coarse) $('play-label').textContent = 'Tap to play'
     fit()
     rt.render()
     requestAnimationFrame(() => {

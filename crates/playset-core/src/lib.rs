@@ -147,7 +147,7 @@ pub fn env_preset(name: &str) -> Option<Environment> {
     match name {
         "golden" | "golden_hour" | "goldenhour" | "afternoon" => {
             let base = playset_scene::presets::environment("day")?;
-            let d = Vec3::new(-0.62, -0.34, -0.48).normalize();
+            let d = Vec3::new(-0.551, -0.276, -0.787).normalize();
             Some(Environment {
                 sky_zenith: hex_lin(0x4a7fc8),
                 sky_horizon: hex_lin(0xf4d3a6),
@@ -160,6 +160,61 @@ pub fn env_preset(name: &str) -> Option<Environment> {
                 fog_density: 0.0045,
                 bloom: 0.32,
                 saturation: 1.0,
+                contrast: 1.08,
+                shadow_distance: 110.0,
+                ..base
+            })
+        }
+        "day" | "noon" | "morning" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(-0.467, -0.358, -0.809).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x3a78d0),
+                sky_horizon: hex_lin(0xf3e1bd),
+                ground: hex_lin(0x6b8a45),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xffdcae),
+                sun_intensity: 3.7,
+                ambient: 0.5,
+                fog_color: hex_lin(0xe8dcc8),
+                saturation: 1.02,
+                contrast: 1.08,
+                shadow_distance: 90.0,
+                ..base
+            })
+        }
+        "overcast" | "cloudy" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(-0.415, -0.559, -0.718).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x6f94c4),
+                sky_horizon: hex_lin(0xe2e1da),
+                ground: hex_lin(0x6b8a45),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xfff0dc),
+                sun_intensity: 2.5,
+                ambient: 0.72,
+                fog_color: hex_lin(0xdcdfdc),
+                fog_density: 0.008,
+                clouds: 0.85,
+                contrast: 1.06,
+                ..base
+            })
+        }
+        "dawn" | "sunrise" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(0.621, -0.259, -0.740).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x5a77c6),
+                sky_horizon: hex_lin(0xf7c8ae),
+                ground: hex_lin(0x6b8448),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xffc79c),
+                sun_intensity: 3.5,
+                ambient: 0.5,
+                fog_color: hex_lin(0xf0d0c0),
+                fog_density: 0.0045,
+                bloom: 0.34,
                 contrast: 1.08,
                 shadow_distance: 110.0,
                 ..base
@@ -265,6 +320,7 @@ pub struct Core {
     pub ended_at: f32,
     pub error_text: Option<String>,
     pub fade_a: f32,
+    pub fade_in: f32,
     pub countdown: Option<f32>,
     pub timer_shown: bool,
     pub lives_touched: bool,
@@ -284,6 +340,7 @@ pub struct Core {
     pub ground: Option<EntityId>,
     pub ground_size: f32,
     pub backdrop_ids: Vec<EntityId>,
+    pub auto_decor: bool,
     pub begun: bool,
     pub lap_state: track::LapState,
     pub laps_to_win: Option<u32>,
@@ -316,7 +373,7 @@ impl Core {
             cam: CamRig::default(),
             last_camera: Camera::default(),
             viewport: [1280.0, 720.0],
-            env: Environment::default(),
+            env: env_preset("golden").unwrap_or_default(),
             fx: playset_fx::Fx::new(opts.seed ^ 0xf00d),
             audio: Vec::new(),
             muted_sfx: false,
@@ -359,6 +416,7 @@ impl Core {
             ended_at: 0.0,
             error_text: None,
             fade_a: 0.0,
+            fade_in: 0.0,
             countdown: None,
             timer_shown: false,
             lives_touched: false,
@@ -378,6 +436,7 @@ impl Core {
             ground: None,
             ground_size: 240.0,
             backdrop_ids: Vec::new(),
+            auto_decor: true,
             begun: false,
             lap_state: track::LapState::default(),
             laps_to_win: None,
@@ -501,6 +560,11 @@ impl Core {
             }
             self.kill_y = Some(if lo == f32::MAX { -30.0 } else { lo - 12.0 });
         }
+        if self.auto_decor {
+            if let Err(e) = self.dress_play_space() {
+                self.warn(None, format!("auto decor: {e}"));
+            }
+        }
         self.auto_camera();
         self.last_camera = self.update_camera(0.0);
     }
@@ -611,10 +675,18 @@ impl Core {
             self.check_falls();
             if let Some(t) = self.respawn_timer.as_mut() {
                 *t -= dt;
-                if *t <= 0.0 {
+                let left = *t;
+                if left <= 0.0 {
                     self.respawn_timer = None;
                     self.respawn_player();
+                    self.fade_in = 0.4;
+                    self.fade_a = 1.0;
+                } else if left < 0.3 {
+                    self.fade_a = 1.0 - left / 0.3;
                 }
+            } else if self.fade_in > 0.0 {
+                self.fade_in = (self.fade_in - dt).max(0.0);
+                self.fade_a = self.fade_in / 0.4;
             }
             self.fx.update(dt);
         }
@@ -762,13 +834,25 @@ impl Core {
             return;
         }
         let ky = self.kill_y.unwrap_or(-30.0);
-        let fallen: Vec<EntityId> = self.store.iter().filter(|e| !e.dead && e.pos.y < ky && (e.ctrl.is_some() || e.body == BodyMode::Dynamic || e.projectile.is_some())).map(|e| e.id).collect();
+        let mut fallen: Vec<EntityId> = self.store.iter().filter(|e| !e.dead && e.pos.y < ky && (e.ctrl.is_some() || e.body == BodyMode::Dynamic || e.projectile.is_some())).map(|e| e.id).collect();
+        if let Some(pid) = self.player_id() {
+            if !fallen.contains(&pid) && self.cam.target == Some(pid) && self.store.get(pid).is_some_and(|e| !e.dead && e.ctrl.is_some() && !e.ctrl_state.grounded && e.vel.y < -4.0 && e.pos.y < self.cam.stand_y - 14.0) {
+                let p = self.store.get(pid).map(|e| e.pos).unwrap_or_default();
+                let excl = self.store.get(pid).and_then(|e| e.body_id);
+                if self.physics.raycast(p, Vec3::NEG_Y, 200.0, excl).is_none() {
+                    fallen.push(pid);
+                }
+            }
+        }
         let ptag = self.tag_ix.get("player").copied();
         for id in fallen {
             let is_player = ptag.map(|t| self.store.get(id).map(|e| e.tags.contains(&t)).unwrap_or(false)).unwrap_or(false);
             if is_player {
                 self.push_game_event("fell", Some(id), None, ky as f64, "");
                 self.die(id);
+                if self.respawn_timer.is_some() {
+                    self.respawn_timer = Some(0.55);
+                }
             } else {
                 self.destroy(id);
             }

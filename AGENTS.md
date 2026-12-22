@@ -46,15 +46,16 @@ playset shot game.js         # render a screenshot without a window
 
 ```js
 g.world({ sky: "sunset", ground: "grass", fog: 0.5 })
-g.world({ sky: "night", ground: false })             // no ground: platforms over the void
+g.world({ ground: false })                            // sky islands: haze and a sea of clouds below, no hacks needed
 g.world({ ground: "sand", backdrop: "desert", water: 0.2 })
 g.world({ gravity: 12, killY: -20 })                  // lower gravity, fall limit
 ```
 
 | option | meaning |
 |---|---|
-| `sky` | `day`, `sunset`, `night`, `overcast`, `desert`, `snow`, `space`, `dawn`, `cave` |
+| `sky` | `golden` (default: low warm sun, long shadows), `day`, `sunset`, `night`, `overcast`, `desert`, `snow`, `space`, `dawn`, `cave` |
 | `ground` | a colour name (`"grass"`, `"sand"`, `"snow"`), `true` (sky default) or `false`; `groundSize` (240) |
+| `decor` | `true` (default): at load the play space is dressed with grass, flowers, bushes, rocks and trees around it (low cover inside, trees further out); skipped when the game calls `g.scatter` itself; `false` turns it off |
 | `terrain` | `"island"` (land with beaches in the sea), `"hills"`; shaped ground with collision, tracks and scatter follow it |
 | `backdrop` | distant `"mountains"` (default with ground), `"hills"`, `"desert"`, `"snow"` or `false` |
 | `fog` | 0..1 amount, `fogColor` |
@@ -73,7 +74,7 @@ g.goal("Reach the top without touching lava")   // what winning means, shown and
 
 ```js
 const crate = g.spawn("crate", { at: [2, 0, 5] })
-const pad = g.spawn("block", { at: [0, 0, 10], size: [4, 0.5, 4], color: "slategray" })
+const pad = g.spawn("block", { at: [0, 0, 10], size: [4, 0.5, 4] })   // no colour: a grass-topped toy platform
 const lamp = g.spawn("lamp", { at: [3, 0, 3], light: { color: "orange", range: 10 } })
 const gem = g.spawn("gem", { at: [0, 1, 6], tag: "pickup", value: 5, spin: 90, bob: 0.2 })
 ```
@@ -93,7 +94,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 |---|---|
 | `at` | position; prefabs stand on their base (marble and ball: centre) |
 | `rot`, `scale`, `size` | yaw in degrees; `scale` multiplies the model; `size: [w, h, d]` is the size in metres for any prefab (`size: 3` makes the longest side 3 m) |
-| `color`, `emissive` | main colour; glow 0..3 |
+| `color`, `emissive` | main colour; glow 0..3. Leave it out on level blocks to get grass-topped toy platforms; `"stone"` and `"slate"` are light toy stone tones |
 | `tag` / `tags` | `"enemy"` or `["enemy", "flying"]` |
 | `body` | `"static"`, `"dynamic"`, `"kinematic"`, `"sensor"`, `"none"` (chosen for you, see below) |
 | `mass`, `bounce`, `friction`, `gravity`, `damping`, `lockRotation`, `ccd`, `vel` | physics |
@@ -150,7 +151,7 @@ g.race({ laps: 3, rivals: 5, music: "racing" })   // your kart + 5 AI karts, cou
 g.scatter(["palm", "tree", "rock"], { count: 200 })
 ```
 
-`g.race` options: `laps` (3), `rivals` (5), `kart` (prefab), `color`, `colors`, `skill`
+`g.race` options: `laps` (3), `rivals` (5), `kart` (prefab), `color`, `colors`, `scrape` (speed lost per second on the barriers, 0.28), `skill`
 (`[min, max]`, 0..1), `countdown` (3), `win` (finish at this place or better to win, 1), `grid`
 (player slot, default last), `music`. It spawns the karts on the grid (unless you already spawned
 a `player`), freezes them until GO, counts laps and positions for everyone, shows lap, lap time,
@@ -159,7 +160,9 @@ sparks, boost flames, engine and skid sounds, and ends with a win or lose card t
 place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
 
 `g.track` shapes: `oval`, `circle`, `figure8`, `bean`, `square`, `island`, or `points: [[x, z], ...]`.
-Options `size`, `width`, `color`, `walls`, `wallColor`, `closed`, `y`. Returns `{ grid, start,
+By default a track is 9.5 m wide with low barriers, a dirt verge and dense roadside decoration
+(`decor: false` turns it off, `decor: 2` doubles it). On land (`terrain`) the sky defaults to `golden`.
+Options `size`, `width`, `color`, `walls`, `wallColor`, `closed`, `y`, `decor`, `verge`, `vergeColor`. Returns `{ grid, start,
 yaw, length, points }`; `grid` holds 8 starting slots.
 
 ## Controllers
@@ -296,18 +299,23 @@ Properties: `pos`, `x`, `y`, `z`, `move` (relative), `scale`, `rot`, `spin`, `co
 ## Camera
 
 ```js
-g.camera.follow(hero, { distance: 8, height: 3.5 })   // third person, default for walkers
+g.camera.follow(hero)                                 // third person, default for walkers
 g.camera.chase(kart)                                  // behind a vehicle, FOV kick at speed
 g.camera.orbit(castle, { distance: 30, speed: 10 })
-g.camera.topdown(hero, { height: 18 })
+g.camera.topdown(hero)
 g.camera.side(hero)                                   // 2.5D side view
 g.camera.fixed([0, 10, -15], [0, 0, 0])
 g.camera.shake(0.5)
 g.camera.yaw; g.camera.mode
 ```
 
-Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn` (auto turn behind movement),
-`yaw`. The camera avoids walls and follows the player by default.
+You usually need no camera line at all: the player's controller picks the rig and framing. Omit
+`distance` and `height` unless you need them; the defaults are tuned per controller and far
+values make the player tiny. Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn`
+(auto turn behind movement), `yaw`. The camera works like a spring arm: it pulls in in front of
+level geometry (it sees through trees, plants, pickups and small props), never drops below the
+player's feet, and holds still and looks down when the player falls off the world; the player
+respawns behind a short fade.
 
 ## Juice, effects and sound
 

@@ -60,6 +60,10 @@ fn main() {
         if f % std::env::var("EVERY").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(60) == 0 && std::env::var("TRACE").is_ok() {
             let p = game.player();
             println!("t={:.1} place={:?} player={:?}", (f + 1) as f32 / 60.0, game.status().place, p.as_ref().map(|p| (p.pos, p.vel, p.grounded)));
+            if std::env::var("CAM").is_ok() {
+                let c = game.frame().camera;
+                println!("   cam eye {:?} target {:?} fov {:.1}", c.eye, c.target, c.fov_y.to_degrees());
+            }
             if std::env::var("TRACE").as_deref() == Ok("2") {
                 if let Some(p) = &p {
                     for e in game.observe().entities {

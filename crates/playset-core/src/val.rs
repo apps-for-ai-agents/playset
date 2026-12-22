@@ -139,6 +139,7 @@ impl Val {
     }
     pub fn color(&self) -> Option<[f32; 3]> {
         match self {
+            Val::Str(s) if TOY_PALETTE.iter().any(|(n, _)| n.eq_ignore_ascii_case(s)) => TOY_PALETTE.iter().find(|(n, _)| n.eq_ignore_ascii_case(s)).and_then(|(_, h)| parse_color(h)),
             Val::Str(s) => parse_color(s).or_else(|| {
                 let k: String = s.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').collect::<String>().to_ascii_lowercase();
                 CSS_COLORS.iter().find(|(n, _)| *n == k).and_then(|(_, h)| parse_color(&format!("#{h:06x}")))
@@ -333,6 +334,8 @@ impl<'a> Opts<'a> {
         Ok(())
     }
 }
+
+pub const TOY_PALETTE: &[(&str, &str)] = &[("stone", "#cdbfa6"), ("slate", "#9aa6b2"), ("grass", "#72a047"), ("rock", "#b3a794"), ("dirt", "#b08a5e")];
 
 pub const CSS_COLORS: &[(&str, u32)] = &[
     ("aliceblue", 0xf0f8ff), ("antiquewhite", 0xfaebd7), ("aqua", 0x00ffff), ("aquamarine", 0x7fffd4), ("azure", 0xf0ffff), ("beige", 0xf5f5dc),
