@@ -2,6 +2,7 @@ use crate::bots::BotKind;
 use crate::report::{Finding, Report};
 use crate::run::{run_one, Outcome, RunSpec};
 use crate::sim::{Body, LoadOpts, Loader, Obs};
+use glam::Vec3;
 use playset_scene::Input;
 use crate::skill::Skill;
 use crate::world::{fmt_v, World, GOAL};
@@ -128,9 +129,30 @@ fn unknown(kind: &str, name: &str, line: u32, known: &[&str]) -> Option<Finding>
     Some(f)
 }
 
+pub fn user_models(source: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    for raw in source.lines() {
+        let line = strip_comment(raw);
+        let mut from = 0;
+        while let Some(p) = line[from..].find(".model(") {
+            let at = from + p + 7;
+            if let Some(name) = string_arg(&line[at..]) {
+                if !v.contains(&name) {
+                    v.push(name);
+                }
+            }
+            from = at;
+        }
+    }
+    v
+}
+
 pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut seen: Vec<(String, String)> = Vec::new();
+    let models = user_models(source);
+    let mut prefabs = names.prefabs.clone();
+    prefabs.extend(models.iter().map(|m| m.as_str()));
     for (i, raw) in source.lines().enumerate() {
         let line = strip_comment(raw);
         let ln = i as u32 + 1;
@@ -142,7 +164,7 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
                 }
             }
         };
-        for (pat, kind, list) in [("g.spawn(", "prefab", &names.prefabs), ("g.sfx(", "sfx", &names.sfx), ("g.music(", "music", &names.music), ("g.fx(", "fx", &names.fx)] {
+        for (pat, kind, list) in [("g.spawn(", "prefab", &prefabs), ("g.sfx(", "sfx", &names.sfx), ("g.music(", "music", &names.music), ("g.fx(", "fx", &names.fx)] {
             let mut from = 0;
             while let Some(p) = line[from..].find(pat) {
                 let at = from + p + pat.len();
@@ -242,6 +264,76 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
     let d = (a.pos - b.pos).abs();
     let o = (a.half + b.half) - d;
     o.min_element()
+}
+
+pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for (key, name, dir) in [("S", "back toward the camera", [0.0, -1.0]), ("A", "left", [-1.0, 0.0]), ("D", "right", [1.0, 0.0]), ("W", "forward", [0.0, 1.0])] {
+        let Ok(mut sim) = loader.load(&LoadOpts { seed: 1, ..LoadOpts::default() }) else { return out };
+        let input = Input { move_dir: dir, ..Input::default() };
+        let steps = (secs * 60.0) as u32;
+        let mut open: [Option<(f32, f32, Vec3, Vec3, String)>; 2] = [None, None];
+        let mut found: Option<(usize, f32, f32, Vec3, Vec3, String)> = None;
+        let mut launched: Option<(f32, Vec3, f32)> = None;
+        for step in 0..steps {
+            if sim.step(&input).is_err() {
+                break;
+            }
+            if step % 6 != 0 {
+                continue;
+            }
+            let Some(p) = sim.camera_probe() else { return out };
+            let obs = sim.observe();
+            let now = obs.time;
+            let pp = obs.player_ent().map(|e| e.pos).unwrap_or(Vec3::ZERO);
+            if obs.player_ent().is_some_and(|e| e.vel.y > crate::run::LAUNCH_VY) && launched.is_none() {
+                launched = Some((now, pp, obs.player_ent().map(|e| e.vel.y).unwrap_or(0.0)));
+            }
+            for (k, on) in [(0usize, p.inside.is_some()), (1, p.sky && p.inside.is_none())] {
+                match (on, &mut open[k]) {
+                    (true, None) => open[k] = Some((now, now, pp, p.eye, p.inside.clone().unwrap_or_default())),
+                    (true, Some(o)) => o.1 = now,
+                    (false, Some(_)) => {
+                        let o = open[k].take().unwrap();
+                        if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
+                            found = Some((k, o.0, o.1, o.2, o.3, o.4));
+                        }
+                    }
+                    (false, None) => {}
+                }
+            }
+            if obs.won || obs.lost {
+                break;
+            }
+        }
+        for k in 0..2 {
+            if let Some(o) = open[k].take() {
+                if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
+                    found = Some((k, o.0, o.1, o.2, o.3, o.4));
+                }
+            }
+        }
+        if let Some((k, a, b, pp, eye, what)) = found {
+            let f = if k == 0 {
+                Finding::warning("camera_inside", format!("holding {key} ({name}) from the start puts the camera inside the {what} for {:.1} s from {:.1} s, so the frame is black: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
+                    .fix(format!("move the camera or the {what} so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player"))
+            } else if let Some((lt, lp, vy)) = launched.filter(|l| l.0 <= a + 0.5) {
+                Finding::warning("launched", format!("holding {key} ({name}) from the start, the player shoots up at {vy:.0} m/s at {lt:.1} s near {} and the camera then shows only sky; no jump is that fast, so a body pushed it out", fmt_v(lp)))
+                    .fix(format!("watch it with run_steps (inputs \"{key}180\"); this is usually an engine physics problem (an overlap pushed apart too hard), so report the game and the time"))
+                    .why(format!("only sky in view for {:.1} s from {:.1} s, player at {}", b - a, a, fmt_v(pp)))
+            } else {
+                Finding::warning("camera_sky", format!("holding {key} ({name}) from the start leaves only sky in view for {:.1} s from {:.1} s: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
+                    .fix("lose or respawn as soon as the player drops below the level, or keep the camera above the player looking down at the ground")
+            };
+            if !out.iter().any(|x: &Finding| x.code == f.code) {
+                out.push(f.at(pp));
+            }
+        }
+        if out.len() >= 2 {
+            break;
+        }
+    }
+    out
 }
 
 pub fn check_verdict(r: &Report) -> String {
@@ -364,7 +456,7 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     }
     drop(sim);
     findings.extend(camera_check(&later, &world));
-    if !world.has_player {
+    if !world.has_player && world.genre != crate::world::Genre::Pointer {
         findings.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller")
                 .fix("g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
@@ -380,6 +472,9 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
         let spec = RunSpec { index: i, bot: *bot, skill: Skill::Good, seed: 1 + i as u64, max_time: seconds, tunables: BTreeMap::new(), overrides: BTreeMap::new() };
         runs.push(run_one(loader, &world, &spec));
     }
+    if world.has_player && world.race_laps.is_none() {
+        findings.extend(walk_camera(loader, seconds.min(4.0)));
+    }
     let idle = &runs[0];
     if let Some((t, from, _)) = idle.fell {
         findings.push(Finding::error("falls_at_start", format!("standing still, the player falls out of the world after {:.1} s from {}: nothing holds it up", t, fmt_v(from))).at(from).fix("put a floor under the spawn point or spawn the player on top of one"));
@@ -389,7 +484,8 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let inp = crate::analyse::Input { world: &world, runs: &runs, main, source: loader.source(), label: &label };
     let (more, _, _) = crate::analyse::analyse(&inp);
     for f in more {
-        if matches!(f.code.as_str(), "script_error" | "nan" | "script_warning" | "fell_out" | "entity_leak" | "slow_step") {
+        let dup = f.code.starts_with("camera_") && findings.iter().any(|x| x.code == f.code);
+        if matches!(f.code.as_str(), "script_error" | "nan" | "script_warning" | "fell_out" | "entity_leak" | "slow_step" | "camera_inside" | "camera_sky" | "launched") && !dup {
             findings.push(f);
         }
     }

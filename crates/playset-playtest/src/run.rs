@@ -97,6 +97,38 @@ pub struct RunResult {
     pub falls: Vec<(f32, Vec3)>,
     #[serde(default)]
     pub boosts: u32,
+    #[serde(default)]
+    pub camera: Vec<CamIssue>,
+    #[serde(default)]
+    pub launch: Option<(f32, Vec3, f32, Option<f32>)>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CamIssue {
+    pub kind: String,
+    pub start: f32,
+    pub len: f32,
+    pub eye: Vec3,
+    pub player: Vec3,
+    pub what: String,
+}
+
+pub const CAM_MIN_S: f32 = 0.3;
+pub const LAUNCH_VY: f32 = 40.0;
+
+fn cam_track(slot: &mut Option<CamIssue>, on: bool, kind: &str, now: f32, eye: Vec3, player: Vec3, what: &str, out: &mut Vec<CamIssue>) {
+    match (on, slot.as_mut()) {
+        (true, None) => *slot = Some(CamIssue { kind: kind.into(), start: now, len: 0.0, eye, player, what: what.into() }),
+        (true, Some(s)) => s.len = now - s.start,
+        (false, Some(_)) => {
+            if let Some(s) = slot.take() {
+                if s.len >= CAM_MIN_S && out.len() < 8 {
+                    out.push(s);
+                }
+            }
+        }
+        (false, None) => {}
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -153,6 +185,8 @@ impl RunResult {
             frozen_time: 0.0,
             falls: Vec::new(),
             boosts: 0,
+            camera: Vec::new(),
+            launch: None,
         }
     }
     pub fn won(&self) -> bool {
@@ -348,6 +382,9 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut race_driver = RaceDriver::default();
     let boost_at = if world.genre == Genre::Kart { world.caps.as_ref().map(|c| c.top_speed * 1.08).filter(|t| *t > 1.0) } else { None };
     let mut boosting = false;
+    let mut cam_inside: Option<CamIssue> = None;
+    let mut last_hit: Option<f32> = None;
+    let mut cam_sky: Option<CamIssue> = None;
     let track_len = world.track_length().max(1.0);
     let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
     for step in 0..max_steps {
@@ -422,6 +459,11 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             last_place = Some(r.place);
         }
         for ev in &obs.events {
+            if let Event::Hit { target, .. } = ev {
+                if Some(*target) == obs.player {
+                    last_hit = Some(now);
+                }
+            }
             match ev {
                 Event::Score { .. } | Event::Hit { .. } | Event::Died { .. } | Event::Checkpoint { .. } | Event::Interact { .. } | Event::Lap { .. } => last_event_t = now,
                 Event::Destroyed { id } => {
@@ -478,6 +520,9 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 res.idle_time += dt;
             }
             res.player_top = res.player_top.max(hs);
+            if me.vel.y > LAUNCH_VY && res.launch.is_none() && world.genre != Genre::Flyer {
+                res.launch = Some((now, me.pos, me.vel.y, last_hit));
+            }
             if let Some(top) = boost_at {
                 if hs > top && !boosting {
                     res.boosts += 1;
@@ -545,6 +590,13 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 }
             }
         }
+        if step % 6 == 0 {
+            if let Some(p) = sim.camera_probe() {
+                let pp = obs.player_ent().map(|e| e.pos).unwrap_or(Vec3::ZERO);
+                cam_track(&mut cam_inside, p.inside.is_some(), "inside", now, p.eye, pp, p.inside.as_deref().unwrap_or(""), &mut res.camera);
+                cam_track(&mut cam_sky, p.sky && p.inside.is_none(), "sky", now, p.eye, pp, "", &mut res.camera);
+            }
+        }
         if step % 60 == 0 {
             res.total_counts.push(obs.entities.len() as u32);
             let mut by: BTreeMap<&str, u32> = BTreeMap::new();
@@ -575,6 +627,11 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     }
     if let Some(s) = stuck_open.take() {
         res.stuck.push(s);
+    }
+    for s in [cam_inside.take(), cam_sky.take()].into_iter().flatten() {
+        if s.len >= CAM_MIN_S && res.camera.len() < 8 {
+            res.camera.push(s);
+        }
     }
     if res.outcome == Outcome::Won {
         res.progress = res.progress.max(1.0);

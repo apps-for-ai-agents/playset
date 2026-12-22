@@ -60,11 +60,21 @@ pub fn clip(path: &str, out: &Path, o: &ClipOpts) -> Result<Clip, String> {
     let t0 = d.time();
     let cell_w = 480u32.min(w);
     let cell_h = (cell_w as f32 * h as f32 / w as f32).round() as u32;
+    let mut spans = Spans::default();
     for i in 0..n {
         d.run_to(t0 + i as f32 / fps);
         let base = d.frame().camera;
         let cam = angle_camera(&o.angle, &d, &base, w as f32 / h as f32)?;
         let img = view.capture(&mut d, cam);
+        let now = d.time();
+        let st = media::frame_stats(&img);
+        let blank = st.dark_fraction > 0.85 || st.p95 - st.p05 < 0.03;
+        let probe = if o.angle == "game" { playset_playtest::sim::Sim::camera_probe(&d.sim) } else { None };
+        let sky = probe.as_ref().is_some_and(|p| p.sky && p.inside.is_none()) && !blank;
+        let inside = probe.as_ref().and_then(|p| p.inside.clone());
+        let player = d.sim.game.player().map(|e| glam::Vec3::from(e.center));
+        spans.track(0, blank, now, player, inside.clone());
+        spans.track(1, sky, now, player, None);
         if let Some(p) = &prev {
             let f = diff_fraction(p, &img, 10);
             motion += f;
@@ -129,6 +139,11 @@ pub fn clip(path: &str, out: &Path, o: &ClipOpts) -> Result<Clip, String> {
         st.state.name(),
         st.score
     );
+    spans.close(t0 + seconds);
+    for line in spans.lines() {
+        summary.push('\n');
+        summary.push_str(&line);
+    }
     if avg < 0.002 {
         summary.push_str("\nthe picture barely moves: check that the camera follows the player and that the bot can move it (try --bot or g.bot)");
     }
@@ -136,6 +151,53 @@ pub fn clip(path: &str, out: &Path, o: &ClipOpts) -> Result<Clip, String> {
         summary.push_str(&format!("\nscript error during the clip: {e}"));
     }
     Ok(Clip { files, sheet, summary, error: d.error.clone() })
+}
+
+#[derive(Default)]
+struct Spans {
+    open: [Option<(f32, f32, Option<glam::Vec3>, Option<String>)>; 2],
+    done: Vec<(usize, f32, f32, Option<glam::Vec3>, Option<String>)>,
+}
+
+impl Spans {
+    fn track(&mut self, k: usize, on: bool, now: f32, player: Option<glam::Vec3>, what: Option<String>) {
+        match (on, &mut self.open[k]) {
+            (true, None) => self.open[k] = Some((now, now, player, what)),
+            (true, Some(s)) => {
+                s.1 = now;
+                if s.3.is_none() {
+                    s.3 = what;
+                }
+            }
+            (false, Some(_)) => self.finish(k, now),
+            (false, None) => {}
+        }
+    }
+
+    fn finish(&mut self, k: usize, now: f32) {
+        if let Some((a, _, p, w)) = self.open[k].take() {
+            if now - a >= playset_playtest::run::CAM_MIN_S {
+                self.done.push((k, a, now, p, w));
+            }
+        }
+    }
+
+    fn close(&mut self, end: f32) {
+        self.finish(0, end);
+        self.finish(1, end);
+    }
+
+    fn lines(&self) -> Vec<String> {
+        let at = |p: &Option<glam::Vec3>| p.map(|v| format!(", player at ({:.1}, {:.1}, {:.1})", v.x, v.y, v.z)).unwrap_or_default();
+        self.done
+            .iter()
+            .take(4)
+            .map(|(k, a, b, p, w)| match k {
+                0 => format!("camera problem: the frame is black or one colour for {:.1} s from {:.1} s{}{}", b - a, a, w.as_ref().map(|w| format!(" (camera inside the {w})")).unwrap_or_default(), at(p)),
+                _ => format!("camera problem: the camera shows only sky for {:.1} s from {:.1} s{}", b - a, a, at(p)),
+            })
+            .collect()
+    }
 }
 
 fn render_audio(cmds: &[(f32, playset_scene::AudioCmd)], t0: f32, seconds: f32) -> Vec<u8> {

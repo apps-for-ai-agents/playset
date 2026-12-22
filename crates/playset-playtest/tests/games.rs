@@ -47,6 +47,13 @@ fn race_blocked_is_reported() {
 }
 
 #[test]
+fn camera_in_wall_is_reported() {
+    let r = run("camera_wall.js");
+    let f = r.findings.iter().find(|f| f.code == "camera_inside").unwrap_or_else(|| panic!("{}", r.to_text()));
+    assert!(f.message.contains("block"), "{}", r.to_text());
+}
+
+#[test]
 fn steps_is_beatable() {
     let r = run("steps.js");
     assert!(r.beatable, "{}", r.to_text());

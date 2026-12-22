@@ -1,0 +1,7 @@
+g.title("Camera Wall", { goal: "Reach the flag" })
+g.world({ sky: "day" })
+const hero = g.spawn("hero", { at: [0, 0, 0], control: "platformer", tag: "player" })
+g.spawn("block", { at: [0, 0, -12], size: [24, 12, 8], color: "stone" })
+g.camera.fixed([0, 4, -12], [0, 1, 0])
+g.spawn("flag", { at: [0, 0, 14], tag: "goal" })
+hero.onTouch("goal", () => g.win("Made it"))

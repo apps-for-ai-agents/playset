@@ -339,7 +339,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         let stats = skill_stats(runs, inp.main);
         return (out, stats, runs.iter().any(|r| r.won()));
     }
-    if !world.has_player {
+    if !world.has_player && world.genre != Genre::Pointer {
         out.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller, so no bot can play")
                 .fix("spawn the player with a controller and the tag, e.g. g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
@@ -736,6 +736,36 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         if mean > 4000.0 {
             out.push(Finding::warning("slow_step", format!("a simulation step costs {:.1} ms on average (worst {:.0} ms); a browser frame has 16.7 ms for physics, script and drawing together", mean / 1000.0, max / 1000.0)).fix("fewer dynamic bodies or less work per onUpdate; avoid spawning in every tick"));
         }
+    }
+    let launched: Vec<&RunResult> = runs.iter().filter(|r| r.launch.is_some()).collect();
+    if let Some(r) = launched.iter().max_by(|a, b| a.launch.unwrap().2.total_cmp(&b.launch.unwrap().2)) {
+        let (t, p, vy, hit) = r.launch.unwrap();
+        let mut f = Finding::warning("launched", format!("the player shoots up at {vy:.0} m/s in {} of {} runs: at {t:.1} s ({}) near {}; no jump is that fast, so a body pushed it out", launched.len(), runs.len(), who(r), fmt_v(p))).at(p);
+        if let Some(h) = hit.filter(|h| t - h < 2.0) {
+            f = f.why(format!("it was hit {:.1} s before", t - h));
+        }
+        out.push(f.fix("watch it with run_steps on that seed; this is usually an engine physics problem (an overlap pushed apart too hard), so report the game, seed and time"));
+    }
+    for (kind, code) in [("inside", "camera_inside"), ("sky", "camera_sky")] {
+        let hit: Vec<(&RunResult, &crate::run::CamIssue)> = runs.iter().filter_map(|r| r.camera.iter().filter(|c| c.kind == kind).max_by(|a, b| a.len.total_cmp(&b.len)).map(|c| (r, c))).collect();
+        let Some((r, c)) = hit.iter().max_by(|a, b| a.1.len.total_cmp(&b.1.len)).copied() else { continue };
+        let f = if kind == "inside" {
+            Finding::warning(code, format!("the camera goes inside the {} in {} of {} runs, so the frame is black or one colour: {:.1} s from {:.1} s ({}), player at {}, camera at {}", c.what, hit.len(), runs.len(), c.len, c.start, who(r), fmt_v(c.player), fmt_v(c.eye)))
+                .fix(format!("move the camera or the {} so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player", c.what))
+        } else {
+            let falling = r.fell.is_some_and(|(t, _, _)| (t - c.start).abs() < 3.0) || c.player.y < world.floor_y - 2.0;
+            let launched = r.launch.is_some_and(|l| l.0 <= c.start + 0.5);
+            let mut f = Finding::warning(code, format!("the camera shows only sky in {} of {} runs: {:.1} s from {:.1} s ({}), player at {}, camera at {}", hit.len(), runs.len(), c.len, c.start, who(r), fmt_v(c.player), fmt_v(c.eye)));
+            if launched {
+                f = f.why(format!("the player had been launched upward at {:.0} m/s (see launched)", r.launch.unwrap().2)).fix("fix the launch first (see the launched finding)");
+            } else if falling {
+                f = f.why("the player was falling out of the level while the camera followed").fix("lose or respawn as soon as the player drops below the level, e.g. g.onUpdate(() => { if (player.pos[1] < -10) g.lose(\"Fell\") })");
+            } else {
+                f = f.fix("aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view");
+            }
+            f
+        };
+        out.push(f.at(c.player));
     }
     let blocked: Vec<Vec3> = out.iter().filter(|f| f.code == "track_blocked").filter_map(|f| f.at).collect();
     if world.race_laps.is_some() && !blocked.is_empty() {

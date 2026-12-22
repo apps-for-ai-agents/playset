@@ -93,6 +93,13 @@ pub enum Event {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CamProbe {
+    pub eye: Vec3,
+    pub inside: Option<String>,
+    pub sky: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RacerObs {
     pub id: u32,
     pub player: bool,
@@ -271,6 +278,9 @@ pub trait Sim {
     fn ground_height(&self, _x: f32, _z: f32, _from: f32) -> Option<f32> {
         None
     }
+    fn camera_probe(&self) -> Option<CamProbe> {
+        None
+    }
     fn capabilities(&self, ctrl: &ControllerDesc, body_height: f32) -> crate::world::Caps {
         crate::world::measured_caps(ctrl, self.gravity(), body_height)
     }
@@ -383,6 +393,42 @@ pub fn obs_of(o: &playset_core::Observation, camera: Camera, input_map: Option<[
     }
 }
 
+pub fn camera_probe(c: &playset_core::Core) -> CamProbe {
+    let cam = c.last_camera;
+    let eye = Vec3::from(cam.eye);
+    let mut inside = None;
+    for b in c.physics.overlap_sphere(eye, 0.05) {
+        if c.physics.kind(b) == Some(playset_physics::BodyKind::Static) {
+            let name = c.physics.user(b).and_then(|u| c.store.get(playset_core::world::EntityId(u as u32))).map(|e| e.prefab.clone()).unwrap_or_else(|| "a solid".into());
+            inside = Some(name);
+            break;
+        }
+    }
+    if inside.is_none() && c.terrain_height(eye.x, eye.z).is_some_and(|h| h > eye.y + 0.05) {
+        inside = Some("terrain".into());
+    }
+    let water = c.terrain.as_ref().and_then(|t| t.water);
+    let fwd = (Vec3::from(cam.target) - eye).normalize_or(Vec3::Z);
+    let right = fwd.cross(Vec3::from(cam.up)).normalize_or(Vec3::X);
+    let up = right.cross(fwd);
+    let th = (cam.fov_y * 0.5).tan();
+    let tw = th * 16.0 / 9.0;
+    let far = cam.far.min(600.0);
+    let mut hit = false;
+    'rays: for i in 0..5 {
+        for j in 0..3 {
+            let u = -1.0 + 2.0 * (i as f32 + 0.5) / 5.0;
+            let v = -1.0 + 2.0 * (j as f32 + 0.5) / 3.0;
+            let d = (fwd + right * u * tw + up * v * th).normalize_or(fwd);
+            if water.is_some_and(|w| d.y < -0.01 && (eye.y - w) / -d.y < far) || !c.physics.raycast_all(eye, d, far, true).is_empty() {
+                hit = true;
+                break 'rays;
+            }
+        }
+    }
+    CamProbe { eye, inside, sky: !hit }
+}
+
 pub fn observe_game(game: &playset_script::Game) -> Obs {
     let cam = game.with_core(|c| c.last_camera);
     let map = [game.input_for_world_dir([1.0, 0.0, 0.0]), game.input_for_world_dir([0.0, 0.0, 1.0])];
@@ -438,6 +484,9 @@ impl Sim for GameSim {
     }
     fn ground_height(&self, x: f32, z: f32, from: f32) -> Option<f32> {
         self.game.with_core(|c| c.physics.ground_height(x, z, from))
+    }
+    fn camera_probe(&self) -> Option<CamProbe> {
+        Some(self.game.with_core(camera_probe))
     }
 }
 
