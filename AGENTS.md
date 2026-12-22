@@ -159,7 +159,9 @@ sparks, boost flames, engine and skid sounds, and ends with a win or lose card t
 place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
 
 `g.track` shapes: `oval`, `circle`, `figure8`, `bean`, `square`, `island`, or `points: [[x, z], ...]`.
-Options `size`, `width`, `color`, `walls`, `wallColor`, `closed`, `y`. Returns `{ grid, start,
+By default a track is 9.5 m wide with low barriers, a dirt verge and dense roadside decoration
+(`decor: false` turns it off, `decor: 2` doubles it). On land (`terrain`) the sky defaults to `golden`.
+Options `size`, `width`, `color`, `walls`, `wallColor`, `closed`, `y`, `decor`, `verge`, `vergeColor`. Returns `{ grid, start,
 yaw, length, points }`; `grid` holds 8 starting slots.
 
 ## Controllers
