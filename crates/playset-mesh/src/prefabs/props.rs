@@ -541,18 +541,31 @@ pub fn traffic_cone(cx: &mut Ctx) -> Prefab {
 pub fn tyres(cx: &mut Ctx) -> Prefab {
     let col = cx.col("color", pal::RUBBER);
     let n = cx.i("count", 3).clamp(1, 6) as usize;
+    let painted = cx.b("painted", false);
+    let paint = cx.col("paint", pal::RED);
     let size = cx.size();
     let mut m = cx.model();
     let r = &mut cx.rng;
+    let th = 0.25;
+    let (ri, ro) = (0.19f32, 0.42f32);
+    let prof = [(ri, 0.0), (ro - 0.05, 0.0), (ro - 0.01, 0.035), (ro, th * 0.5), (ro - 0.01, th - 0.035), (ro - 0.05, th), (ri, th), (ri - 0.015, th * 0.5), (ri, 0.0)];
+    let seg = 14;
     for i in 0..n {
-        let stripe = i % 2 == 1;
-        m.add(torus(0.36, 0.17, 14, 6), Xf::at(r.sym(0.03), 0.17 + i as f32 * 0.32, r.sym(0.03)).ry(r.range(0.0, 30.0)), Look::flat(if stripe { mix(col, c(pal::RED), 0.0) } else { col }).rough(0.9).jit(0.04));
-        if stripe {
-            m.add(lathe(&[(0.535, -0.05), (0.535, 0.05)], 14, false, false), Xf::at(0.0, 0.17 + i as f32 * 0.32, 0.0), Look::flat(c(pal::RED)).rough(0.6).no_occ());
-        }
+        let y = i as f32 * (th + 0.005);
+        let at = Xf::at(r.sym(0.035), y, r.sym(0.035)).ry(r.range(0.0, 40.0));
+        let g = lathe(&prof, seg, false, false);
+        let (tread, side) = g.split(|cen, nrm| nrm.y.abs() < 0.6 && cen.length_squared() > 0.0 && Vec2::new(cen.x, cen.z).length() > ro - 0.03);
+        let (blocks, grooves) = tread.split(|cen, _| {
+            let a = cen.z.atan2(cen.x) / std::f32::consts::TAU * (seg * 2) as f32;
+            (a.floor() as i32).rem_euclid(2) == 0
+        });
+        let band = if painted && i % 2 == 0 { paint } else if painted { c(pal::WHITE) } else { col };
+        m.add_geo(&side.xf(at), Look::flat(col).rough(0.9).jit(0.04));
+        m.add_geo(&blocks.xf(at), Look::flat(band).rough(0.85).jit(0.03));
+        m.add_geo(&grooves.xf(at), Look::flat(shade(band, 0.6)).rough(0.95).jit(0.02));
     }
-    let h = 0.34 * n as f32;
-    m.finish(Rig::None, ColliderHint::Cylinder { half_height: h * 0.5, radius: 0.53, center: v3(0.0, h * 0.5, 0.0) }, 0, size)
+    let h = (th + 0.005) * n as f32;
+    m.finish(Rig::None, ColliderHint::Cylinder { half_height: h * 0.5, radius: ro, center: v3(0.0, h * 0.5, 0.0) }, 0, size)
 }
 
 pub fn platform(cx: &mut Ctx) -> Prefab {

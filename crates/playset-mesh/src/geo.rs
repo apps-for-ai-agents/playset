@@ -963,3 +963,47 @@ pub fn loft(sections: &[(f32, Vec<Vec2>)], cap_back: bool, cap_front: bool) -> G
     g.fix_winding();
     g
 }
+
+pub fn round_box(s: Vec3, r: f32) -> Geo {
+    round_box_n(s, r, 2)
+}
+
+pub fn round_box_n(s: Vec3, r: f32, n: usize) -> Geo {
+    let h = s * 0.5;
+    let r = r.min(h.min_element() * 0.999).max(0.001);
+    let e = h - Vec3::splat(r);
+    let n = n.max(1);
+    let mut grid: Vec<(f32, f32)> = (0..=n).map(|k| (-(std::f32::consts::FRAC_PI_4 * (1.0 - k as f32 / n as f32)).tan(), -1.0)).collect();
+    let back: Vec<(f32, f32)> = grid.iter().rev().map(|&(u, _)| (-u, 1.0)).collect();
+    grid.extend(back);
+    let m = grid.len();
+    let mut g = Geo::new();
+    for a in 0..3 {
+        let ua = (a + 1) % 3;
+        let va = (a + 2) % 3;
+        for &sg in &[-1.0f32, 1.0] {
+            let mut ids = vec![vec![0u32; m]; m];
+            for (i, &(u, su)) in grid.iter().enumerate() {
+                for (j, &(v, sv)) in grid.iter().enumerate() {
+                    let mut d = Vec3::ZERO;
+                    d[a] = sg;
+                    d[ua] = u;
+                    d[va] = v;
+                    let d = d.normalize();
+                    let mut off = Vec3::ZERO;
+                    off[a] = sg * e[a];
+                    off[ua] = su * e[ua];
+                    off[va] = sv * e[va];
+                    ids[i][j] = g.v(off + d * r, d);
+                }
+            }
+            for i in 0..m - 1 {
+                for j in 0..m - 1 {
+                    g.quad(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1]);
+                }
+            }
+        }
+    }
+    g.fix_winding();
+    g
+}

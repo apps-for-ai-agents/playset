@@ -223,13 +223,26 @@ pub fn windmill(cx: &mut Ctx) -> Prefab {
     m.add(cylinder(0.18, 0.6, 8), Xf::atv(hub - v3(0.0, 0.0, 0.5)).rx(90.0), Look::flat(c(pal::WOOD_DARK)));
     m.part("rotor", hub);
     m.add(lathe(&[(0.0, 0.0), (0.26, 0.02), (0.24, 0.2), (0.0, 0.28)], 8, false, false), Xf::atv(hub).rx(90.0), Look::flat(c(pal::WOOD_DARK)));
+    let frame = c(pal::WOOD);
     for k in 0..4 {
         let ang = k as f32 * 90.0 + 10.0;
-        let rot = Xf::atv(hub + v3(0.0, 0.0, 0.08)).rz(ang);
-        m.add_geo(&cube(v3(0.12, 3.6, 0.1)).xf(Xf::at(0.0, 1.85, 0.0)).xf(rot), Look::flat(c(pal::WOOD)));
-        m.add_geo(&cube(v3(0.75, 2.6, 0.04)).xf(Xf::at(0.42, 2.25, -0.03)).xf(rot), Look::flat(vary(sail, r, 2.0, 0.03)).rough(0.9));
-        for j in 0..4 {
-            m.add_geo(&cube(v3(0.85, 0.05, 0.06)).xf(Xf::at(0.42, 1.1 + j as f32 * 0.75, 0.01)).xf(rot), Look::flat(c(pal::WOOD)).no_occ());
+        let rot = Xf::atv(hub + v3(0.0, 0.0, 0.12)).rz(ang);
+        m.add_geo(&cube(v3(0.13, 3.7, 0.12)).xf(Xf::at(0.0, 1.95, 0.0)).xf(rot), Look::flat(frame));
+        for x in [0.12f32, 0.95] {
+            m.add_geo(&cube(v3(0.05, 2.75, 0.06)).xf(Xf::at(x, 2.38, -0.02)).xf(rot), Look::flat(frame).no_occ());
+        }
+        for j in 0..5 {
+            m.add_geo(&cube(v3(0.95, 0.05, 0.05)).xf(Xf::at(0.5, 1.05 + j as f32 * 0.66, -0.03)).xf(rot), Look::flat(shade(frame, 0.85)).no_occ());
+        }
+        let tone = vary(sail, r, 2.0, 0.025);
+        let cloth = thick_surface(|u, v| {
+            let w = 0.74 + 0.08 * v;
+            v3(0.16 + w * u, 1.08 + 2.55 * v, 0.07 + 0.09 * (u * std::f32::consts::PI).sin() * (0.4 + 0.6 * (v * std::f32::consts::PI).sin()))
+        }, 3, 5, 0.025);
+        m.add_geo(&cloth.xf(rot), Look::flat(tone).rough(0.95).jit(0.03).no_occ());
+        for j in 1..3 {
+            let y = 1.08 + 2.55 * j as f32 / 3.0;
+            m.add_geo(&cube(v3(0.84, 0.03, 0.03)).xf(Xf::at(0.55, y, 0.18)).xf(rot), Look::flat(shade(tone, 0.8)).no_occ());
         }
     }
     m.anim.spin_rate = 0.9;

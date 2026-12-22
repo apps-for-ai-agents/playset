@@ -62,6 +62,7 @@ registry! {
     "prism" "primitive" prims::prism_p, "n-sided prism, bottom at y=0", "size, sides, color";
     "plane" "primitive" prims::plane_p, "flat subdivided ground plane", "size [x,_,z], cells, color";
     "water" "primitive" prims::water, "water surface (renderer animates it)", "size [x,_,z], cells, color";
+    "composite" "primitive" prims::composite, "model built from JSON parts [{shape, size, at, rot, color, part}] or embedded prefabs", "parts, rig, collider, color, scale";
     "tree" "nature" nature::tree, "round leafy tree", "seed, color (leaves), trunk, height";
     "pine" "nature" nature::pine, "conifer of stacked cones", "seed, color, tiers, snow";
     "palm" "nature" nature::palm, "palm tree with curved trunk", "seed, color, height";
@@ -157,6 +158,9 @@ registry! {
 }
 
 pub static ALIASES: &[(&str, &str)] = &[
+    ("model", "composite"),
+    ("custom", "composite"),
+    ("compound", "composite"),
     ("box", "block"),
     ("cube", "block"),
     ("bevel_box", "rounded_block"),

@@ -11,9 +11,9 @@ pub(crate) fn eyes(m: &mut Model, head: Vec3, r: f32, spread: f32, y: f32, size:
     for side in [-1.0f32, 1.0] {
         let (p, n) = face_point(head, r, spread * side, y);
         let q = Quat::from_rotation_arc(Vec3::Z, n);
-        m.add(uv_sphere(size, 10, 8), Xf::atv(p - n * size * 0.2).rq(q).s(0.78, 1.18, 0.42), Look::smooth(col).rough(0.15).no_occ().no_ao());
+        m.add(uv_sphere(size, 10, 4), Xf::atv(p - n * size * 0.2).rq(q).s(0.78, 1.18, 0.42), Look::smooth(col).rough(0.15).no_occ().no_ao());
         let hp = p + q * v3(size * 0.28 * side, size * 0.45, size * 0.3);
-        m.add(ico(size * 0.32, 1), Xf::atv(hp), Look::smooth(c(0xffffff)).rough(0.1).emit(0.4).no_occ().no_ao());
+        m.add(ico(size * 0.3, 0), Xf::atv(hp), Look::smooth(c(0xffffff)).rough(0.1).emit(0.4).no_occ().no_ao());
     }
 }
 
@@ -21,7 +21,7 @@ pub(crate) fn blush(m: &mut Model, head: Vec3, r: f32, spread: f32, y: f32, skin
     for side in [-1.0f32, 1.0] {
         let (p, n) = face_point(head, r, spread * side, y);
         let q = Quat::from_rotation_arc(Vec3::Z, n);
-        m.add(uv_sphere(r * 0.16, 8, 5), Xf::atv(p - n * r * 0.035).rq(q).s(1.25, 0.8, 0.3), Look::smooth(mix(skin, c(pal::BLUSH), 0.75)).no_occ());
+        m.add(uv_sphere(r * 0.16, 7, 4), Xf::atv(p - n * r * 0.035).rq(q).s(1.25, 0.8, 0.3), Look::smooth(mix(skin, c(pal::BLUSH), 0.75)).no_occ());
     }
 }
 
@@ -57,24 +57,24 @@ pub(crate) fn chibi(m: &mut Model, b: &Body, draw_head: bool) {
         let name = if side > 0.0 { "leg_l" } else { "leg_r" };
         let x = 0.105 * side;
         m.part(name, v3(x, HIP, 0.0));
-        m.add(capsule(0.085, 0.4, 8, 3), Xf::at(x, 0.27, 0.0), Look::smooth(b.pants));
-        m.add(capsule(0.095, 0.3, 8, 3).xf(Xf::id().rx(90.0).s(1.0, 0.82, 1.0)), Xf::at(x, 0.085, 0.035), Look::smooth(b.shoes).rough(0.5));
+        m.add(capsule(0.085, 0.4, 6, 2), Xf::at(x, 0.27, 0.0), Look::smooth(b.pants));
+        m.add(capsule(0.095, 0.3, 6, 2).xf(Xf::id().rx(90.0).s(1.0, 0.82, 1.0)), Xf::at(x, 0.085, 0.035), Look::smooth(b.shoes).rough(0.5));
     }
     m.part("body", v3(0.0, HIP, 0.0));
     let prof = [(0.0, 0.35), (0.2, 0.36), (0.235, 0.44), (0.235, 0.56), (0.205, 0.7), (0.15, 0.8), (0.07, 0.865), (0.0, 0.875)];
-    m.add(lathe(&prof, 14, false, false), Xf::id(), Look::smooth(b.shirt));
-    m.add(lathe(&[(0.243, 0.455), (0.248, 0.48), (0.243, 0.505)], 14, false, false), Xf::id(), Look::smooth(c(0x5b3a22)).rough(0.5));
-    m.add(bevel_box(v3(0.09, 0.07, 0.03), 0.012), Xf::at(0.0, 0.48, 0.245), Look::flat(c(pal::GOLD)).metal(0.8).rough(0.3).no_occ());
+    m.add(lathe(&prof, 11, false, false), Xf::id(), Look::smooth(b.shirt));
+    m.add(lathe(&[(0.243, 0.455), (0.248, 0.48), (0.243, 0.505)], 11, false, false), Xf::id(), Look::smooth(c(0x5b3a22)).rough(0.5));
+    m.add(cube(v3(0.09, 0.07, 0.03)), Xf::at(0.0, 0.48, 0.245), Look::flat(c(pal::GOLD)).metal(0.8).rough(0.3).no_occ());
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "arm_l" } else { "arm_r" };
         let x = 0.245 * side;
         m.part(name, v3(x, SHOULDER, 0.0));
-        m.add(capsule(0.072, 0.34, 8, 3), Xf::at(x + 0.03 * side, SHOULDER - 0.13, 0.0).rz(8.0 * side), Look::smooth(b.sleeve));
-        m.add(uv_sphere(0.082, 8, 6), Xf::at(x + 0.055 * side, SHOULDER - 0.3, 0.01), Look::smooth(b.hand));
+        m.add(capsule(0.072, 0.34, 6, 2), Xf::at(x + 0.03 * side, SHOULDER - 0.13, 0.0).rz(8.0 * side), Look::smooth(b.sleeve));
+        m.add(uv_sphere(0.082, 6, 4), Xf::at(x + 0.055 * side, SHOULDER - 0.3, 0.01), Look::smooth(b.hand));
     }
     if draw_head {
         m.part("head", v3(0.0, NECK, 0.0));
-        m.add(uv_sphere(b.head_r, 16, 11), Xf::at(0.0, b.head_y, 0.0), Look::smooth(b.skin).rough(0.55));
+        m.add(uv_sphere(b.head_r, 12, 9), Xf::at(0.0, b.head_y, 0.0), Look::smooth(b.skin).rough(0.55));
     }
 }
 
@@ -97,7 +97,7 @@ pub fn hero(cx: &mut Ctx) -> Prefab {
     let b = Body { skin, shirt, pants: c(0x5a4a3c), shoes: c(0x6b3f24), sleeve: shirt, hand: skin, head_r: hr, head_y: hy };
     chibi(&mut m, &b, true);
     let head = v3(0.0, hy, 0.0);
-    m.add(hemisphere(hr * 1.06, 14, 5), Xf::atv(head + v3(0.0, 0.005, -0.012)).rx(-24.0), Look::smooth(hair).rough(0.7));
+    m.add(hemisphere(hr * 1.06, 11, 4), Xf::atv(head + v3(0.0, 0.005, -0.012)).rx(-24.0), Look::smooth(hair).rough(0.7));
     let tufts = [(-0.16f32, 0.27f32, 0.2f32, 30.0f32, -20.0f32), (0.0, 0.31, 0.22, 18.0, 0.0), (0.16, 0.26, 0.2, 30.0, 20.0), (-0.09, 0.33, 0.0, -10.0, -10.0), (0.1, 0.33, -0.05, -20.0, 12.0)];
     for (x, y, z, tilt, roll) in tufts {
         m.add(cone(0.11, 0.24, 6).xf(Xf::id().s(1.0, 1.0, 0.75)), Xf::atv(head + v3(x, y - 0.06, z)).rx(tilt - 15.0).rz(-roll), Look::smooth(hair).rough(0.7));
@@ -111,7 +111,7 @@ pub fn hero(cx: &mut Ctx) -> Prefab {
     blush(&mut m, head, hr, 0.2, -0.1, skin);
     mouth(&mut m, head, hr, -0.14, 0.035, c(0x7a3030));
     m.part("body", v3(0.0, HIP, 0.0));
-    m.add(torus(0.155, 0.055, 14, 6), Xf::at(0.0, 0.84, 0.0).rx(-8.0), Look::smooth(scarf).rough(0.8));
+    m.add(torus(0.155, 0.055, 10, 4), Xf::at(0.0, 0.84, 0.0).rx(-8.0), Look::smooth(scarf).rough(0.8));
     m.part("cape", v3(0.0, 0.84, -0.13));
     let tail = thick_surface(|u, v| v3((u - 0.5) * 0.16 * (1.0 - v * 0.3), -v * 0.38, -0.03 - v * 0.1 + (v * 3.0).sin() * 0.02), 2, 4, 0.04);
     m.add(tail, Xf::at(0.06, 0.84, -0.13).rz(-8.0), Look::smooth(scarf).rough(0.8));
@@ -140,34 +140,33 @@ pub fn knight(cx: &mut Ctx) -> Prefab {
     m.add(cube(v3(0.14, 0.04, 0.012)), Xf::at(0.0, 0.66, 0.238), Look::flat(c(pal::GOLD)).metal(0.7).no_occ());
     let head = v3(0.0, hy, 0.0);
     m.part("head", v3(0.0, NECK, 0.0));
-    m.add(hemisphere(hr * 1.1, 14, 5), Xf::atv(head + v3(0.0, -0.02, -0.01)).rx(-16.0), ml(steel));
-    m.add(lathe(&[(hr * 1.12, -0.03), (hr * 1.14, 0.0), (hr * 1.12, 0.03)], 14, false, false), Xf::atv(head + v3(0.0, 0.02, 0.0)).rx(-16.0), ml(dark));
+    m.add(hemisphere(hr * 1.1, 10, 4), Xf::atv(head + v3(0.0, -0.02, -0.01)).rx(-16.0), ml(steel));
+    m.add(lathe(&[(hr * 1.12, -0.03), (hr * 1.14, 0.0), (hr * 1.12, 0.03)], 10, false, false), Xf::atv(head + v3(0.0, 0.02, 0.0)).rx(-16.0), ml(dark));
     m.add(cube(v3(0.05, 0.2, 0.05)), Xf::atv(head + v3(0.0, 0.07, hr * 1.06)), ml(dark));
     for side in [-1.0f32, 1.0] {
-        m.add(bevel_box(v3(0.08, 0.22, 0.22), 0.03), Xf::atv(head + v3(side * hr * 0.98, -0.12, 0.08)), ml(steel));
+        m.add(cube(v3(0.08, 0.22, 0.22)), Xf::atv(head + v3(side * hr * 0.98, -0.12, 0.08)), ml(steel));
     }
-    for i in 0..4 {
-        let t = i as f32 / 3.0;
-        m.add(ico(0.1 - 0.015 * i as f32, 1), Xf::atv(head + v3(0.0, hr * 1.05 + 0.05 + t * 0.05, 0.05 - t * 0.28)).s(0.6, 1.0, 1.3), Look::smooth(cloth).rough(0.8));
+    for i in 0..3 {
+        let t = i as f32 / 2.0;
+        m.add(uv_sphere(0.1 - 0.018 * i as f32, 6, 4), Xf::atv(head + v3(0.0, hr * 1.05 + 0.05 + t * 0.05, 0.05 - t * 0.28)).s(0.6, 1.0, 1.4), Look::smooth(cloth).rough(0.8));
     }
     eyes(&mut m, head, hr, 0.115, -0.05, 0.055, c(pal::EYE));
-    blush(&mut m, head, hr, 0.19, -0.12, skin);
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "arm_l" } else { "arm_r" };
         m.part(name, v3(0.245 * side, SHOULDER, 0.0));
-        m.add(hemisphere(0.12, 10, 3), Xf::at(0.27 * side, SHOULDER - 0.02, 0.0).rz(-20.0 * side), ml(steel));
+        m.add(hemisphere(0.12, 6, 3), Xf::at(0.27 * side, SHOULDER - 0.02, 0.0).rz(-20.0 * side), ml(steel));
     }
     m.part("arm_l", v3(0.245, SHOULDER, 0.0));
     let sh = v3(0.38, SHOULDER - 0.28, 0.04);
-    let shield: Vec<Vec2> = (0..20)
+    let shield: Vec<Vec2> = (0..10)
         .map(|i| {
-            let t = i as f32 / 20.0 * std::f32::consts::TAU;
+            let t = i as f32 / 10.0 * std::f32::consts::TAU;
             let r = if t.sin() < 0.0 { 0.26 + 0.07 * (-t.sin()).powf(3.0) } else { 0.26 };
             Vec2::new(t.cos() * 0.24, t.sin() * r)
         })
         .collect();
     m.add(bevel_extrude(&shield, 0.06, 0.02), Xf::atv(sh).ry(90.0), Look::flat(cloth).rough(0.6).jit(0.02));
-    m.add(lathe(&[(0.0, 0.0), (0.07, 0.0), (0.06, 0.03), (0.0, 0.05)], 10, false, false), Xf::atv(sh + v3(0.03, 0.0, 0.0)).rz(-90.0), ml(c(pal::GOLD)));
+    m.add(lathe(&[(0.0, 0.0), (0.07, 0.0), (0.06, 0.03), (0.0, 0.05)], 8, false, false), Xf::atv(sh + v3(0.03, 0.0, 0.0)).rz(-90.0), ml(c(pal::GOLD)));
     m.part("arm_r", v3(-0.245, SHOULDER, 0.0));
     let hand = v3(-0.3, SHOULDER - 0.3, 0.01);
     m.add(cube(v3(0.06, 0.06, 0.2)), Xf::atv(hand + v3(0.0, 0.0, 0.0)), ml(c(pal::GOLD)));
@@ -236,46 +235,46 @@ pub fn wizard(cx: &mut Ctx) -> Prefab {
         let name = if side > 0.0 { "leg_l" } else { "leg_r" };
         let x = 0.1 * side;
         m.part(name, v3(x, HIP, 0.0));
-        m.add(capsule(0.08, 0.4, 8, 3), Xf::at(x, 0.27, 0.0), Look::smooth(shade(robe, 0.7)));
-        m.add(capsule(0.09, 0.3, 8, 3).xf(Xf::id().rx(90.0).s(1.0, 0.8, 1.0)), Xf::at(x, 0.08, 0.05), Look::smooth(c(0x5b3a22)));
+        m.add(capsule(0.08, 0.4, 6, 2), Xf::at(x, 0.27, 0.0), Look::smooth(shade(robe, 0.7)));
+        m.add(capsule(0.09, 0.3, 6, 2).xf(Xf::id().rx(90.0).s(1.0, 0.8, 1.0)), Xf::at(x, 0.08, 0.05), Look::smooth(c(0x5b3a22)));
     }
     m.part("body", v3(0.0, HIP, 0.0));
-    m.add(lathe(&[(0.0, 0.2), (0.3, 0.2), (0.32, 0.24), (0.26, 0.45), (0.22, 0.62), (0.15, 0.8), (0.06, 0.87), (0.0, 0.88)], 14, false, false), Xf::id(), Look::smooth(robe).rough(0.8));
-    m.add(lathe(&[(0.305, 0.2), (0.33, 0.235), (0.32, 0.265)], 14, false, false), Xf::id(), Look::smooth(trim).metal(0.6).rough(0.35));
-    m.add(lathe(&[(0.255, 0.46), (0.262, 0.49), (0.255, 0.52)], 14, false, false), Xf::id(), Look::smooth(trim).metal(0.6).rough(0.35));
+    m.add(lathe(&[(0.0, 0.2), (0.3, 0.2), (0.32, 0.24), (0.26, 0.45), (0.22, 0.62), (0.15, 0.8), (0.06, 0.87), (0.0, 0.88)], 10, false, false), Xf::id(), Look::smooth(robe).rough(0.8));
+    m.add(lathe(&[(0.305, 0.2), (0.33, 0.235), (0.32, 0.265)], 10, false, false), Xf::id(), Look::smooth(trim).metal(0.6).rough(0.35));
+    m.add(lathe(&[(0.255, 0.46), (0.262, 0.49), (0.255, 0.52)], 10, false, false), Xf::id(), Look::smooth(trim).metal(0.6).rough(0.35));
     let hr = 0.32;
     let hy = 1.1;
     let head = v3(0.0, hy, 0.0);
     m.part("head", v3(0.0, NECK, 0.0));
-    m.add(uv_sphere(hr, 16, 11), Xf::atv(head), Look::smooth(skin).rough(0.55));
+    m.add(uv_sphere(hr, 12, 9), Xf::atv(head), Look::smooth(skin).rough(0.55));
     let beard = lathe(&[(0.0, -0.36), (0.07, -0.3), (0.17, -0.12), (0.22, 0.0), (0.0, 0.02)], 10, false, false);
     m.add(beard, Xf::atv(head + v3(0.0, -0.1, 0.17)).rx(-18.0).s(1.0, 1.0, 0.75), Look::smooth(c(0xf1f0ec)).rough(0.9));
-    m.add(uv_sphere(0.06, 8, 6), Xf::atv(head + v3(0.0, -0.06, hr - 0.01)), Look::smooth(shade(skin, 0.92)));
+    m.add(uv_sphere(0.06, 6, 4), Xf::atv(head + v3(0.0, -0.06, hr - 0.01)), Look::smooth(shade(skin, 0.92)));
     eyes(&mut m, head, hr, 0.115, 0.0, 0.05, c(pal::EYE));
     for side in [-1.0f32, 1.0] {
         let (p, _) = face_point(head, hr, 0.115 * side, 0.09);
         m.add(capsule(0.025, 0.12, 6, 2), Xf::atv(p + v3(0.0, 0.0, 0.02)).rz(90.0 + side * 12.0), Look::smooth(c(0xf1f0ec)).no_occ());
     }
-    let brim = lathe(&[(0.0, 0.0), (0.5, 0.0), (0.52, 0.02), (0.48, 0.05), (0.0, 0.06)], 16, false, false);
+    let brim = lathe(&[(0.0, 0.0), (0.5, 0.0), (0.52, 0.02), (0.48, 0.05), (0.0, 0.06)], 12, false, false);
     m.add(brim, Xf::atv(head + v3(0.0, 0.17, 0.0)).rx(-6.0), Look::smooth(robe).rough(0.8));
     let hat: Vec<Vec3> = (0..6).map(|i| {
         let t = i as f32 / 5.0;
         head + v3(0.0, 0.2 + t * 0.62, -t * t * 0.28)
     }).collect();
     let radii: Vec<f32> = (0..6).map(|i| 0.3 * (1.0 - i as f32 / 5.0).max(0.03)).collect();
-    m.add(tube(&hat, &radii, 12), Xf::id(), Look::smooth(robe).rough(0.8));
-    m.add(lathe(&[(0.3, 0.0), (0.31, 0.04), (0.29, 0.08)], 14, false, false), Xf::atv(head + v3(0.0, 0.22, 0.0)), Look::smooth(trim).metal(0.6).rough(0.35));
+    m.add(tube(&hat, &radii, 10), Xf::id(), Look::smooth(robe).rough(0.8));
+    m.add(lathe(&[(0.3, 0.0), (0.31, 0.04), (0.29, 0.08)], 10, false, false), Xf::atv(head + v3(0.0, 0.22, 0.0)), Look::smooth(trim).metal(0.6).rough(0.35));
     m.add(bevel_extrude(&star_poly(5, 0.07, 0.03), 0.02, 0.006), Xf::atv(head + v3(0.08, 0.45, 0.18)).rx(-20.0), Look::flat(c(pal::YELLOW)).emit(1.0).no_occ());
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "arm_l" } else { "arm_r" };
         let x = 0.24 * side;
         m.part(name, v3(x, SHOULDER, 0.0));
         m.add(lathe(&[(0.07, 0.0), (0.12, -0.3), (0.0, -0.31)], 10, false, false), Xf::at(x + 0.03 * side, SHOULDER, 0.0).rz(8.0 * side), Look::smooth(robe).rough(0.8));
-        m.add(uv_sphere(0.075, 8, 6), Xf::at(x + 0.06 * side, SHOULDER - 0.33, 0.01), Look::smooth(skin));
+        m.add(uv_sphere(0.075, 6, 4), Xf::at(x + 0.06 * side, SHOULDER - 0.33, 0.01), Look::smooth(skin));
     }
     m.part("arm_r", v3(-0.24, SHOULDER, 0.0));
     let hand = v3(-0.3, SHOULDER - 0.33, 0.01);
-    m.add(lathe(&[(0.03, -0.7), (0.035, 0.0), (0.03, 0.45)], 6, true, true), Xf::atv(hand), Look::flat(c(pal::WOOD_DARK)));
+    m.add(lathe(&[(0.03, -0.42), (0.035, 0.0), (0.03, 0.45)], 6, true, true), Xf::atv(hand), Look::flat(c(pal::WOOD_DARK)));
     m.add(ico(0.09, 1), Xf::atv(hand + v3(0.0, 0.53, 0.0)), Look::flat(c(0x5ff2ff)).emit(2.5).rough(0.1).no_occ().no_ao());
     m.socket("muzzle", hand + v3(0.0, 0.53, 0.0));
     m.socket("head", v3(0.0, 1.95, 0.0));
@@ -360,24 +359,24 @@ pub fn chicken(cx: &mut Ctx) -> Prefab {
     }
     m.part("body", v3(0.0, 0.25, 0.0));
     let bc = v3(0.0, 0.42, -0.02);
-    m.add(uv_sphere(0.24, 14, 10), Xf::atv(bc).s(1.0, 0.95, 1.2), Look::smooth(col).rough(0.8));
-    for (i, a) in [-25.0f32, 0.0, 25.0].iter().enumerate() {
-        m.add(uv_sphere(0.07, 8, 6), Xf::atv(bc + v3(a.to_radians().sin() * 0.06, 0.2 + i as f32 * 0.0, -0.26)).rz(*a).rx(-35.0).s(0.6, 1.6, 0.6), Look::smooth(col).rough(0.8));
+    m.add(uv_sphere(0.24, 12, 9), Xf::atv(bc).s(1.0, 0.95, 1.2), Look::smooth(col).rough(0.8));
+    for a in [-28.0f32, 0.0, 28.0] {
+        m.add(uv_sphere(0.06, 7, 5), Xf::atv(bc + v3(a.to_radians().sin() * 0.05, 0.1, -0.27)).rz(a).rx(-50.0).s(0.55, 1.5, 0.45), Look::smooth(col).rough(0.8));
     }
     m.part("head", v3(0.0, 0.58, 0.1));
     let head = v3(0.0, 0.7, 0.13);
-    m.add(uv_sphere(0.15, 12, 9), Xf::atv(head), Look::smooth(col).rough(0.8));
+    m.add(uv_sphere(0.15, 11, 8), Xf::atv(head), Look::smooth(col).rough(0.8));
     m.add(cone(0.055, 0.12, 6).xf(Xf::id().s(1.0, 1.0, 0.8)), Xf::atv(head + v3(0.0, -0.02, 0.13)).rx(90.0), Look::smooth(c(pal::YELLOW)).rough(0.5));
     for (i, z) in [0.05f32, -0.02, -0.09].iter().enumerate() {
-        m.add(uv_sphere(0.045 - i as f32 * 0.005, 8, 6), Xf::atv(head + v3(0.0, 0.15 - i as f32 * 0.01, *z)), Look::smooth(c(pal::RED)).rough(0.6));
+        m.add(uv_sphere(0.045 - i as f32 * 0.005, 6, 4), Xf::atv(head + v3(0.0, 0.15 - i as f32 * 0.01, *z)), Look::smooth(c(pal::RED)).rough(0.6));
     }
-    m.add(uv_sphere(0.035, 8, 6), Xf::atv(head + v3(0.0, -0.1, 0.11)).s(0.8, 1.3, 0.8), Look::smooth(c(pal::RED)).rough(0.6));
+    m.add(uv_sphere(0.035, 6, 4), Xf::atv(head + v3(0.0, -0.1, 0.11)).s(0.8, 1.3, 0.8), Look::smooth(c(pal::RED)).rough(0.6));
     eyes(&mut m, head, 0.15, 0.075, 0.03, 0.03, c(pal::EYE));
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "arm_l" } else { "arm_r" };
-        let piv = bc + v3(0.2 * side, 0.06, 0.0);
+        let piv = bc + v3(0.21 * side, 0.08, 0.0);
         m.part(name, piv);
-        m.add(uv_sphere(0.1, 10, 6), Xf::atv(piv + v3(0.04 * side, -0.06, -0.02)).rx(20.0).s(0.45, 0.85, 1.3), Look::smooth(shade(col, 0.93)).rough(0.8));
+        m.add(uv_sphere(0.12, 9, 6), Xf::atv(bc + v3(0.215 * side, -0.01, -0.05)).rx(-18.0).s(0.32, 0.72, 1.15), Look::smooth(shade(col, 0.93)).rough(0.8));
     }
     m.anim.stride = 0.35;
     m.anim.run_speed = 3.0;
@@ -387,8 +386,8 @@ pub fn chicken(cx: &mut Ctx) -> Prefab {
 pub(crate) fn quad_legs(m: &mut Model, xs: f32, zf: f32, zb: f32, top: f32, r: f32, col: Vec3, hoof: Vec3) {
     for (name, x, z) in [("leg_fl", xs, zf), ("leg_fr", -xs, zf), ("leg_bl", xs, zb), ("leg_br", -xs, zb)] {
         m.part(name, v3(x, top, z));
-        m.add(lathe(&[(r, 0.1), (r * 1.08, top + 0.05)], 8, false, true), Xf::at(x, 0.0, z), Look::smooth(col));
-        m.add(lathe(&[(r * 1.05, 0.0), (r * 1.1, 0.03), (r * 1.02, 0.11)], 8, true, true), Xf::at(x, 0.0, z), Look::flat(hoof));
+        m.add(lathe(&[(r, 0.1), (r * 1.1, top * 0.6), (r * 1.2, top + 0.05)], 8, false, true), Xf::at(x, 0.0, z), Look::smooth(col));
+        m.add(lathe(&[(r * 1.08, 0.0), (r * 1.12, 0.03), (r * 1.02, 0.12)], 8, true, true), Xf::at(x, 0.0, z), Look::flat(hoof));
     }
 }
 
@@ -397,35 +396,32 @@ pub fn cow(cx: &mut Ctx) -> Prefab {
     let size = cx.size();
     let s = cx.seed as u32;
     let mut m = cx.model();
-    let r = &mut cx.rng;
     let white = c(0xf5f3ee);
     let pink = c(0xf2a7a7);
-    quad_legs(&mut m, 0.24, 0.42, -0.45, 0.62, 0.085, white, c(0x3a3030));
-    m.part("body", v3(0.0, 0.85, 0.0));
-    let body = capsule(0.42, 1.45, 14, 4).xf(Xf::at(0.0, 0.88, -0.02).rx(90.0).s(1.0, 1.0, 0.92));
-    let sp = s;
-    let (spots, rest) = body.split(|cen, _| noise3(cen * 3.2, sp) > 0.18);
+    quad_legs(&mut m, 0.25, 0.44, -0.46, 0.52, 0.1, white, c(0x3a3030));
+    m.part("body", v3(0.0, 0.76, 0.0));
+    let body = capsule(0.44, 1.45, 12, 4).xf(Xf::at(0.0, 0.8, -0.02).rx(90.0).s(1.0, 1.0, 0.92));
+    let (spots, rest) = body.split(|cen, _| noise3(cen * 3.2, s) > 0.18);
     m.add_geo(&rest, Look::flat(white).rough(0.8).jit(0.0).sm());
     m.add_geo(&spots, Look::flat(spot).rough(0.8).jit(0.0).sm());
-    m.add(uv_sphere(0.12, 10, 6), Xf::at(0.0, 0.5, -0.25).s(1.0, 0.7, 1.0), Look::smooth(pink));
-    m.part("tail", v3(0.0, 1.05, -0.75));
-    m.add(cylinder(0.025, 0.5, 5), Xf::at(0.0, 0.6, -0.8).rx(8.0), Look::flat(white));
-    m.add(ico(0.06, 1), Xf::at(0.0, 0.58, -0.81).s(1.0, 1.6, 1.0), Look::flat(spot));
-    m.part("head", v3(0.0, 1.05, 0.62));
-    let head = v3(0.0, 1.18, 0.85);
-    m.add(uv_sphere(0.28, 14, 10), Xf::atv(head).s(1.0, 1.0, 1.05), Look::smooth(white).rough(0.8));
-    m.add(bevel_box(v3(0.42, 0.24, 0.24), 0.1), Xf::atv(head + v3(0.0, -0.13, 0.2)), Look::flat(pink).rough(0.6).jit(0.0));
+    m.add(uv_sphere(0.13, 8, 5), Xf::at(0.0, 0.42, -0.25).s(1.0, 0.7, 1.0), Look::smooth(pink));
+    m.part("tail", v3(0.0, 0.98, -0.74));
+    m.add(cylinder(0.028, 0.5, 5), Xf::at(0.0, 0.5, -0.8).rx(8.0), Look::flat(white));
+    m.add(ico(0.065, 1), Xf::at(0.0, 0.48, -0.81).s(1.0, 1.6, 1.0), Look::flat(spot));
+    m.part("head", v3(0.0, 0.95, 0.62));
+    let head = v3(0.0, 1.1, 0.86);
+    m.add(uv_sphere(0.29, 12, 9), Xf::atv(head).s(1.0, 1.0, 1.05), Look::smooth(white).rough(0.8));
+    m.add(bevel_box(v3(0.44, 0.25, 0.25), 0.1), Xf::atv(head + v3(0.0, -0.13, 0.21)), Look::flat(pink).rough(0.6).jit(0.0));
     for side in [-1.0f32, 1.0] {
-        m.add(uv_sphere(0.03, 6, 4), Xf::atv(head + v3(0.08 * side, -0.1, 0.325)), Look::smooth(c(0x8a4a4a)).no_occ());
-        m.add(cone(0.05, 0.18, 6), Xf::atv(head + v3(0.16 * side, 0.2, -0.02)).rz(-side * 40.0), Look::smooth(c(pal::CREAM)));
-        m.add(uv_sphere(0.09, 8, 6), Xf::atv(head + v3(0.29 * side, 0.08, -0.04)).rz(side * 30.0).s(1.4, 0.5, 0.9), Look::smooth(white));
+        m.add(uv_sphere(0.03, 6, 4), Xf::atv(head + v3(0.085 * side, -0.1, 0.335)), Look::smooth(c(0x8a4a4a)).no_occ());
+        m.add(cone(0.055, 0.2, 6), Xf::atv(head + v3(0.16 * side, 0.21, -0.02)).rz(-side * 40.0), Look::smooth(c(pal::CREAM)));
+        m.add(uv_sphere(0.09, 7, 5), Xf::atv(head + v3(0.3 * side, 0.08, -0.04)).rz(side * 30.0).s(1.4, 0.5, 0.9), Look::smooth(white));
     }
-    m.add(uv_sphere(0.1, 8, 6), Xf::atv(head + v3(0.08, 0.18, 0.12)).s(1.0, 0.7, 0.6), Look::smooth(spot).no_occ());
-    eyes(&mut m, head, 0.28, 0.12, 0.05, 0.045, c(pal::EYE));
-    let _ = r;
+    m.add(uv_sphere(0.1, 7, 5), Xf::atv(head + v3(0.09, 0.18, 0.12)).s(1.0, 0.7, 0.6), Look::smooth(spot).no_occ());
+    eyes(&mut m, head, 0.29, 0.12, 0.05, 0.047, c(pal::EYE));
     m.anim.stride = 0.9;
     m.anim.run_speed = 4.0;
-    m.finish(Rig::Quadruped, ColliderHint::Box { half: v3(0.45, 0.7, 1.0), center: v3(0.0, 0.7, 0.05) }, 0, size)
+    m.finish(Rig::Quadruped, ColliderHint::Box { half: v3(0.45, 0.68, 1.0), center: v3(0.0, 0.68, 0.05) }, 0, size)
 }
 
 pub fn sheep(cx: &mut Ctx) -> Prefab {
@@ -468,10 +464,10 @@ pub fn ghost(cx: &mut Ctx) -> Prefab {
     });
     m.add(g, Xf::at(0.0, base, 0.0), Look::smooth(col).rough(0.4).emit(0.25));
     let head = v3(0.0, base + 0.62, 0.0);
-    eyes(&mut m, head, 0.47, 0.15, 0.04, 0.075, c(pal::EYE));
-    let (p, n) = face_point(head, 0.47, 0.0, -0.13);
+    eyes(&mut m, head, 0.5, 0.15, 0.04, 0.075, c(pal::EYE));
+    let (p, n) = face_point(head, 0.5, 0.0, -0.13);
     m.add(uv_sphere(0.05, 8, 6), Xf::atv(p - n * 0.01).rq(Quat::from_rotation_arc(Vec3::Z, n)).s(0.9, 1.2, 0.4), Look::smooth(c(0x30303a)).no_occ().no_ao());
-    blush(&mut m, head, 0.47, 0.25, -0.08, col);
+    blush(&mut m, head, 0.5, 0.25, -0.08, col);
     for side in [1.0f32, -1.0] {
         let name = if side > 0.0 { "arm_l" } else { "arm_r" };
         let piv = v3(0.43 * side, base + 0.45, 0.05);
