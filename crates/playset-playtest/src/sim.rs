@@ -280,7 +280,7 @@ fn body_of(s: &str) -> Body {
 
 pub fn ent_of(e: &playset_core::EntityObs) -> Ent {
     let yaw = e.yaw;
-    let pos = Vec3::from(e.pos);
+    let pos = Vec3::from(e.center);
     Ent {
         id: e.id,
         prefab: e.prefab.clone(),
@@ -355,15 +355,7 @@ pub fn obs_of(o: &playset_core::Observation, camera: Camera, input_map: Option<[
 pub fn observe_game(game: &playset_script::Game) -> Obs {
     let cam = game.with_core(|c| c.last_camera);
     let map = [game.input_for_world_dir([1.0, 0.0, 0.0]), game.input_for_world_dir([0.0, 0.0, 1.0])];
-    let mut o = obs_of(&game.observe(), cam, Some(map));
-    game.with_core(|c| {
-        for e in o.entities.iter_mut() {
-            if let Some(w) = c.store.get(playset_core::world::EntityId(e.id)) {
-                e.pos = w.world_center();
-            }
-        }
-    });
-    o
+    obs_of(&game.observe(), cam, Some(map))
 }
 
 impl Sim for GameSim {

@@ -250,8 +250,8 @@ Tool panics are caught and returned as `isError` results so one bad game never k
 The CLI commands share `drive.rs`: one bot driver (same bots as the playtester at expert skill, or
 the game's own `g.bot`), one offscreen view, the camera angle framing and argument parsing.
 
-Known gaps: core reports entity origins, not collider centres, so the ground (origin y=0, box
--2..0) is special-cased until `EntityObs.center` exists.
+The playtester reads geometry from `EntityObs.center` (collider centre) and `half_extents`; `pos`
+is the entity origin (feet for characters), which is what JS sees as `e.pos`.
 
 ### Web runtime and export
 (owner writes)

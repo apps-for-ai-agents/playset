@@ -70,7 +70,7 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
     let obs = d.sim.game.observe();
     if let Some(p) = d.sim.game.player() {
         let aspect = w as f32 / h as f32;
-        match project(&frame.camera, glam::Vec3::from(p.pos), aspect) {
+        match project(&frame.camera, glam::Vec3::from(p.center), aspect) {
             Some((x, y)) if (-0.02..=1.02).contains(&x) && (-0.02..=1.02).contains(&y) => {}
             _ => out.push(
                 Finding::warning("player_offscreen", format!("the player at {} is not in view at {t:.1} s", fmt3(p.pos)))
