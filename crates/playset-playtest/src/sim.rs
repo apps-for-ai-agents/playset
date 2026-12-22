@@ -301,6 +301,9 @@ pub trait Sim {
     fn hud_texts(&self) -> Vec<String> {
         Vec::new()
     }
+    fn control_hints(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn sample_tops(&self, _id: u32, _lo: Vec3, _hi: Vec3, _nx: usize, _nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
         None
     }
@@ -511,6 +514,9 @@ pub fn observe_game(game: &playset_script::Game) -> Obs {
 impl Sim for GameSim {
     fn step(&mut self, input: &Input) -> Result<(), SimError> {
         self.game.step(input).map_err(|e| sim_error(&e))
+    }
+    fn control_hints(&self) -> Vec<String> {
+        self.game.with_core(|c| c.player_controls().1.iter().map(|h| h.text()).collect())
     }
     fn hud_texts(&self) -> Vec<String> {
         self.game.with_core(|c| {

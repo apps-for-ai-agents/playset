@@ -1498,30 +1498,53 @@ less than 0.8 s ahead, or shorten the gap.
   the robot's head for 23 s. Each stretch of 0.3 s or more becomes `camera_inside` with the
   position, the distance, whether the arm was pulled in, and the keys held, as "S for 1.9 s,
   then S+A for 0.3 s". Check walks S, A, D, W, S+A and S+D from the start (six loads; lanterns
-  check 1.8 s). Golden: `camera_head.js`, a wall just behind a hero whose camera does not turn.
+  check 1.8 s). Goldens: `camera_tight.js`, a follow camera at distance 0.6 and height 0.2, is
+  reported in 28 of 28 runs at 0.1 m with a fix to follow from further away; `camera_head.js`, a
+  wall just behind a hero whose camera does not turn, used to be pulled to 0.4 m and since the
+  lifting arm (fa1623d) is not, and the test now holds that it stays clear of the head.
 - Controls probe (`controls.rs`, inside check): reads the controls the player is told about and
   presses each one. Claims come from every text on screen at the title (the controller's hint
   line, the goal) and right after start (banners, `g.ui.text`), then from every string literal in
   the script, so a hint shown later is read too. A text is cut at `·`, `|`, `,`, `;`, double
   spaces and dashes; a piece with a key (`WASD`, `W/S`, `Space`, `Shift`, `Click`, or a capital
   letter first in the piece or after press, hold, tap, with or use) and a measurable verb becomes
-  claims, and "W/S climb and dive" pairs keys and verbs in order. Measured verbs: move, steer,
-  climb, dive, jump, boost (dash, sprint), slow, gas, brake, fire, swing; use, action, aim and
-  drift are not measured. The game loads once with its title, Space starts it, and the bot waits
+  claims, and "W/S climb and dive" pairs keys and verbs in order. The first claims come from
+  `Core::player_controls()`, the rows the engine itself shows on the title and in the browser bar
+  (see the controls hint table below), so a row that goes wrong for a game is reported even when
+  the title is skipped. Measured verbs: move, steer, climb, dive, jump, hop, boost (dash, sprint),
+  slow, gas, brake, fire, swing; use, action, aim and drift are not measured. The game loads once with its title, Space starts it, and the bot waits
   until the player is unfrozen and grounded (or flying). Then it holds, 0.7 s each with 0.4 s
-  of rest between: nothing, W, S, A, D, Space, Shift, Click, E, W, W+Shift, W, W+Space, W+A, W+D,
-  plus any other letter claimed alone and with W. Verdicts: climb and dive need 0.5 m of altitude
-  against holding nothing; jump 0.3 m of rise; move 0.4 m that way, or a 1 m/s velocity change that
-  way (a rolling marble braking with S still moves forward); steer 8 degrees of facing or 0.4 m
+  of rest between: nothing, Space, Click, E, Shift, W, S, A, D, W, W+Shift, W, W+Space, W+A, W+D,
+  plus any other letter claimed alone and with W. The keys that do not move come first, while
+  the player still stands at the start; a platformer, marble or twin-stick player walks back to
+  where it started before each hold, since the skeleton siege arena's wall stopped W+Shift
+  dead (0 m/s, so "Shift dash" read as slowing by 6.9 m/s). A hold in which the player is hit,
+  dies, wins or loses is thrown away. Verdicts: climb and dive need 0.5 m of altitude
+  against holding nothing; jump 0.3 m of rise, hop 0.05 m (a kart's Space hop lifts it 0.1 m);
+  move 0.4 m that way, or a 1 m/s velocity change that way (a rolling marble braking with S still
+  moves forward), and "WASD move" fails only when fewer than two of W, A, S and D move the player
+  (a twin-stick robot pinned in a corner by skeletons moves on two keys, not four); steer 8 degrees of facing or 0.4 m
   sideways, with W held when standing still (a kart does not turn at rest); boost and slow
-  compare the speed gained during W+key with W alone just before (a margin of 15 % of the speed or
-  0.5 m/s), since segments start at different speeds; fire needs a spawned entity, swing a weapon
+  compare the speed gained during W+key with W alone just before (a margin of 6 % of the speed or
+  0.5 m/s; the canyon plane's Space boost adds 1.6 m/s to about 27), since segments start at
+  different speeds; fire needs a spawned entity, swing a weapon
   that stops being ready. A failed claim names the key that did it: "the hint "Space climb" (on
   screen) says Space climbs, but Space changed the altitude by 0.0 m while W raised it by 4.2 m".
   The game ending reloads it, at most three times. All starters and the gallery pass; the golden
   `flyer_wrong_hint.js` carries the canyon's old hint and gets both mismatches. It adds about
-  0.2 s to check (canyon-flyer 2.8 to 3.0 s). The browser's hint bar is built from a separate
-  label table in `playset-web`, which this probe cannot read.
+  0.2 s to check (canyon-flyer 2.8 to 3.0 s). `melee_room.js` holds that the armed top-down row
+  ("Space swing") passes.
+- Controls hint table (`playset_core::hud::control_hints(ctrl, armed)`): one list of rows
+  `{input, keys, label}` per controller, with the player's weapon deciding the top-down row. The
+  title line joins "keys label" with three spaces ("W/S climb and dive   A/D steer   Space
+  boost   Shift slow"; "WASD move   Space swing   E use" for an armed top-down hero, "WASD move   E
+  use" without a weapon). `control_labels` turns the same rows into the browser's pairs: `kind`,
+  then for each of move, jump, fire, action and alt the labels of that input joined with ", "
+  (flyer move "climb and dive, steer"), which `Runtime::controls()` writes as the JSON object
+  `host.js` already reads, keys and all. Rows with an input the page has no key label for (aim)
+  show only on the title line. The kart row gained "Space hop" on the title line, which the
+  browser bar had and the title lacked. A core test holds that every row's keys are the keys the
+  page shows for its input.
 - Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.
 
 The main bot is chosen from the player's controller; `--bot` overrides it.

@@ -244,9 +244,11 @@ fn sword_bot_swings_at_enemies() {
 }
 
 #[test]
-fn camera_pulled_into_the_head_is_reported() {
-    let r = race("camera_head.js");
+fn camera_at_the_head_is_reported() {
+    let r = race("camera_tight.js");
     assert!(r.findings.iter().any(|f| f.code == "camera_inside" && f.message.contains("player's head")), "{}", r.to_text());
+    let r = race("camera_head.js");
+    assert!(!r.findings.iter().any(|f| f.code == "camera_inside" && f.message.contains("player's head")), "{}", r.to_text());
 }
 
 #[test]
@@ -276,4 +278,7 @@ fn starter_control_hints_hold() {
         let f = playset_playtest::controls::probe(&loader);
         assert!(f.is_empty(), "{name}: {:#?}", f.iter().map(|x| &x.message).collect::<Vec<_>>());
     }
+    let path = format!("{}/tests/games/melee_room.js", env!("CARGO_MANIFEST_DIR"));
+    let f = playset_playtest::controls::probe(&GameLoader::from_path(&path).unwrap());
+    assert!(f.is_empty(), "armed topdown: {:#?}", f.iter().map(|x| &x.message).collect::<Vec<_>>());
 }
