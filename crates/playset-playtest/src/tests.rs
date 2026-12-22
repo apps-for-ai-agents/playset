@@ -1,0 +1,219 @@
+use crate::check::{did_you_mean, static_check, Names};
+use crate::mock::{oval, Level, MockLoader};
+use crate::report::Report;
+use crate::sim::{SimError, Track, Tunable};
+use crate::{playtest, Config};
+use glam::Vec3;
+use playset_physics::ControllerDesc;
+
+fn cfg() -> Config {
+    Config { runs_per_skill: 4, max_time: 60.0, explorer_runs: 2, threads: 8, ..Config::default() }
+}
+
+fn show(r: &Report) -> String {
+    let t = r.to_text();
+    println!("{t}");
+    t
+}
+
+fn has(r: &Report, code: &str) -> bool {
+    r.findings.iter().any(|f| f.code == code)
+}
+
+fn steps_level() -> Level {
+    let mut l = Level::platformer("steps");
+    l.statics = vec![
+        (Vec3::new(0.0, -0.5, 0.0), Vec3::new(4.0, 0.5, 4.0)),
+        (Vec3::new(0.0, 0.75, -7.0), Vec3::new(2.0, 0.25, 2.0)),
+        (Vec3::new(0.0, 2.25, -13.0), Vec3::new(2.0, 0.25, 2.0)),
+        (Vec3::new(0.0, 3.75, -19.0), Vec3::new(2.5, 0.25, 2.5)),
+    ];
+    l.start = Vec3::new(0.0, 0.9, 2.0);
+    l.pickups = vec![Vec3::new(1.0, 1.6, -7.0), Vec3::new(-1.0, 3.1, -13.0)];
+    l.goal = Some(Vec3::new(0.0, 5.0, -20.0));
+    l
+}
+
+#[test]
+fn beatable_platformer() {
+    let r = playtest(&MockLoader(steps_level()), &cfg());
+    let t = show(&r);
+    assert!(r.beatable, "{t}");
+    let exp = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(exp.wins, exp.runs, "{t}");
+    assert!(!has(&r, "unreachable"), "{t}");
+}
+
+#[test]
+fn unreachable_coin_with_numbers() {
+    let mut l = steps_level();
+    l.pickups.push(Vec3::new(0.0, 8.5, -13.0));
+    let r = playtest(&MockLoader(l), &cfg());
+    let t = show(&r);
+    let f = r.findings.iter().find(|f| f.code == "unreachable").expect(&t);
+    assert!(f.message.contains("(0.0, 8.5, -13.0)"), "{t}");
+    assert!(f.message.contains("above the floor"), "{t}");
+    assert!(f.why.iter().any(|w| w.contains("re-run with jump_height")), "{t}");
+    let need = f.needs.unwrap();
+    assert!(need > 3.0 && need < 5.5, "{need} {t}");
+}
+
+#[test]
+fn unbeatable_gap() {
+    let mut l = steps_level();
+    l.statics[3] = (Vec3::new(0.0, 3.75, -27.0), Vec3::new(2.5, 0.25, 2.5));
+    l.goal = Some(Vec3::new(0.0, 5.0, -28.0));
+    let r = playtest(&MockLoader(l), &cfg());
+    let t = show(&r);
+    assert!(!r.beatable, "{t}");
+    let f = r.findings.iter().find(|f| f.code == "unbeatable").expect(&t);
+    assert!(f.why.iter().any(|w| w.contains("gap")), "{t}");
+}
+
+fn kart(track: Vec<Vec3>, width: f32) -> Level {
+    let mut l = Level::platformer("kart");
+    l.statics = vec![(Vec3::new(0.0, -0.5, 0.0), Vec3::new(200.0, 0.5, 200.0))];
+    l.ctrl = ControllerDesc::Kart { top_speed: 20.0, accel: 10.0, turn: 2.0, drift: true };
+    l.start = track[0] + Vec3::Y * 0.9;
+    l.track = Some(Track { centre: track, width, closed: true, checkpoints: Vec::new() });
+    l.kill_y = None;
+    l
+}
+
+#[test]
+fn kart_oval_is_beatable() {
+    let r = playtest(&MockLoader(kart(oval(40.0, 25.0, 64), 10.0)), &cfg());
+    let t = show(&r);
+    assert!(r.beatable, "{t}");
+    assert!(!has(&r, "impossible_corner"), "{t}");
+}
+
+#[test]
+fn kart_impossible_corner() {
+    let mut pts: Vec<Vec3> = Vec::new();
+    for i in 0..=20 {
+        pts.push(Vec3::new(-40.0 + i as f32 * 4.0, 0.0, 0.0));
+    }
+    for i in 1..8 {
+        let a = std::f32::consts::FRAC_PI_2 - i as f32 / 8.0 * std::f32::consts::PI;
+        pts.push(Vec3::new(40.0 + a.cos() * 3.0, 0.0, -3.0 + a.sin() * 3.0));
+    }
+    for i in 0..=20 {
+        pts.push(Vec3::new(40.0 - i as f32 * 4.0, 0.0, -6.0));
+    }
+    for i in 1..8 {
+        let a = -std::f32::consts::FRAC_PI_2 - i as f32 / 8.0 * std::f32::consts::PI;
+        pts.push(Vec3::new(-40.0 + a.cos() * 3.0, 0.0, -3.0 + a.sin() * 3.0));
+    }
+    let r = playtest(&MockLoader(kart(pts, 4.0)), &cfg());
+    let t = show(&r);
+    let f = r.findings.iter().find(|f| f.code == "impossible_corner").expect(&t);
+    assert!(f.message.contains("turns no tighter than 10.0 m"), "{t}");
+}
+
+fn arena(enemy_speed: f32) -> Level {
+    let mut l = Level::platformer("arena");
+    l.statics = vec![
+        (Vec3::new(0.0, -0.5, 0.0), Vec3::new(15.0, 0.5, 15.0)),
+        (Vec3::new(15.5, 1.0, 0.0), Vec3::new(0.5, 1.0, 15.0)),
+        (Vec3::new(-15.5, 1.0, 0.0), Vec3::new(0.5, 1.0, 15.0)),
+        (Vec3::new(0.0, 1.0, 15.5), Vec3::new(15.0, 1.0, 0.5)),
+        (Vec3::new(0.0, 1.0, -15.5), Vec3::new(15.0, 1.0, 0.5)),
+    ];
+    l.ctrl = ControllerDesc::TwinStick { speed: 6.0, dash: 0.0 };
+    l.enemies = vec![(Vec3::new(10.0, 0.5, 10.0), enemy_speed), (Vec3::new(-10.0, 0.5, 10.0), enemy_speed), (Vec3::new(10.0, 0.5, -10.0), enemy_speed)];
+    l.win_on_all_enemies = true;
+    l.kill_y = None;
+    l
+}
+
+#[test]
+fn enemies_never_reach() {
+    let mut l = arena(0.0);
+    l.enemies = vec![(Vec3::new(30.0, 0.5, 30.0), 0.0), (Vec3::new(-30.0, 0.5, 30.0), 0.0)];
+    l.win_on_all_enemies = false;
+    let mut c = cfg();
+    c.max_time = 20.0;
+    let r = playtest(&MockLoader(l), &c);
+    let t = show(&r);
+    assert!(has(&r, "enemies_never_reach"), "{t}");
+}
+
+#[test]
+fn twinstick_arena_beatable_and_sweep() {
+    let mut l = arena(3.0);
+    l.tunables = vec![Tunable { name: "enemy_speed".into(), value: 0.5, min: 0.5, max: 9.0, line: Some(3) }];
+    let r = playtest(&MockLoader(l), &cfg());
+    let t = show(&r);
+    assert!(r.beatable, "{t}");
+}
+
+#[test]
+fn script_error_has_line() {
+    let mut l = steps_level();
+    l.error_at = Some((2.0, 23));
+    let r = playtest(&MockLoader(l), &cfg());
+    let t = show(&r);
+    let f = r.findings.iter().find(|f| f.code == "script_error").expect(&t);
+    assert_eq!(f.line, Some(23), "{t}");
+    assert!(f.message.contains("line 23:9"), "{t}");
+}
+
+#[test]
+fn leak_and_fall() {
+    let mut l = arena(0.0);
+    l.leak = true;
+    l.enemies.clear();
+    l.win_on_all_enemies = false;
+    let mut c = cfg();
+    c.max_time = 40.0;
+    let r = playtest(&MockLoader(l), &c);
+    let t = show(&r);
+    assert!(has(&r, "entity_leak"), "{t}");
+    let mut p = steps_level();
+    p.kill_y = None;
+    p.statics.truncate(1);
+    p.goal = Some(Vec3::new(0.0, 1.0, -30.0));
+    let r = playtest(&MockLoader(p), &cfg());
+    let t = show(&r);
+    assert!(has(&r, "fell_out") || has(&r, "unbeatable"), "{t}");
+}
+
+#[test]
+fn error_parsing() {
+    let e = SimError::parse("ReferenceError: 'playr' is not defined\n    at <eval> (game.js:12:5)");
+    assert_eq!(e.line, Some(12));
+    assert_eq!(e.column, Some(5));
+    let e = SimError::parse("SyntaxError: expecting ';' at line 7");
+    assert_eq!(e.line, Some(7));
+}
+
+#[test]
+fn names_did_you_mean() {
+    assert_eq!(did_you_mean("plaformer", crate::check::CONTROLLERS), Some("platformer"));
+    assert_eq!(did_you_mean("onupdate", crate::check::API), Some("onUpdate"));
+    let names = Names { prefabs: vec!["coin", "flag", "marble", "hero"], sfx: vec!["coin", "jump"], music: vec!["upbeat"], fx: vec!["sparkle"], skies: vec!["day", "sunset"], colors: vec!["crimson", "gold"] };
+    let src = "g.world({ sky: \"sunst\" })\nconst b = g.spawn(\"marbel\", { at: [0,1,0], colr: \"crimson\", control: \"marble\" })\ng.sfx(\"coin\")\ng.onUpdat(dt => {})\n";
+    let f = static_check(src, &names);
+    let text: Vec<String> = f.iter().map(|x| format!("{} {} {}", x.code, x.message, x.fix)).collect();
+    println!("{}", text.join("\n"));
+    assert!(text.iter().any(|t| t.contains("unknown_sky") && t.contains("sunset")));
+    assert!(text.iter().any(|t| t.contains("unknown_prefab") && t.contains("\"marble\"")));
+    assert!(text.iter().any(|t| t.contains("unknown_option") && t.contains("color")));
+    assert!(text.iter().any(|t| t.contains("unknown_api") && t.contains("onUpdate")));
+}
+
+#[test]
+#[ignore]
+fn trace_novice() {
+    let mut l = steps_level();
+    l.pickups.push(Vec3::new(0.0, 8.5, -13.0));
+    let loader = MockLoader(l);
+    let p = crate::probe(&loader, &cfg()).unwrap();
+    let spec = crate::run::RunSpec { index: 0, bot: crate::bots::BotKind::Platformer, skill: crate::skill::Skill::Novice, seed: 3, max_time: 30.0, tunables: Default::default(), overrides: Default::default() };
+    let r = crate::run::run_one(&loader, &p.world, &spec);
+    for (t, pos) in r.path.iter().step_by(2) {
+        println!("{t:.2} {pos:?}");
+    }
+    println!("{:?} {} jumps {} gave_up {:?}", r.outcome, r.time, r.jumps, r.gave_up);
+}
