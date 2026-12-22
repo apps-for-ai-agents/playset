@@ -236,6 +236,18 @@ impl Entity {
         let f = self.rot * Vec3::Z;
         f.x.atan2(f.z)
     }
+    pub fn animated_pose(&self, time: f32) -> (Vec3, Quat) {
+        let mut pos = self.pos;
+        let mut rot = self.rot;
+        if self.bob != 0.0 {
+            pos.y += (time * 2.4 + self.bob_phase).sin() * self.bob;
+        }
+        if self.spin != Vec3::ZERO {
+            let a = self.spin * time;
+            rot *= Quat::from_euler(glam::EulerRot::YXZ, a.y.to_radians(), a.x.to_radians(), a.z.to_radians());
+        }
+        (pos, rot)
+    }
     pub fn is_scenery(&self) -> bool {
         self.decor || matches!(self.prefab.as_str(), "track" | "track_wall" | "curb" | "start_line" | "terrain" | "ground")
     }

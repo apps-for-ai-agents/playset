@@ -79,7 +79,7 @@ const gem = g.spawn("gem", { at: [0, 1, 6], tag: "pickup", value: 5, spin: 90, b
 ```
 
 Prefabs (`g.names("prefabs")` lists all 100+): primitives `block`/`box`, `rounded_block`,
-`sphere`, `cylinder`, `cone`, `capsule`, `torus`, `ramp`, `prism`, `plane`; nature `tree`, `pine`,
+`sphere`, `cylinder`, `cone`, `capsule`, `torus`, `ramp` (rises along +Z, the way a player at `rot: 0` faces), `prism`, `plane`; nature `tree`, `pine`,
 `palm`, `birch`, `dead_tree`, `bush`, `rock`, `boulder`, `cliff`, `grass`, `flowers`, `mushroom`,
 `log`, `stump`, `cloud`, `mountain`, `cactus`; props `crate`, `barrel`, `coin`, `gem`, `heart`,
 `key`, `star`, `chest`, `flag`, `checkpoint`, `sign`, `fence`, `lamp`, `torch`, `cannon`, `bomb`,
@@ -92,7 +92,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 | option | meaning |
 |---|---|
 | `at` | position; prefabs stand on their base (marble and ball: centre) |
-| `rot`, `scale` | yaw in degrees; uniform number or `[x, y, z]`; `size: [w, h, d]` sets primitive size |
+| `rot`, `scale`, `size` | yaw in degrees; `scale` multiplies the model; `size: [w, h, d]` is the size in metres for any prefab (`size: 3` makes the longest side 3 m) |
 | `color`, `emissive` | main colour; glow 0..3 |
 | `tag` / `tags` | `"enemy"` or `["enemy", "flying"]` |
 | `body` | `"static"`, `"dynamic"`, `"kinematic"`, `"sensor"`, `"none"` (chosen for you, see below) |
@@ -101,7 +101,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 | `ai` | a behaviour, see AI |
 | `health` | hit points (player 3, AI enemies 1 by default) |
 | `value` | score for a pickup (default 1) |
-| `spin`, `bob` | degrees per second about Y; bob height |
+| `spin`, `bob` | degrees per second about Y; bob height. On `body: "kinematic"` they move the collider too (spinning bars push the player) |
 | `light` | `true` or `{ color, intensity, range }` |
 | `label`, `bar` | text above it; health bar above it |
 | `life` | destroy after this many seconds |

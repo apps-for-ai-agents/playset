@@ -194,7 +194,7 @@ impl Core {
             if walls {
                 let wc = if (i / 3) % 2 == 0 { wall_c } else { curb_a };
                 wb.color = [wc[0], wc[1], wc[2], 1.0];
-                let wh = Vec3::Y * 0.75;
+                let wh = Vec3::Y * 0.42;
                 let off = hw + cw + 0.4;
                 for side in [1.0f32, -1.0] {
                     let pa = a + li * off * side;
