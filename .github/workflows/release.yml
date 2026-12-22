@@ -67,7 +67,7 @@ jobs:
         shell: bash
         run: |
           target/${{ matrix.target }}/release/playset --version
-          target/${{ matrix.target }}/release/playset export examples/kart.js -o smoke.html
+          target/${{ matrix.target }}/release/playset export examples/kart/game.js -o smoke.html
           ls -l smoke.html
       - name: Package
         shell: bash
