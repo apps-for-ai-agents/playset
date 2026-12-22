@@ -209,3 +209,36 @@ fn marble_does_not_route_along_rails() {
     let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
     assert_eq!(e.wins, e.runs, "{}", r.to_text());
 }
+
+#[test]
+fn lift_and_ferry_are_ridden() {
+    for game in ["lift.js", "ferry.js"] {
+        let r = race(game);
+        assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+        let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+        assert_eq!(e.wins, e.runs, "{}", r.to_text());
+    }
+}
+
+#[test]
+fn flyer_threads_rings_around_walls() {
+    let r = race("flyer_rings.js");
+    assert_eq!(r.bot, "flyer", "{}", r.to_text());
+    let path = format!("{}/tests/games/flyer_rings.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let cfg = Config { runs_per_skill: 4, max_time: 60.0, threads: 8, fixes: false, explorer_runs: 0, ..Config::default() };
+    let r = playtest(&loader, &cfg);
+    let expert: Vec<_> = r.run_list.iter().filter(|l| l.bot == "flyer" && l.skill == "expert").collect();
+    assert!(!expert.is_empty(), "{}", r.to_text());
+    assert!(expert.iter().all(|l| l.message == "5/5 rings"), "{:?}", expert.iter().map(|l| (&l.outcome, &l.message)).collect::<Vec<_>>());
+}
+
+#[test]
+fn sword_bot_swings_at_enemies() {
+    for name in ["melee_room.js", "melee_guard.js"] {
+        let r = race(name);
+        assert_eq!(r.bot, "topdown", "{}", r.to_text());
+        let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+        assert_eq!(e.wins, e.runs, "{}", r.to_text());
+    }
+}

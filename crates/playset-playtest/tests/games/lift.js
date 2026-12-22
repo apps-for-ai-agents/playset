@@ -1,0 +1,8 @@
+g.title("Lift", { goal: "Ride the lift up to the flag" })
+g.world({ sky: "day" })
+const hero = g.spawn("hero", { at: [0, 0, 0], control: "platformer", tag: "player" })
+g.spawn("block", { at: [0, 2.5, 14], scale: [6, 5, 6], color: "stone" })
+const lift = g.spawn("block", { at: [0, 0.25, 9.5], scale: [3, 0.5, 3], body: "kinematic", color: "orange" })
+g.tween(lift, { y: 4.75 }, { time: 2.5, ease: "sineInOut", loop: "yoyo" })
+g.spawn("flag", { at: [0, 5, 15], tag: "goal" })
+hero.onTouch("goal", () => g.win("Up"))

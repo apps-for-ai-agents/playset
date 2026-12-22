@@ -1,0 +1,7 @@
+g.title("Gate Guard", { goal: "Get past the guards to the exit" })
+g.world({ ground: "grass" })
+const hero = g.spawn("knight", { at: [0, 0, -12], control: "topdown", tag: "player", weapon: "sword" })
+g.spawn("block", { at: [-5, 0, 0], scale: [6, 2, 1] })
+g.spawn("block", { at: [5, 0, 0], scale: [6, 2, 1] })
+for (const x of [-1, 1]) g.spawn("skeleton", { at: [x, 0, 1.5], tag: "enemy", health: 3, ai: { type: "chase", speed: 2.5, range: 6 } })
+g.spawn("portal", { at: [0, 0, 12], tag: "goal" })

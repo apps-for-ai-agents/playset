@@ -150,6 +150,8 @@ pub struct RunLine {
     pub progress: f32,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub message: String,
+    #[serde(default)]
+    pub score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

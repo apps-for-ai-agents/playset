@@ -1,5 +1,5 @@
 use crate::nav::{Grid, Nav};
-use crate::sim::{Body, Ent, Obs, Sim, Track, Tunable};
+use crate::sim::{Body, Ent, LoadOpts, Loader, Obs, Sim, Track, Tunable};
 use glam::Vec3;
 use playset_physics::ControllerDesc;
 use serde::{Deserialize, Serialize};
@@ -196,6 +196,8 @@ pub struct World {
     pub race_laps: Option<u32>,
     pub nonflat: Vec<u32>,
     pub tiles: Vec<Tile>,
+    pub movers: Vec<Mover>,
+    pub touch_tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -279,6 +281,185 @@ pub fn sample_static(sim: &dyn Sim, lo: Vec3, hi: Vec3, id: u32) -> Option<(bool
     Some((false, tiles, false))
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mover {
+    pub ent: u32,
+    pub half: Vec3,
+    pub dt: f32,
+    pub track: Vec<Vec3>,
+    pub period: Option<f32>,
+}
+
+pub const SURVEY_SECONDS: f32 = 12.0;
+const SURVEY_EVERY: usize = 6;
+
+impl Mover {
+    pub fn span(&self) -> f32 {
+        self.dt * (self.track.len().max(1) - 1) as f32
+    }
+    pub fn cycle(&self) -> f32 {
+        self.period.unwrap_or_else(|| self.span()).max(self.dt)
+    }
+    pub fn pos_at(&self, t: f32) -> Vec3 {
+        let span = self.span();
+        let t = match self.period {
+            Some(p) if t > span => span - p + (t - span).rem_euclid(p),
+            _ => t.clamp(0.0, span),
+        };
+        let f = t / self.dt;
+        let i = (f.floor() as usize).min(self.track.len() - 1);
+        let j = (i + 1).min(self.track.len() - 1);
+        self.track[i].lerp(self.track[j], f - i as f32)
+    }
+}
+
+fn period_of(track: &[Vec3], dt: f32) -> Option<f32> {
+    let amp = track.iter().map(|p| (*p - track[0]).length()).fold(0.0f32, f32::max);
+    let n = track.len();
+    let err = |p: usize| -> f32 { (0..n - p).map(|i| (track[i] - track[i + p]).length()).sum::<f32>() / (n - p) as f32 };
+    let tol = 0.03 * amp + 0.02;
+    let mut p = 4;
+    while p < n / 2 {
+        let e = err(p);
+        if e < tol && e <= err(p + 1) {
+            return Some(p as f32 * dt);
+        }
+        p += 1;
+    }
+    None
+}
+
+pub fn mover_candidates(obs: &Obs, genre: Genre, player_half: Vec3) -> Vec<u32> {
+    let support = min_support(genre, player_half);
+    obs.entities
+        .iter()
+        .filter(|e| e.body == Body::Kinematic && Some(e.id) != obs.player && e.controller.is_none() && !e.has_any(ENEMY) && !e.has_any(HAZARD) && !e.has_any(PICKUP) && !e.has_any(GOAL))
+        .filter(|e| 2.0 * e.half.x.min(e.half.z) >= support && e.half.y < 3.0)
+        .map(|e| e.id)
+        .collect()
+}
+
+pub fn survey_movers(loader: &dyn Loader, opts: &LoadOpts, ids: &[u32]) -> Vec<Mover> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let Ok(mut sim) = loader.load(opts) else { return Vec::new() };
+    let first = sim.observe();
+    let mut tracks: Vec<(u32, Vec3, Vec<Vec3>)> = ids.iter().filter_map(|id| first.ent(*id).map(|e| (*id, e.half, vec![e.pos]))).collect();
+    let dt = SURVEY_EVERY as f32 / 60.0;
+    'run: for _ in 0..(SURVEY_SECONDS / dt) as usize {
+        for _ in 0..SURVEY_EVERY {
+            if sim.step(&playset_scene::Input::default()).is_err() {
+                break 'run;
+            }
+        }
+        let o = sim.observe();
+        for t in tracks.iter_mut() {
+            let p = o.ent(t.0).map(|e| e.pos).unwrap_or(*t.2.last().unwrap_or(&Vec3::ZERO));
+            t.2.push(p);
+        }
+    }
+    tracks
+        .into_iter()
+        .filter(|t| t.2.len() > 8 && t.2.iter().any(|p| (*p - t.2[0]).length() > 0.3))
+        .map(|(ent, half, track)| {
+            let period = period_of(&track, dt);
+            Mover { ent, half, dt, track, period }
+        })
+        .collect()
+}
+
+impl World {
+    pub fn learn(&mut self, loader: &dyn Loader, opts: &LoadOpts, obs: &Obs) {
+        if let Some(src) = loader.source() {
+            self.touch_tags = touch_tags(src);
+        }
+        let ids = mover_candidates(obs, self.genre, self.player_half);
+        let movers = survey_movers(loader, opts, &ids);
+        if movers.is_empty() {
+            return;
+        }
+        self.nav.add_movers(&movers, self.caps.as_ref(), self.player_half);
+        self.movers = movers;
+    }
+
+    pub fn mover_top_now(&self, obs: &Obs, m: usize) -> Option<Vec3> {
+        let mv = self.movers.get(m)?;
+        obs.ent(mv.ent).map(|e| e.pos + Vec3::Y * mv.half.y)
+    }
+
+    pub fn standing_on(&self, obs: &Obs, feet: Vec3) -> Option<usize> {
+        if self.movers.is_empty() {
+            return self.nav.surface_at(feet);
+        }
+        let top = |m: usize| self.mover_top_now(obs, m);
+        self.nav.mover_at(feet, 0.45, 0.45, &top).or_else(|| self.nav.surface_at(feet)).or_else(|| self.nav.mover_at(feet, 0.3, 1.5, &top))
+    }
+}
+
+fn boundary(s: &str, at: usize) -> usize {
+    (0..=at.min(s.len())).rev().find(|k| s.is_char_boundary(*k)).unwrap_or(0)
+}
+
+fn braced(s: &str) -> &str {
+    let mut depth = 0i32;
+    for (k, ch) in s.char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &s[..k + 1];
+                }
+            }
+            _ => {}
+        }
+    }
+    s
+}
+
+pub fn handler_body(after: &str) -> &str {
+    let arrow = after.find("=>");
+    let func = after.find("function");
+    let tail = match (arrow, func) {
+        (Some(a), Some(f)) if f < a => &after[f..],
+        (Some(a), _) => after[a + 2..].trim_start(),
+        (None, Some(f)) => &after[f..],
+        (None, None) => return &after[..boundary(after, 400)],
+    };
+    if tail.starts_with("function") {
+        return tail.find('{').map(|o| braced(&tail[o..])).unwrap_or(tail);
+    }
+    if tail.starts_with('{') {
+        braced(tail)
+    } else {
+        &tail[..tail.find('\n').unwrap_or(tail.len())]
+    }
+}
+
+pub fn touch_tags(src: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = src;
+    while let Some(i) = rest.find("onTouch(") {
+        let after = &rest[i + 8..];
+        let end = after.find(['=', '{']).unwrap_or(after.len());
+        let end = boundary(after, end.min(200));
+        let args = &after[..end];
+        let lits: Vec<&str> = args.split('"').skip(1).step_by(2).collect();
+        let body = handler_body(after);
+        let harmful = ["lose(", "damage(", "kill(", "die(", "respawn("].iter().any(|k| body.contains(k));
+        if let Some(t) = lits.last() {
+            let t = t.to_string();
+            let known = ENEMY.contains(&t.as_str()) || HAZARD.contains(&t.as_str()) || GOAL.contains(&t.as_str()) || PICKUP.contains(&t.as_str()) || CHECKPOINT.contains(&t.as_str()) || t == "player";
+            if !harmful && !known && !out.contains(&t) {
+                out.push(t);
+            }
+        }
+        rest = &after[end..];
+    }
+    out
+}
+
 pub fn fmt_v(v: Vec3) -> String {
     format!("({:.1}, {:.1}, {:.1})", v.x, v.y, v.z)
 }
@@ -309,7 +490,12 @@ impl World {
                 .collect()
         };
         let pickups = things(PICKUP);
-        let goals = things(GOAL);
+        let tagged = obs.entities.iter().any(|e| Some(e.id) != player.as_ref().map(|p| p.id) && e.tags.iter().any(|t| GOAL.contains(&t.as_str())));
+        let goals: Vec<Thing> = if tagged {
+            obs.entities.iter().filter(|e| Some(e.id) != player.as_ref().map(|p| p.id) && e.tags.iter().any(|t| GOAL.contains(&t.as_str()))).map(Thing::from).collect()
+        } else {
+            things(GOAL)
+        };
         let enemies = things(ENEMY);
         let hazards = things(HAZARD);
         let checkpoints = things(CHECKPOINT);
@@ -320,7 +506,7 @@ impl World {
         if genre == Genre::Unknown && (!spots.is_empty() || !targets.is_empty()) {
             genre = Genre::Pointer;
         }
-        if genre == Genre::TopDown && !enemies.is_empty() && interactables.is_empty() {
+        if genre == Genre::TopDown && !enemies.is_empty() && interactables.is_empty() && obs.weapon.is_none() {
             genre = Genre::TwinStick;
         }
         let statics: Vec<(Vec3, Vec3, u32)> = obs
@@ -399,6 +585,8 @@ impl World {
             race_laps: obs.race.as_ref().map(|r| r.laps),
             nonflat,
             tiles,
+            movers: Vec::new(),
+            touch_tags: Vec::new(),
         }
     }
 
