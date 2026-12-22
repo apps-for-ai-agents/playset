@@ -451,6 +451,9 @@ impl Sim for MockSim {
     fn gravity(&self) -> f32 {
         self.lvl.gravity
     }
+    fn capabilities(&self, ctrl: &ControllerDesc, body_height: f32) -> crate::world::Caps {
+        crate::world::Caps::from_controller(ctrl, self.lvl.gravity, body_height)
+    }
 }
 
 pub fn oval(w: f32, h: f32, n: usize) -> Vec<Vec3> {

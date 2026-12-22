@@ -51,6 +51,8 @@ pub struct Caps {
     pub min_turn_radius: f32,
     pub body_height: f32,
     pub measured: bool,
+    #[serde(skip)]
+    pub reach_curve: Option<playset_physics::Reach>,
 }
 
 impl Caps {
@@ -66,6 +68,7 @@ impl Caps {
             min_turn_radius: 0.0,
             body_height,
             measured: false,
+            reach_curve: None,
         };
         match *c {
             ControllerDesc::Platformer { speed, jump_height, .. } => {
@@ -113,6 +116,12 @@ impl Caps {
     }
 
     pub fn reach(&self, dh: f32) -> f32 {
+        if let Some(r) = &self.reach_curve {
+            if dh <= 0.0 {
+                return r.jump_gap.max(r.jump_distance) + (-dh) * r.run_speed * 0.25;
+            }
+            return r.ledge_reach(dh).unwrap_or(0.0);
+        }
         let base = self.air_time(dh).unwrap_or(0.0) * self.run_speed;
         if self.measured && self.jump_gap > 0.0 {
             let t0 = self.air_time(0.0).unwrap_or(0.0) * self.run_speed;
@@ -200,7 +209,8 @@ impl World {
         let player = obs.player_ent().cloned().or_else(|| obs.entities.iter().find(|e| e.has("player")).cloned());
         let gravity = sim.gravity();
         let player_half = player.as_ref().map(|p| p.half).unwrap_or(Vec3::new(0.4, 0.9, 0.4));
-        let caps = player.as_ref().and_then(|p| p.controller.as_ref()).map(|c| measured_caps(c, gravity, player_half.y * 2.0));
+        let caps = player.as_ref().and_then(|p| p.controller.as_ref()).map(|c| sim.capabilities(c, player_half.y * 2.0));
+        let _ = gravity;
         let things = |tags: &[&str]| -> Vec<Thing> {
             obs.entities
                 .iter()
@@ -300,5 +310,26 @@ impl World {
 }
 
 pub fn measured_caps(c: &ControllerDesc, gravity: f32, body_height: f32) -> Caps {
-    Caps::from_controller(c, gravity, body_height)
+    let mut caps = Caps::from_controller(c, gravity, body_height);
+    let r = playset_physics::capabilities_with(&playset_physics::Tuning::from_desc(c), gravity);
+    if r.run_speed > 0.0 || r.top_speed > 0.0 {
+        caps.run_speed = if r.run_speed > 0.0 { r.run_speed } else { r.top_speed };
+        caps.top_speed = if r.top_speed > 0.0 { r.top_speed } else { caps.run_speed };
+        if r.ledge_height > 0.0 {
+            caps.jump_height = r.ledge_height;
+        }
+        if r.jump_gap > 0.0 {
+            caps.jump_gap = r.jump_gap;
+        }
+        if r.accel > 0.0 {
+            caps.accel = r.accel;
+        }
+        let turn = if r.drift_turn_radius > 0.0 { r.min_turn_radius.min(r.drift_turn_radius) } else { r.min_turn_radius };
+        if turn > 0.0 {
+            caps.min_turn_radius = turn;
+        }
+        caps.measured = true;
+        caps.reach_curve = Some(r);
+    }
+    caps
 }

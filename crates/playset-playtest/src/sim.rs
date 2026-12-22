@@ -237,6 +237,9 @@ pub trait Sim {
     fn gravity(&self) -> f32 {
         9.81
     }
+    fn capabilities(&self, ctrl: &ControllerDesc, body_height: f32) -> crate::world::Caps {
+        crate::world::measured_caps(ctrl, self.gravity(), body_height)
+    }
     fn dt(&self) -> f32 {
         1.0 / 60.0
     }
