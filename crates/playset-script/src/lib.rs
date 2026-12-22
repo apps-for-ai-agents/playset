@@ -246,6 +246,24 @@ impl Game {
         Ok(g)
     }
 
+    pub fn load_path_lenient(path: &Path, opts: &LoadOptions) -> Game {
+        match Game::load_path(path, opts) {
+            Ok(g) => g,
+            Err(e) => {
+                let mut o = opts.clone();
+                if let Some(n) = path.file_name().and_then(|n| n.to_str()) {
+                    o.file_name = n.to_string();
+                }
+                let mut g = Game::load_with("", &o).expect("empty game always loads");
+                g.path = Some(path.to_path_buf());
+                g.source = std::fs::read_to_string(path).unwrap_or_default();
+                g.core.borrow_mut().error_text = Some(e.to_string());
+                g.error = Some(e);
+                g
+            }
+        }
+    }
+
     pub fn load_with(source: &str, opts: &LoadOptions) -> Result<Game, ScriptError> {
         let core = Core::with_options(&CoreOptions { seed: opts.seed, tunables: opts.tunables.clone(), overrides: opts.overrides.clone(), skip_title: opts.skip_title });
         Game::boot(source, opts, core, 0)

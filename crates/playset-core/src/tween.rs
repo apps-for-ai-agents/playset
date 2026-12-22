@@ -147,6 +147,7 @@ pub enum Prop {
     Spin,
     Tint,
     Emissive,
+    Action,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -228,8 +229,9 @@ impl Core {
                 "spin" | "turn" => Prop::Spin,
                 "color" | "tint" | "colour" => Prop::Tint,
                 "emissive" | "glow" => Prop::Emissive,
+                "action" | "open" => Prop::Action,
                 other => {
-                    let known = ["pos", "move", "x", "y", "z", "scale", "rot", "spin", "color", "emissive"];
+                    let known = ["pos", "move", "x", "y", "z", "scale", "rot", "spin", "color", "emissive", "action"];
                     return Err(format!("g.tween: cannot tween '{other}'.{} Tweenable: {}. For your own numbers use g.tween(obj, {{ field: value }}).", did_you_mean(other, known.iter().copied()), known.join(", ")));
                 }
             };
@@ -238,7 +240,7 @@ impl Core {
             match prop {
                 Prop::Pos | Prop::Move => to = v.vec3().ok_or_else(|| format!("g.tween: '{k}' must be [x, y, z], got {}.", v.describe()))?.extend(0.0),
                 Prop::Scale => to = v.vec3().ok_or_else(|| format!("g.tween: 'scale' must be a number or [x, y, z], got {}.", v.describe()))?.extend(0.0),
-                Prop::X | Prop::Y | Prop::Z | Prop::Emissive | Prop::Spin => to = Vec4::splat(v.f32().ok_or_else(|| format!("g.tween: '{k}' must be a number, got {}.", v.describe()))?),
+                Prop::X | Prop::Y | Prop::Z | Prop::Emissive | Prop::Spin | Prop::Action => to = Vec4::splat(v.f32().ok_or_else(|| format!("g.tween: '{k}' must be a number, got {}.", v.describe()))?),
                 Prop::Rot => rot_to = rot_from_val(v).ok_or_else(|| format!("g.tween: 'rot' must be degrees or [x, y, z] degrees, got {}.", v.describe()))?,
                 Prop::Tint => {
                     let c = v.color().ok_or_else(|| format!("g.tween: 'color' must be a colour, got {}.", v.describe()))?;
@@ -280,6 +282,7 @@ impl Core {
             Prop::Rot | Prop::Spin => (Vec4::splat(e.yaw().to_degrees()), e.rot),
             Prop::Tint => (Vec4::from(e.tint), Quat::IDENTITY),
             Prop::Emissive => (Vec4::splat(e.emissive), Quat::IDENTITY),
+            Prop::Action => (Vec4::splat(e.action), Quat::IDENTITY),
         }
     }
 
@@ -379,6 +382,11 @@ impl Core {
             Prop::Emissive => {
                 if let Some(e) = self.store.get_mut(id) {
                     e.emissive = v.x;
+                }
+            }
+            Prop::Action => {
+                if let Some(e) = self.store.get_mut(id) {
+                    e.action = v.x;
                 }
             }
         }

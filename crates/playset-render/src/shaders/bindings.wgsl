@@ -3,7 +3,7 @@
 @group(0) @binding(2) var shadow_samp: sampler_comparison;
 @group(0) @binding(3) var ao_tex: texture_2d<f32>;
 @group(0) @binding(4) var lin_samp: sampler;
-@group(0) @binding(5) var scene_depth: texture_depth_2d;
+@group(0) @binding(5) var scene_depth: texture_2d<f32>;
 
 fn view_depth_of(world: vec3<f32>) -> f32 {
     return -(g.view * vec4<f32>(world, 1.0)).z;
@@ -12,7 +12,7 @@ fn view_depth_of(world: vec3<f32>) -> f32 {
 fn linear_scene_depth(pix: vec2<i32>) -> f32 {
     let dims = vec2<i32>(textureDimensions(scene_depth));
     let p = clamp(pix, vec2<i32>(0), dims - 1);
-    let d = textureLoad(scene_depth, p, 0);
+    let d = textureLoad(scene_depth, p, 0).r;
     let ndc = vec2<f32>((f32(p.x) + 0.5) / f32(dims.x) * 2.0 - 1.0, 1.0 - (f32(p.y) + 0.5) / f32(dims.y) * 2.0);
     let v = g.inv_proj * vec4<f32>(ndc, d, 1.0);
     return -v.z / v.w;

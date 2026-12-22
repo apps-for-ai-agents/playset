@@ -180,7 +180,8 @@ fn island_height(x: f32, z: f32) -> f32 {
     let base = 1.0 - (r / 15.5).powf(2.2);
     let n = fbm(x * 0.09 + 3.0, z * 0.09 - 1.0, 7) - 0.5;
     let hill = (-((x - 3.0).powi(2) + (z + 2.0).powi(2)) / 40.0).exp() * 2.6;
-    (base * 2.2 + n * 2.0 + hill).max(-3.0) - 0.4
+    let drop = ((r - 14.0) / 12.0).clamp(0.0, 1.0);
+    (base * 2.2 + n * 2.0 + hill - drop * drop * 7.0).max(-9.0) - 0.4
 }
 
 fn terrain(size: f32, n: usize, hf: &dyn Fn(f32, f32) -> f32, colf: &dyn Fn(f32, Vec3, f32, f32) -> [f32; 4]) -> MeshData {
@@ -320,7 +321,7 @@ fn island_scene() -> Scene {
         }
         mix4(grass, grass2, var)
     };
-    meshes.push((1, terrain(34.0, 48, &island_height, &colf)));
+    meshes.push((1, terrain(64.0, 80, &island_height, &colf)));
     meshes.push((2, tree_round(5, "grass", "forest")));
     meshes.push((3, tree_round(9, "lime", "grass")));
     meshes.push((4, tree_pine(4)));
@@ -367,7 +368,7 @@ fn island_scene() -> Scene {
     fr.instances.push(inst(7, Vec3::new(hx, island_height(hx, hz) - 0.05, hz), 0.35, 1.0, flags::DEFAULT));
     fr.instances.push(inst(8, Vec3::new(6.5, 0.0, 11.0), 0.6, 1.0, flags::DEFAULT));
     fr.instances.push(inst(9, Vec3::new(10.2, 0.02, 14.5), 1.9, 1.0, flags::DEFAULT));
-    fr.camera = Camera { eye: [24.0, 17.0, 30.0], target: [0.0, 0.8, 0.5], up: [0.0, 1.0, 0.0], fov_y: 34f32.to_radians(), near: 0.3, far: 600.0, ortho_height: 0.0 };
+    fr.camera = Camera { eye: [27.0, 9.5, 33.0], target: [0.0, 2.2, 0.0], up: [0.0, 1.0, 0.0], fov_y: 38f32.to_radians(), near: 0.3, far: 800.0, ortho_height: 0.0 };
     fr.time = 3.0;
     Scene { meshes, frame: fr }
 }
@@ -479,7 +480,7 @@ fn track_scene() -> Scene {
     fr.env = presets::environment("day").unwrap();
     fr.instances.push(inst(2, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
     fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
-    let tk = 0.32f32;
+    let tk = 0.62f32;
     let kp = pt(tk);
     let kd = (pt(tk + 0.01) - kp).normalize();
     let yaw = kd.x.atan2(kd.z);
@@ -491,9 +492,9 @@ fn track_scene() -> Scene {
     let p0 = pt(0.0);
     fr.instances.push(inst(9, p0, std::f32::consts::FRAC_PI_2, 1.0, flags::DEFAULT));
     let mut rng = Rng(7);
-    for _ in 0..90 {
+    for _ in 0..160 {
         let t = rng.range(0.0, 6.28);
-        let off = rng.range(9.0, 30.0) * if rng.f() < 0.5 { -1.0 } else { 1.0 };
+        let off = rng.range(8.5, 26.0) * if rng.f() < 0.5 { -1.0 } else { 1.0 };
         let p = pt(t);
         let d = (pt(t + 0.01) - p).normalize();
         let sd = d.cross(Vec3::Y).normalize();
@@ -607,6 +608,73 @@ fn night_scene() -> Scene {
     Scene { meshes, frame: fr }
 }
 
+fn fx_scene() -> Scene {
+    use playset_fx::{EmitOpts, Fx};
+    let mut meshes = Vec::new();
+    let mut g = Mb::default();
+    let gc = col("grass");
+    let gc2 = mix4(col("grass"), col("lime"), 0.3);
+    for j in 0..30 {
+        for i in 0..30 {
+            let x0 = -60.0 + i as f32 * 4.0;
+            let z0 = -60.0 + j as f32 * 4.0;
+            let c = mix4(gc, gc2, if (i + j) % 2 == 0 { 0.0 } else { 0.4 });
+            g.quad(Vec3::new(x0, 0.0, z0), Vec3::new(x0, 0.0, z0 + 4.0), Vec3::new(x0 + 4.0, 0.0, z0 + 4.0), Vec3::new(x0 + 4.0, 0.0, z0), c, [0.95, 0.0, 0.0, 1.0]);
+        }
+    }
+    meshes.push((1, g.m));
+    let mut crate_m = Mb::default();
+    crate_m.boxm(Vec3::new(0.0, 0.5, 0.0), Vec3::splat(0.5), col("wood"), MAT);
+    meshes.push((2, crate_m.m));
+    let mut post = Mb::default();
+    post.cyl(Vec3::ZERO, 0.25, 0.3, 0.5, 8, col("stone"), MAT, true);
+    meshes.push((3, post.m));
+    meshes.push((4, tree_round(77, "grass", "forest")));
+    meshes.push((5, tree_pine(61)));
+    let mut fr = Frame::default();
+    fr.env = presets::environment("day").unwrap();
+    fr.instances.push(inst(1, Vec3::ZERO, 0.0, 1.0, flags::DEFAULT));
+    for (x, z) in [(-7.0, -3.0), (-6.0, -4.0), (8.0, -5.0), (2.5, -6.0)] {
+        fr.instances.push(inst(2, Vec3::new(x, 0.0, z), 0.3, 1.0, flags::DEFAULT));
+    }
+    fr.instances.push(inst(3, Vec3::new(-4.5, 0.0, 1.5), 0.0, 1.0, flags::DEFAULT));
+    let mut rng = Rng(5);
+    for _ in 0..24 {
+        let a = rng.range(0.0, 6.28);
+        let r = rng.range(14.0, 30.0);
+        fr.instances.push(inst(4 + (rng.f() * 2.0) as u32, Vec3::new(a.cos() * r, 0.0, a.sin() * r - 8.0), rng.range(0.0, 6.0), rng.range(0.9, 1.4), flags::DEFAULT | flags::WIND));
+    }
+    let mut fx = Fx::new(9);
+    let d = EmitOpts::default();
+    fx.start("fire", Vec3::new(-4.5, 0.5, 1.5), &d, 0.0);
+    fx.start("smoke", Vec3::new(6.0, 0.2, -1.0), &d, 0.0);
+    fx.start("magic", Vec3::new(3.2, 0.0, 2.6), &d, 0.0);
+    fx.start("snow", Vec3::new(0.0, 0.0, 0.0), &EmitOpts { scale: 0.6, ..Default::default() }, 0.0);
+    let dt = 1.0 / 60.0;
+    for step in 0..150 {
+        if step == 100 {
+            fx.emit("explosion", Vec3::new(0.0, 0.0, -2.0), &d);
+        }
+        if step == 60 {
+            fx.emit("confetti", Vec3::new(-1.5, 0.2, 3.0), &d);
+        }
+        if step == 125 {
+            fx.emit("coin_burst", Vec3::new(-2.6, 1.0, 4.5), &d);
+            fx.emit("hit", Vec3::new(5.2, 1.0, 3.0), &EmitOpts { color: Some([1.0, 0.6, 0.3]), ..Default::default() });
+        }
+        if step == 135 {
+            fx.emit("splash", Vec3::new(1.5, 0.0, 5.0), &d);
+            fx.emit("sparkle", Vec3::new(-6.0, 1.5, 3.5), &d);
+        }
+        fx.update(dt);
+    }
+    fx.particles(&mut fr.particles);
+    fr.lights.push(PointLight { pos: [-4.5, 1.4, 1.5], color: [1.0, 0.6, 0.3], intensity: 6.0, range: 7.0 });
+    fr.camera = Camera { eye: [0.0, 5.0, 15.0], target: [0.0, 1.2, 0.0], up: [0.0, 1.0, 0.0], fov_y: 50f32.to_radians(), near: 0.2, far: 400.0, ortho_height: 0.0 };
+    fr.time = 2.5;
+    Scene { meshes, frame: fr }
+}
+
 fn save_png(path: &str, w: u32, h: u32, rgba: &[u8]) {
     let f = std::fs::File::create(path).expect("create png");
     let bw = std::io::BufWriter::new(f);
@@ -640,7 +708,7 @@ fn main() {
             "--profile" => opts.profile = true,
             "--no-msaa" => opts.msaa = 1,
             "--no-ssao" => opts.ssao = false,
-            "--neutral" => opts.tonemap = Tonemap::Neutral,
+            "--agx" => opts.tonemap = Tonemap::AgX,
             "--aces" => opts.tonemap = Tonemap::Aces,
             "--env" => {
                 env_override = Some(args[i + 1].clone());
@@ -651,7 +719,7 @@ fn main() {
         i += 1;
     }
     if scenes.is_empty() {
-        scenes = vec!["island".into(), "track".into(), "night".into()];
+        scenes = vec!["island".into(), "track".into(), "night".into(), "fx".into()];
     }
     std::fs::create_dir_all(&out).unwrap();
     let mut r = Renderer::new_offscreen_blocking(size.0, size.1, opts).expect("renderer");
@@ -661,6 +729,7 @@ fn main() {
             "island" => island_scene(),
             "track" => track_scene(),
             "night" => night_scene(),
+            "fx" => fx_scene(),
             _ => {
                 eprintln!("unknown scene {name}");
                 continue;

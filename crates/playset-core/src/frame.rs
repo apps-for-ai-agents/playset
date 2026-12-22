@@ -1,8 +1,10 @@
 use glam::{Mat4, Quat, Vec3};
-use playset_mesh::{AnimState, Rig};
+use std::rc::Rc;
+
+use playset_mesh::AnimState;
 use playset_scene::{Frame, Instance, PointLight};
 
-use crate::world::{Entity, EntityId};
+use crate::world::{Entity, EntityId, Skel};
 use crate::Core;
 
 impl Core {
@@ -65,26 +67,38 @@ impl Core {
             }
             let emissive = e.emissive + flash * 1.5;
             let anim = AnimState {
-                time: e.anim_time,
+                time: self.time + e.bob_phase,
                 speed: if e.ctrl.is_some() { e.ctrl_state.speed } else { Vec3::new(e.vel.x, 0.0, e.vel.z).length() },
                 vertical_speed: e.vel.y,
                 grounded: e.ctrl_state.grounded || e.ctrl.is_none(),
                 turn: e.turn,
-                action: 0.0,
+                action: e.action,
+                distance: e.anim_dist,
             };
+            let mut posed: Vec<(*const Skel, Vec<Mat4>)> = Vec::new();
             for p in &e.visual {
-                let mut m = world * p.local;
-                if p.rig != Rig::None {
-                    let a = playset_mesh::animate(p.rig, &p.name, &anim);
-                    if a != Mat4::IDENTITY {
-                        m = m * Mat4::from_translation(p.pivot) * a * Mat4::from_translation(-p.pivot);
+                let pm = match &p.skel {
+                    None => Mat4::IDENTITY,
+                    Some(s) if !s.animated => s.rest.get(p.idx).copied().unwrap_or(Mat4::IDENTITY),
+                    Some(s) => {
+                        let ptr = Rc::as_ptr(s);
+                        match posed.iter().find(|(q, _)| *q == ptr) {
+                            Some((_, v)) => v.get(p.idx).copied().unwrap_or(Mat4::IDENTITY),
+                            None => {
+                                let v = s.prefab.pose(&anim);
+                                let m = v.get(p.idx).copied().unwrap_or(Mat4::IDENTITY);
+                                posed.push((ptr, v));
+                                m
+                            }
+                        }
                     }
-                }
+                };
+                let m = world * p.local * pm;
                 let t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
                 f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: e.flags | p.flags });
             }
             if let Some((c, i, r)) = e.light {
-                let p = world.transform_point3(Vec3::new(0.0, e.center.y + e.half.y * 0.6, 0.0));
+                let p = world.transform_point3(e.light_off);
                 f.lights.push(PointLight { pos: p.into(), color: c, intensity: i, range: r });
             }
         }

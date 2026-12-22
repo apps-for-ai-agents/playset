@@ -1,8 +1,10 @@
 "use strict";
 (function () {
-  const call = globalThis.__ps;
+  const NAMES = Array.isArray(globalThis.__ps_ops) ? globalThis.__ps_ops : Object.keys(globalThis.__ops || {});
+  const OPS_OBJ = globalThis.__ops;
+  const call = typeof globalThis.__ps === "function" ? globalThis.__ps : (id, ...a) => OPS_OBJ[NAMES[id]](...a);
   const OP = {};
-  globalThis.__ps_ops.forEach((n, i) => { OP[n] = i; });
+  NAMES.forEach((n, i) => { OP[n] = i; });
 
   const SAFE = new Set(["then", "toJSON", "constructor", "valueOf", "toString", "inspect", "length", "prototype", "__proto__", "nodeType", "$$typeof", "asymmetricMatch", "@@__IMMUTABLE_ITERABLE__@@"]);
 
@@ -202,6 +204,11 @@
     set spin(v) { call(OP.set, this.id, "spin", N(v)); }
     set bob(v) { call(OP.set, this.id, "bob", +v); }
     set light(v) { call(OP.set, this.id, "light", N(v)); }
+    get action() { return call(OP.get, this.id, "action"); }
+    set action(v) { call(OP.set, this.id, "action", typeof v === "boolean" ? v : +v); }
+    get open() { return call(OP.get, this.id, "action") > 0.5; }
+    set open(v) { g.tween(this, { action: v ? 1 : 0 }, { time: 0.4, ease: "backOut" }); }
+    get muzzle() { return call(OP.get, this.id, "muzzle"); }
     set ai(v) { call(OP.set_ai, this.id, v ? (typeof v === "string" ? v : opts(v, "e.ai")) : null); }
     get ai() { return call(OP.get, this.id, "ai"); }
     has(tag) { return call(OP.has, this.id, String(tag)); }
@@ -251,7 +258,8 @@
         d = this.forward;
       }
       const speed = o.speed === undefined ? 18 : +o.speed;
-      const start = [from[0] + d[0] * 0.9, from[1] + 0.6 + d[1] * 0.9, from[2] + d[2] * 0.9];
+      const m = call(OP.get, this.id, "muzzle");
+      const start = [m[0] + d[0] * 0.2, m[1] + d[1] * 0.2, m[2] + d[2] * 0.2];
       const p = Object.assign({}, o, { owner: this.id });
       delete p.speed; delete p.dir; delete p.target;
       return E(call(OP.shoot, start, [d[0] * speed, d[1] * speed, d[2] * speed], opts(p, "e.shoot")));
@@ -520,6 +528,8 @@
     }
     if (err) throw err;
   };
+
+  globalThis.__playsetTick = function () { globalThis.__ps_tick(); };
 
   globalThis.__ps_bot = function () {
     if (!botFn) return null;

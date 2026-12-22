@@ -1,0 +1,308 @@
+use super::characters::{eyes, face_point};
+use super::*;
+use glam::Quat;
+
+fn wheel(m: &mut Model, name: &str, at: Vec3, r: f32, w: f32, rim: Vec3) {
+    m.part(name, at);
+    let prof = [(r * 0.6, -w * 0.5), (r * 0.9, -w * 0.5), (r, -w * 0.32), (r, w * 0.32), (r * 0.9, w * 0.5), (r * 0.6, w * 0.5)];
+    let x = Xf::atv(at).rz(90.0);
+    m.add(lathe(&prof, 12, false, false).shift(Vec3::ZERO), x, Look::flat(c(pal::RUBBER)).rough(0.9).jit(0.06));
+    m.add(cylinder(r * 0.62, w * 0.86, 12).centered(), x, Look::flat(rim).metal(0.5).rough(0.35).jit(0.02));
+    m.add(cylinder(r * 0.22, w * 0.98, 8).centered(), x, Look::flat(shade(rim, 0.7)).metal(0.6).rough(0.3));
+    for k in 0..5 {
+        let a = k as f32 * 72.0;
+        for sx in [-1.0f32, 1.0] {
+            m.add(cube(v3(0.02, r * 0.5, r * 0.12)), Xf::atv(at + v3(sx * w * 0.44, 0.0, 0.0)).rx(a).t(0.0, 0.0, 0.0).then(Xf::id()), Look::flat(shade(rim, 0.6)).no_occ());
+        }
+    }
+}
+
+fn vehicle_finish(mut m: Model, wheel_r: f32, size: Vec3) -> Prefab {
+    m.anim.wheel_radius = wheel_r;
+    let col = m.auto_box();
+    m.finish(Rig::Vehicle, col, 0, size)
+}
+
+fn helmet_driver(m: &mut Model, at: Vec3, suit: Vec3, helmet: Vec3) {
+    m.part("driver", at);
+    let skin = c(pal::SKIN);
+    m.add(lathe(&[(0.0, 0.0), (0.2, 0.02), (0.22, 0.15), (0.17, 0.32), (0.08, 0.4), (0.0, 0.41)], 12, false, false), Xf::atv(at), Look::smooth(suit));
+    let head = at + v3(0.0, 0.6, 0.02);
+    let hr = 0.24;
+    m.add(uv_sphere(hr, 14, 10), Xf::atv(head), Look::smooth(skin).rough(0.55));
+    m.add(hemisphere(hr * 1.13, 14, 5), Xf::atv(head + v3(0.0, 0.0, -0.01)).rx(-18.0), Look::smooth(helmet).rough(0.25).metal(0.1));
+    m.add(lathe(&[(hr * 1.15, -0.025), (hr * 1.17, 0.0), (hr * 1.15, 0.025)], 14, false, false), Xf::atv(head + v3(0.0, 0.035, 0.0)).rx(-18.0), Look::smooth(c(pal::WHITE)).rough(0.3));
+    let (p, n) = face_point(head, hr * 1.12, 0.0, 0.11);
+    m.add(bevel_box(v3(0.36, 0.06, 0.08), 0.02), Xf::atv(p + n * 0.01).rx(-30.0), Look::flat(c(0x1e2a3a)).rough(0.1).metal(0.3));
+    eyes(m, head, hr, 0.085, -0.02, 0.042, c(pal::EYE));
+    for side in [-1.0f32, 1.0] {
+        let sh = at + v3(0.19 * side, 0.3, 0.0);
+        let hand = at + v3(0.17 * side, 0.22, 0.42);
+        let mid = (sh + hand) * 0.5;
+        let d = hand - sh;
+        m.add(capsule(0.06, d.length() + 0.1, 8, 2), Xf::atv(mid).rq(Quat::from_rotation_arc(Vec3::Y, d.normalize())), Look::smooth(suit));
+        m.add(uv_sphere(0.065, 8, 6), Xf::atv(hand), Look::smooth(c(pal::WHITE)));
+    }
+}
+
+pub fn kart(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", pal::RED);
+    let suit = cx.col("suit", pal::BLUE);
+    let helmet = cx.col("helmet", pal::YELLOW);
+    let driver = cx.b("driver", true);
+    let size = cx.size();
+    let mut m = cx.model();
+    let dark = c(0x2f333b);
+    let metal = c(pal::METAL);
+    let bl = Look::flat(col).rough(0.35).jit(0.02);
+    m.part("body", v3(0.0, 0.3, 0.0));
+    m.add(bevel_box(v3(0.95, 0.1, 1.75), 0.04), Xf::at(0.0, 0.17, 0.0), Look::flat(dark).rough(0.6));
+    let nose = loft(
+        &[
+            (0.25, vec![Vec2::new(-0.42, 0.18), Vec2::new(0.42, 0.18), Vec2::new(0.4, 0.42), Vec2::new(-0.4, 0.42)]),
+            (0.75, vec![Vec2::new(-0.4, 0.16), Vec2::new(0.4, 0.16), Vec2::new(0.36, 0.34), Vec2::new(-0.36, 0.34)]),
+            (1.0, vec![Vec2::new(-0.33, 0.16), Vec2::new(0.33, 0.16), Vec2::new(0.3, 0.26), Vec2::new(-0.3, 0.26)]),
+        ],
+        true,
+        true,
+    );
+    m.add(nose, Xf::id(), bl);
+    m.add(cylinder(0.07, 1.25, 10).centered(), Xf::at(0.0, 0.22, 1.02).rz(90.0), Look::flat(dark).rough(0.5));
+    m.add(cylinder(0.12, 0.012, 12).centered(), Xf::at(0.0, 0.31, 0.88).rx(70.0), Look::flat(c(pal::WHITE)).no_occ());
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.2, 0.26, 0.8), 0.07), Xf::at(side * 0.42, 0.33, -0.08), bl);
+        m.add(bevel_box(v3(0.04, 0.08, 0.6), 0.015), Xf::at(side * 0.53, 0.36, -0.08), Look::flat(c(pal::WHITE)).no_occ());
+    }
+    m.add(bevel_box(v3(0.55, 0.12, 0.5), 0.04), Xf::at(0.0, 0.27, -0.2), Look::flat(dark));
+    m.add(bevel_box(v3(0.55, 0.5, 0.12), 0.05), Xf::at(0.0, 0.5, -0.47).rx(-12.0), Look::flat(dark).rough(0.6));
+    m.add(cylinder(0.025, 0.4, 6), Xf::at(0.0, 0.32, 0.46).rx(-40.0), Look::flat(metal).metal(0.6));
+    m.add(torus(0.13, 0.025, 12, 5), Xf::at(0.0, 0.62, 0.32).rx(55.0), Look::flat(dark).rough(0.4));
+    m.add(bevel_box(v3(0.5, 0.3, 0.32), 0.05), Xf::at(0.0, 0.38, -0.72), Look::flat(c(0x60666f)).metal(0.4).rough(0.45));
+    for side in [-1.0f32, 1.0] {
+        m.add(lathe(&[(0.045, 0.0), (0.05, 0.28), (0.065, 0.3)], 8, true, true), Xf::at(side * 0.12, 0.45, -0.82).rx(-110.0), Look::flat(metal).metal(0.8).rough(0.3));
+        m.add(cube(v3(0.05, 0.35, 0.05)), Xf::at(side * 0.32, 0.62, -0.86).rx(-10.0), Look::flat(dark));
+    }
+    m.add(bevel_box(v3(1.1, 0.06, 0.32), 0.025), Xf::at(0.0, 0.8, -0.9).rx(-8.0), bl);
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.04, 0.2, 0.36), 0.015), Xf::at(side * 0.55, 0.75, -0.9), Look::flat(dark));
+    }
+    if driver {
+        helmet_driver(&mut m, v3(0.0, 0.32, -0.25), suit, helmet);
+    }
+    wheel(&mut m, "wheel_fl", v3(0.55, 0.21, 0.62), 0.21, 0.2, metal);
+    wheel(&mut m, "wheel_fr", v3(-0.55, 0.21, 0.62), 0.21, 0.2, metal);
+    wheel(&mut m, "wheel_bl", v3(0.56, 0.25, -0.62), 0.25, 0.28, metal);
+    wheel(&mut m, "wheel_br", v3(-0.56, 0.25, -0.62), 0.25, 0.28, metal);
+    m.socket("driver", v3(0.0, 0.9, -0.25));
+    m.socket("exhaust", v3(0.0, 0.5, -1.05));
+    vehicle_finish(m, 0.23, size)
+}
+
+pub fn car(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", pal::RED);
+    let size = cx.size();
+    let mut m = cx.model();
+    let dark = c(0x2f333b);
+    let glass = Look::flat(c(0x27384a)).rough(0.08).metal(0.3).jit(0.0);
+    let bl = Look::flat(col).rough(0.3).jit(0.015);
+    m.part("body", v3(0.0, 0.6, 0.0));
+    m.add(bevel_box(v3(1.62, 0.55, 3.0), 0.17), Xf::at(0.0, 0.66, 0.0), bl);
+    m.add(bevel_box(v3(1.42, 0.6, 1.75), 0.18), Xf::at(0.0, 1.15, -0.22), bl);
+    m.add(bevel_box(v3(1.2, 0.42, 0.05), 0.03), Xf::at(0.0, 1.13, 0.64).rx(-28.0), glass);
+    m.add(bevel_box(v3(1.2, 0.38, 0.05), 0.03), Xf::at(0.0, 1.15, -1.09).rx(20.0), glass);
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.04, 0.36, 0.68), 0.03), Xf::at(side * 0.71, 1.17, 0.1), glass);
+        m.add(bevel_box(v3(0.04, 0.36, 0.6), 0.03), Xf::at(side * 0.71, 1.17, -0.62), glass);
+        m.add(bevel_box(v3(0.26, 0.16, 0.06), 0.03), Xf::at(side * 0.5, 0.72, 1.49), Look::flat(c(0xfff6d8)).emit(1.6).no_occ().no_ao());
+        m.add(bevel_box(v3(0.24, 0.13, 0.06), 0.03), Xf::at(side * 0.55, 0.75, -1.49), Look::flat(c(0xff3030)).emit(1.4).no_occ().no_ao());
+        m.add(bevel_box(v3(0.1, 0.08, 0.14), 0.02), Xf::at(side * 0.82, 1.0, 0.5), bl);
+        m.add(cube(v3(0.04, 0.03, 0.14)), Xf::at(side * 0.815, 0.86, -0.1), Look::flat(dark).no_occ());
+    }
+    m.add(bevel_box(v3(1.7, 0.2, 0.16), 0.06), Xf::at(0.0, 0.43, 1.48), Look::flat(dark).rough(0.6));
+    m.add(bevel_box(v3(1.7, 0.2, 0.16), 0.06), Xf::at(0.0, 0.43, -1.48), Look::flat(dark).rough(0.6));
+    m.add(bevel_box(v3(0.6, 0.12, 0.04), 0.02), Xf::at(0.0, 0.6, 1.5), Look::flat(dark));
+    m.add(bevel_box(v3(1.3, 0.06, 0.12), 0.02), Xf::at(0.0, 1.47, -0.22), Look::flat(dark));
+    let rim = c(pal::SILVER);
+    wheel(&mut m, "wheel_fl", v3(0.74, 0.34, 0.98), 0.34, 0.26, rim);
+    wheel(&mut m, "wheel_fr", v3(-0.74, 0.34, 0.98), 0.34, 0.26, rim);
+    wheel(&mut m, "wheel_bl", v3(0.74, 0.34, -0.98), 0.34, 0.26, rim);
+    wheel(&mut m, "wheel_br", v3(-0.74, 0.34, -0.98), 0.34, 0.26, rim);
+    m.socket("exhaust", v3(0.45, 0.35, -1.55));
+    vehicle_finish(m, 0.34, size)
+}
+
+pub fn truck(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", pal::BLUE);
+    let size = cx.size();
+    let mut m = cx.model();
+    let dark = c(0x2f333b);
+    let glass = Look::flat(c(0x27384a)).rough(0.08).metal(0.3).jit(0.0);
+    let bl = Look::flat(col).rough(0.35).jit(0.015);
+    m.part("body", v3(0.0, 0.8, 0.0));
+    m.add(bevel_box(v3(1.85, 0.6, 1.6), 0.15), Xf::at(0.0, 0.95, 1.25), bl);
+    m.add(bevel_box(v3(1.75, 0.75, 1.5), 0.15), Xf::at(0.0, 1.55, 0.15), bl);
+    m.add(bevel_box(v3(1.5, 0.5, 0.05), 0.03), Xf::at(0.0, 1.6, 0.9).rx(-18.0), glass);
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.04, 0.45, 1.0), 0.03), Xf::at(side * 0.875, 1.62, 0.2), glass);
+        m.add(bevel_box(v3(0.3, 0.18, 0.06), 0.03), Xf::at(side * 0.6, 1.02, 2.05), Look::flat(c(0xfff6d8)).emit(1.6).no_occ().no_ao());
+        m.add(bevel_box(v3(0.18, 0.22, 0.06), 0.03), Xf::at(side * 0.75, 1.0, -1.98), Look::flat(c(0xff3030)).emit(1.4).no_occ().no_ao());
+        m.add(bevel_box(v3(0.1, 0.55, 2.0), 0.04), Xf::at(side * 0.87, 1.05, -0.95), bl);
+    }
+    m.add(bevel_box(v3(1.85, 0.25, 2.1), 0.06), Xf::at(0.0, 0.72, -0.95), bl);
+    m.add(bevel_box(v3(1.8, 0.5, 0.1), 0.04), Xf::at(0.0, 1.05, -1.95), bl);
+    m.add(bevel_box(v3(1.6, 0.05, 1.9), 0.02), Xf::at(0.0, 0.86, -0.95), Look::flat(c(pal::WOOD)).jit(0.05));
+    m.add(bevel_box(v3(1.95, 0.25, 0.25), 0.08), Xf::at(0.0, 0.62, 2.05), Look::flat(dark));
+    m.add(bevel_box(v3(1.1, 0.3, 0.05), 0.03), Xf::at(0.0, 0.98, 2.06), Look::flat(c(pal::SILVER)).metal(0.7));
+    let rb = Look::flat(dark).metal(0.4).rough(0.4);
+    for side in [-1.0f32, 1.0] {
+        m.add(cylinder(0.05, 0.75, 8), Xf::at(side * 0.75, 1.3, -0.65), rb);
+    }
+    m.add(cylinder(0.05, 1.5, 8).centered(), Xf::at(0.0, 2.05, -0.65).rz(90.0), rb);
+    for (i, cc) in [pal::YELLOW, pal::YELLOW, pal::ORANGE].iter().enumerate() {
+        m.add(bevel_box(v3(0.12, 0.07, 0.07), 0.02), Xf::at(-0.3 + i as f32 * 0.3, 1.97, 0.2), Look::flat(c(*cc)).emit(0.8).no_occ());
+    }
+    let rim = c(pal::SILVER);
+    wheel(&mut m, "wheel_fl", v3(0.88, 0.45, 1.25), 0.45, 0.38, rim);
+    wheel(&mut m, "wheel_fr", v3(-0.88, 0.45, 1.25), 0.45, 0.38, rim);
+    wheel(&mut m, "wheel_bl", v3(0.88, 0.45, -1.15), 0.45, 0.38, rim);
+    wheel(&mut m, "wheel_br", v3(-0.88, 0.45, -1.15), 0.45, 0.38, rim);
+    vehicle_finish(m, 0.45, size)
+}
+
+pub fn boat(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", pal::RED);
+    let size = cx.size();
+    let mut m = cx.model();
+    m.part("body", v3(0.0, 0.3, 0.0));
+    let sec = |w: f32, h: f32, keel: f32| -> Vec<Vec2> {
+        vec![
+            Vec2::new(-w, h),
+            Vec2::new(-w * 0.97, h * 0.5 + keel * 0.5),
+            Vec2::new(-w * 0.6, keel + 0.06),
+            Vec2::new(0.0, keel),
+            Vec2::new(w * 0.6, keel + 0.06),
+            Vec2::new(w * 0.97, h * 0.5 + keel * 0.5),
+            Vec2::new(w, h),
+        ]
+    };
+    let hull = loft(&[(-1.7, sec(0.78, 0.62, 0.12)), (-0.6, sec(0.85, 0.64, 0.0)), (0.5, sec(0.82, 0.68, 0.0)), (1.25, sec(0.58, 0.74, 0.12)), (1.8, sec(0.06, 0.8, 0.45))], true, true);
+    let (deck, hl) = hull.split(|_, n| n.y > 0.9);
+    let (low, high) = hl.split(|cen, _| cen.y < 0.3);
+    m.add_geo(&high, Look::flat(c(pal::WHITE)).rough(0.35).jit(0.02));
+    m.add_geo(&low, Look::flat(col).rough(0.4).jit(0.02));
+    m.add_geo(&deck, Look::flat(c(pal::WOOD_LIGHT)).jit(0.05));
+    for side in [-1.0f32, 1.0] {
+        m.add(cube(v3(0.05, 0.08, 3.0)), Xf::at(side * 0.82, 0.68, 0.0), Look::flat(col).no_occ());
+    }
+    m.add(bevel_box(v3(1.1, 0.5, 0.9), 0.08), Xf::at(0.0, 0.88, -0.25), Look::flat(c(pal::WHITE)).rough(0.35));
+    m.add(bevel_box(v3(1.2, 0.08, 1.05), 0.03), Xf::at(0.0, 1.16, -0.27), Look::flat(col).rough(0.4));
+    m.add(bevel_box(v3(0.9, 0.3, 0.04), 0.02), Xf::at(0.0, 0.98, 0.21).rx(-15.0), Look::flat(c(0x27384a)).rough(0.08).metal(0.3).jit(0.0));
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.04, 0.2, 0.5), 0.02), Xf::at(side * 0.555, 0.95, -0.3), Look::flat(c(0x27384a)).rough(0.08).metal(0.3).jit(0.0));
+    }
+    m.add(bevel_box(v3(0.4, 0.45, 0.35), 0.08), Xf::at(0.0, 0.75, -1.85), Look::flat(c(0x2f333b)).rough(0.4));
+    m.add(cylinder(0.05, 0.5, 6), Xf::at(0.0, 0.1, -1.9), Look::flat(c(pal::METAL)).metal(0.6));
+    m.part("prop", v3(0.0, 0.12, -1.95));
+    for k in 0..3 {
+        m.add(bevel_box(v3(0.06, 0.18, 0.02), 0.01), Xf::at(0.0, 0.12, -1.95).rz(k as f32 * 120.0).t(0.0, 0.0, 0.0).then(Xf::id()), Look::flat(c(pal::GOLD)).metal(0.8));
+    }
+    m.socket("waterline", v3(0.0, 0.3, 0.0));
+    m.anim.wheel_radius = 0.3;
+    m.finish(Rig::Vehicle, ColliderHint::Box { half: v3(0.85, 0.5, 1.75), center: v3(0.0, 0.5, 0.0) }, 0, size)
+}
+
+pub fn airplane(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", pal::YELLOW);
+    let accent = cx.col("accent", pal::RED);
+    let size = cx.size();
+    let mut m = cx.model();
+    m.ground_ao = false;
+    let fy = 1.0;
+    m.part("body", v3(0.0, fy, 0.0));
+    let bl = Look::smooth(col).rough(0.35);
+    m.add(lathe(&[(0.06, -2.0), (0.22, -1.6), (0.42, -0.6), (0.48, 0.3), (0.46, 1.0), (0.36, 1.45), (0.0, 1.55)], 14, true, false), Xf::at(0.0, fy, 0.0).rx(90.0), bl);
+    m.add(lathe(&[(0.465, 0.95), (0.47, 1.0), (0.44, 1.12)], 14, false, false), Xf::at(0.0, fy, 0.0).rx(90.0), Look::smooth(accent).rough(0.35));
+    m.add(bevel_box(v3(4.6, 0.1, 0.85), 0.04), Xf::at(0.0, fy - 0.2, 0.25), Look::flat(col).rough(0.35).jit(0.0));
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.5, 0.11, 0.86), 0.04), Xf::at(side * 2.05, fy - 0.2, 0.25), Look::flat(accent).rough(0.35).jit(0.0));
+        m.add(cylinder(0.035, 0.5, 6), Xf::at(side * 0.7, fy - 0.72, 0.4), Look::flat(c(pal::METAL_DARK)));
+        m.add(cylinder(0.14, 0.1, 10).centered(), Xf::at(side * 0.7, fy - 0.8, 0.4).rz(90.0), Look::flat(c(pal::RUBBER)));
+    }
+    m.add(bevel_box(v3(1.7, 0.07, 0.48), 0.03), Xf::at(0.0, fy + 0.05, -1.78), Look::flat(col).jit(0.0));
+    let fin: Vec<Vec2> = vec![Vec2::new(-0.35, 0.0), Vec2::new(0.25, 0.0), Vec2::new(-0.05, 0.7), Vec2::new(-0.35, 0.72)];
+    m.add(bevel_extrude(&fin, 0.07, 0.02), Xf::at(0.0, fy + 0.1, -1.68).ry(90.0), Look::flat(accent).jit(0.0));
+    m.add(uv_sphere(0.33, 12, 8), Xf::at(0.0, fy + 0.4, -0.15).s(0.8, 0.65, 1.4), Look::smooth(c(0x8fd0ee)).rough(0.06).metal(0.2));
+    m.part("prop", v3(0.0, fy, 1.58));
+    m.add(lathe(&[(0.16, 0.0), (0.12, 0.15), (0.0, 0.28)], 10, true, false), Xf::at(0.0, fy, 1.5).rx(90.0), Look::smooth(accent).rough(0.3));
+    for k in 0..2 {
+        m.add(bevel_box(v3(0.13, 1.5, 0.04), 0.02), Xf::at(0.0, fy, 1.62).rz(k as f32 * 90.0 + 15.0), Look::flat(c(0x3a3a40)).rough(0.5));
+    }
+    m.socket("exhaust", v3(0.0, fy, -2.0));
+    m.anim.wheel_radius = 0.14;
+    m.finish(Rig::Vehicle, ColliderHint::Box { half: v3(2.3, 0.6, 1.8), center: v3(0.0, fy, 0.0) }, 0, size)
+}
+
+pub fn spaceship(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", 0xe9edf2);
+    let accent = cx.col("accent", pal::BLUE);
+    let glow = cx.col("glow", 0x5ff2ff);
+    let size = cx.size();
+    let mut m = cx.model();
+    m.ground_ao = false;
+    let fy = 0.7;
+    m.part("body", v3(0.0, fy, 0.0));
+    let bl = Look::flat(col).rough(0.3).metal(0.2).jit(0.03);
+    m.add(lathe(&[(0.0, -1.6), (0.48, -1.5), (0.56, -0.6), (0.44, 0.6), (0.22, 1.5), (0.0, 1.95)], 8, false, false), Xf::at(0.0, fy, 0.0).rx(90.0).ry(0.0).rz(22.5), bl);
+    for side in [-1.0f32, 1.0] {
+        let w: Vec<Vec2> = vec![Vec2::new(0.3, -1.3), Vec2::new(2.0, -1.6), Vec2::new(2.15, -1.15), Vec2::new(0.4, 0.4)];
+        let w: Vec<Vec2> = w.iter().map(|p| Vec2::new(p.x * side, p.y)).collect();
+        m.add(bevel_extrude(&w, 0.1, 0.03), Xf::at(0.0, fy - 0.1, 0.0).rx(90.0), Look::flat(accent).rough(0.35).metal(0.3).jit(0.02));
+        m.add(bevel_box(v3(0.12, 0.12, 0.5), 0.03), Xf::at(side * 2.1, fy - 0.1, -1.35), bl);
+        m.add(ico(0.06, 0), Xf::at(side * 2.1, fy - 0.1, -1.08), Look::flat(c(if side > 0.0 { 0x40ff70 } else { 0xff4040 })).emit(3.0).no_occ().no_ao());
+        let ex = v3(side * 0.62, fy, -1.3);
+        m.add(lathe(&[(0.22, -0.4), (0.26, -0.3), (0.24, 0.5), (0.15, 0.7)], 10, true, true), Xf::atv(ex).rx(90.0), Look::flat(c(0x6d7684)).metal(0.6).rough(0.35));
+        m.add(cylinder(0.18, 0.02, 10), Xf::atv(ex + v3(0.0, 0.0, -0.42)).rx(-90.0), Look::flat(glow).emit(4.0).no_occ().no_ao());
+        m.add(lathe(&[(0.0, 0.0), (0.16, 0.05), (0.0, 0.5)], 8, false, false), Xf::atv(ex + v3(0.0, 0.0, -0.43)).rx(-90.0), Look::flat(glow).emit(3.0).no_occ().no_ao());
+    }
+    let fin: Vec<Vec2> = vec![Vec2::new(-0.4, 0.0), Vec2::new(0.3, 0.0), Vec2::new(-0.2, 0.6), Vec2::new(-0.45, 0.62)];
+    m.add(bevel_extrude(&fin, 0.08, 0.025), Xf::at(0.0, fy + 0.35, -1.1).ry(90.0), Look::flat(accent).jit(0.0));
+    m.add(uv_sphere(0.3, 12, 8), Xf::at(0.0, fy + 0.3, 0.35).s(0.85, 0.6, 1.6), Look::smooth(c(0x2fb0e8)).rough(0.05).metal(0.3).emit(0.15));
+    m.socket("exhaust", v3(0.0, fy, -1.9));
+    m.socket("muzzle", v3(0.0, fy, 2.0));
+    m.anim.wheel_radius = 0.3;
+    m.finish(Rig::Vehicle, ColliderHint::Box { half: v3(2.2, 0.45, 1.9), center: v3(0.0, fy, 0.0) }, 0, size)
+}
+
+pub fn tank(cx: &mut Ctx) -> Prefab {
+    let col = cx.col("color", 0x6f8a4a);
+    let size = cx.size();
+    let mut m = cx.model();
+    let dark = c(0x3a3d42);
+    let bl = Look::flat(col).rough(0.6).jit(0.04);
+    m.part("body", v3(0.0, 0.6, 0.0));
+    m.add(bevel_box(v3(1.8, 0.55, 2.7), 0.12), Xf::at(0.0, 0.78, 0.0), bl);
+    m.add(bevel_box(v3(1.5, 0.25, 0.6), 0.1), Xf::at(0.0, 0.62, 1.3).rx(-30.0), bl);
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_box(v3(0.55, 0.68, 3.1), 0.26), Xf::at(side * 1.0, 0.38, 0.0), Look::flat(dark).rough(0.8).jit(0.03));
+        m.add(bevel_box(v3(0.62, 0.06, 3.0), 0.02), Xf::at(side * 1.0, 0.75, 0.0), bl);
+        for k in 0..5 {
+            let z = -1.1 + k as f32 * 0.55;
+            m.add(cylinder(0.2, 0.08, 10).centered(), Xf::at(side * 1.28, 0.36, z).rz(90.0), Look::flat(c(0x8a8f96)).metal(0.4));
+            m.add(cylinder(0.08, 0.1, 6).centered(), Xf::at(side * 1.29, 0.36, z).rz(90.0), Look::flat(dark));
+        }
+    }
+    m.part("turret", v3(0.0, 1.05, -0.1));
+    m.add(lathe(&[(0.0, 0.0), (0.78, 0.0), (0.8, 0.12), (0.68, 0.4), (0.4, 0.55), (0.0, 0.57)], 12, false, false), Xf::at(0.0, 1.05, -0.1), bl);
+    m.add(cylinder(0.22, 0.1, 10), Xf::at(-0.25, 1.6, -0.25), Look::flat(shade(col, 0.85)));
+    m.add(cylinder(0.015, 0.9, 4), Xf::at(0.45, 1.4, -0.55).rx(-10.0), Look::flat(dark));
+    for side in [-1.0f32, 1.0] {
+        m.add(bevel_extrude(&star_poly(5, 0.14, 0.06), 0.02, 0.005), Xf::at(side * 0.74, 1.28, -0.1).ry(side * 90.0).rx(-25.0 * side * 0.0), Look::flat(c(pal::WHITE)).no_occ());
+    }
+    m.part("gun", v3(0.0, 1.3, 0.45));
+    m.add(cylinder(0.11, 1.6, 10), Xf::at(0.0, 1.3, 0.45).rx(90.0), Look::flat(shade(col, 0.9)).rough(0.5));
+    m.add(cylinder(0.16, 0.3, 10), Xf::at(0.0, 1.3, 1.95).rx(90.0), Look::flat(dark).metal(0.3));
+    m.add(bevel_box(v3(0.4, 0.35, 0.3), 0.06), Xf::at(0.0, 1.3, 0.5), bl);
+    m.socket("muzzle", v3(0.0, 1.3, 2.3));
+    m.anim.wheel_radius = 0.2;
+    m.finish(Rig::Vehicle, ColliderHint::Box { half: v3(1.3, 0.8, 1.6), center: v3(0.0, 0.8, 0.0) }, 0, size)
+}
