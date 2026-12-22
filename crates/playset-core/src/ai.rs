@@ -298,11 +298,11 @@ impl Core {
                         let steer = (ang * 2.2).clamp(-1.0, 1.0);
                         let corner = (1.0 - ang.abs() / 1.2).clamp(0.45, 1.0);
                         let band = match (self.racer_progress(id), self.player_progress()) {
-                            (Some(me), Some(pl)) => (1.0 - (me - pl - 0.08).max(0.0)).clamp(0.9, 1.0) + ((pl - me - 0.06).max(0.0) * 0.8).min(0.1),
+                            (Some(me), Some(pl)) => (1.0 - (me - pl - 0.08).max(0.0)).clamp(0.9, 1.0) + ((pl - me - 0.06).max(0.0) * 0.8).min(0.04),
                             _ => 1.0,
                         };
                         let thr = if self.race_running() { (ai.skill * corner * band).clamp(0.2, 1.0) } else { 0.0 };
-                        kart = Some(match self.racer_drive(id, (ai.skill * band).clamp(0.2, 1.0)) {
+                        kart = Some(match self.racer_drive(id, (ai.skill * band).clamp(0.2, 0.97)) {
                             Some(d) => d,
                             None => (if self.race_running() { steer } else { 0.0 }, thr),
                         });

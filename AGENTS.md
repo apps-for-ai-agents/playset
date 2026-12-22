@@ -150,7 +150,7 @@ g.race({ laps: 3, rivals: 5, music: "racing" })   // your kart + 5 AI karts, cou
 g.scatter(["palm", "tree", "rock"], { count: 200 })
 ```
 
-`g.race` options: `laps` (3), `rivals` (5), `kart` (prefab), `color`, `colors`, `skill`
+`g.race` options: `laps` (3), `rivals` (5), `kart` (prefab), `color`, `colors`, `scrape` (speed lost per second on the barriers, 0.28), `skill`
 (`[min, max]`, 0..1), `countdown` (3), `win` (finish at this place or better to win, 1), `grid`
 (player slot, default last), `music`. It spawns the karts on the grid (unless you already spawned
 a `player`), freezes them until GO, counts laps and positions for everyone, shows lap, lap time,
