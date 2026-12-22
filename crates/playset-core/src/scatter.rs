@@ -426,7 +426,7 @@ impl Core {
         let mut n = 0;
         let (i0, i1) = (clampv(lo - Vec2::splat(1.5)), clampv(hi + Vec2::splat(1.5)));
         let area = (i1 - i0).x * (i1 - i0).y;
-        let opts = Val::map(vec![("area", rect(i0, i1)), ("count", Val::from((area / 16.0).clamp(8.0, 220.0))), ("clear", Val::from(0.5)), ("seed", Val::Num(seed + 1.0)), ("scale", Val::List(vec![Val::from(0.7), Val::from(1.1)]))]);
+        let opts = Val::map(vec![("area", rect(i0, i1)), ("count", Val::from((area / 7.0).clamp(10.0, 320.0))), ("clear", Val::from(0.5)), ("seed", Val::Num(seed + 1.0)), ("scale", Val::List(vec![Val::from(0.7), Val::from(1.1)]))]);
         n += self.scatter(&weights(&cover), &opts)?.len();
         let ring = |a: f32, b: f32| -> Vec<(Vec2, Vec2)> {
             let (o0, o1) = (clampv(lo - Vec2::splat(b)), clampv(hi + Vec2::splat(b)));

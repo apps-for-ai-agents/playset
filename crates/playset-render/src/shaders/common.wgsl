@@ -123,10 +123,12 @@ fn sky_above(dir: vec3<f32>) -> vec3<f32> {
     let sun_e = g.sun_color.rgb * min(g.sun_dir.w, 3.0);
     let band = exp(-e * 12.0) * pow(ts, 3.0) * low;
     col = col + sun_e * band * vec3<f32>(0.3, 0.2, 0.08);
-    let glow = pow(mu, 5.0) * 0.3 * low + pow(mu, 28.0) * 0.45;
+    let glow = pow(mu, 5.0) * 0.3 * low + pow(mu, 8.0) * 0.22 + pow(mu, 28.0) * 0.45 + pow(mu, 400.0) * 0.8;
     col = col + sun_e * glow * 0.3 * (1.0 - 0.5 * e);
     let haze = exp(-e * 18.0);
-    return mix(col, fog_tint(dir), haze * 0.35);
+    col = mix(col, fog_tint(dir), haze * 0.35);
+    let disc = smoothstep(0.99950, 0.99968, mu) * smoothstep(0.0, 0.02, l.y);
+    return col + sun_e * disc * 4.0;
 }
 
 fn fog_factor(cam: vec3<f32>, dir: vec3<f32>, dist: f32) -> f32 {

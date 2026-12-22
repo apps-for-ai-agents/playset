@@ -180,9 +180,11 @@ impl Core {
             let mut kart: Option<(f32, f32)> = None;
             match ai.kind {
                 AiKind::Chase | AiKind::Flee | AiKind::Follow => {
-                    if let Some((tp, _)) = self.resolve_target(&ai.target, pos) {
+                    if let Some((tp, tid)) = self.resolve_target(&ai.target, pos) {
                         let d = flat(tp - pos);
                         let dist = d.length();
+                        let reach = |e: Option<&crate::world::Entity>| e.map(|e| (e.half.x * e.scale.x).abs().max((e.half.z * e.scale.z).abs())).unwrap_or(0.0);
+                        let contact = if ai.kind == AiKind::Chase { reach(self.store.get(id)) + reach(tid.and_then(|t| self.store.get(t))) } else { 0.0 };
                         let engage = if ai.engaged { ai.range * 1.5 } else { ai.range };
                         ai.engaged = dist < engage || ai.kind == AiKind::Follow;
                         if ai.engaged {
@@ -190,7 +192,7 @@ impl Core {
                             match ai.kind {
                                 AiKind::Flee => want = -dir,
                                 _ => {
-                                    if dist > ai.stop.max(0.05) {
+                                    if dist > ai.stop.max(0.05).max(contact) {
                                         want = dir;
                                         if ai.kind == AiKind::Follow {
                                             speed *= ((dist - ai.stop) / 2.0).clamp(0.2, 1.6);
@@ -341,9 +343,12 @@ impl Core {
             let mut np = pos + step;
             if ai.ground && step.length_squared() > 0.0 {
                 if let Some(h) = self.physics.raycast(np + Vec3::Y * 1.5, Vec3::NEG_Y, 4.0, self.store.get(id).and_then(|e| e.body_id)) {
-                    let e = self.store.get(id).unwrap();
-                    let foot = e.half.y * e.scale.y - e.center.y * e.scale.y;
-                    np.y = h.point.y + foot.max(0.0);
+                    if self.physics.kind(h.body) == Some(playset_physics::BodyKind::Static) {
+                        let e = self.store.get(id).unwrap();
+                        let foot = e.half.y * e.scale.y - e.center.y * e.scale.y;
+                        let y = h.point.y + foot.max(0.0);
+                        np.y = if y > pos.y { pos.y + (y - pos.y).min(0.6) } else { y };
+                    }
                 }
             }
             let face_dir = face.or(if want.length_squared() > 1e-4 { Some(flat(want)) } else { None });

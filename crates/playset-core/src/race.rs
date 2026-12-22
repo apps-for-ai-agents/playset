@@ -75,7 +75,7 @@ impl Core {
         let (smin, smax) = match &skill {
             Some(Val::Num(n)) => (*n as f32, *n as f32),
             Some(Val::List(l)) if l.len() == 2 => (l[0].f32().unwrap_or(0.85), l[1].f32().unwrap_or(0.95)),
-            _ => (0.8, 0.94),
+            _ => (0.76, 0.9),
         };
         for i in 0..rivals {
             let at = grid.get(i).copied().unwrap_or(Vec3::ZERO);

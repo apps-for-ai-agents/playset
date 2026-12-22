@@ -77,6 +77,8 @@ const crate = g.spawn("crate", { at: [2, 0, 5] })
 const pad = g.spawn("block", { at: [0, 0, 10], size: [4, 0.5, 4] })   // no colour: a grass-topped toy platform
 const lamp = g.spawn("lamp", { at: [3, 0, 3], light: { color: "orange", range: 10 } })
 const gem = g.spawn("gem", { at: [0, 1, 6], tag: "pickup", value: 5, spin: 90, bob: 0.2 })
+g.spawn("ramp", { at: [0, 0, 6], size: [4, 2, 6] })              // base at y 0, rises along +Z from z 3 to z 9
+g.spawn("ramp", { at: [0, 0.5, 7], size: [4, 5, 8], rot: 180 })  // drops 5 m along +Z: from a platform edge at z 3 down to z 11
 ```
 
 Prefabs (`g.names("prefabs")` lists all 100+): primitives `block`/`box`, `rounded_block`,

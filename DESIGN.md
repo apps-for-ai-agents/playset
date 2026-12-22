@@ -218,7 +218,7 @@ for the race. `decor` (default 1) walks the centreline every 2.4 m / density and
 (palms or trees, the odd house or hut facing the road) further out, skipping water and other parts
 of the track, so near objects stream past at speed. Land worlds default to the `golden` sky (low
 warm sun, cool ambient, warm fog, saturation 1.0), which core defines on top of the scene presets. `g.race({laps, rivals, kart, colors,
-skill, countdown, win, grid, music})` spawns AI karts and the player kart on the grid, freezes
+skill, countdown, win, grid, music})` (rival skill defaults to a spread from 0.76 to 0.9) spawns AI karts and the player kart on the grid, freezes
 driving until GO (3-2-1 banners and sfx), tracks every racer by the nearest centreline point in a
 window around the last one, counts laps by sectors (all sectors must be visited), keeps places,
 lap and best times, respawns karts that fall into water, below killY or more than three road
@@ -236,9 +236,14 @@ are led by velocity times the filter lag, so the camera does not drift back at s
 
 **Sizes and spin.** `size` is the size in metres for every prefab (per axis divided by the
 model's rest bounds; one number sets the longest side). The ramp primitive from assets rises
-toward -Z; core turns it so it rises along +Z. `spin` and `bob` are visual for static and sensor
+toward -Z; core turns it so it rises along +Z, and `scale` on a ramp means metres like `size`. `spin` and `bob` are visual for static and sensor
 entities; on kinematic bodies core moves the body to the same pose each step, so spinning bars
 push players.
+
+**AI ground snap.** Walking AI snaps its feet to the ground under its next position, but only
+onto static bodies and climbing at most 0.6 m per step. It used to snap onto the player standing
+next to it, which moved the kinematic body up by a capsule height in one step and launched the
+player at over 100 m/s.
 
 **Touch.** Touches are pairs where one side moves (controller, AI, dynamic or kinematic body,
 projectile) and the other is anything with a body that is a sensor or carries a tag; scenery
