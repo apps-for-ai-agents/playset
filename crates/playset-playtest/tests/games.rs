@@ -248,3 +248,11 @@ fn camera_pulled_into_the_head_is_reported() {
     let r = race("camera_head.js");
     assert!(r.findings.iter().any(|f| f.code == "camera_inside" && f.message.contains("player's head")), "{}", r.to_text());
 }
+
+#[test]
+fn floating_islands_are_hopped() {
+    let r = race("island_hop.js");
+    for s in &r.skills {
+        assert_eq!(s.wins, s.runs, "{}", r.to_text());
+    }
+}

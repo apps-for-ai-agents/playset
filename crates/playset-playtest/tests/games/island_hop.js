@@ -1,0 +1,8 @@
+g.title("Island Hop", { goal: "Hop to the flag on the next island" })
+g.world({ sky: "golden", ground: false })
+g.spawn("floating_island", { at: [0, 0, 0], params: { radius: 4 } })
+g.spawn("floating_island", { at: [0, 0.8, 8.5], params: { radius: 3 } })
+const fox = g.spawn("fox", { at: [0, 0.2, -1], control: "platformer", tag: "player" })
+g.spawn("flag", { at: [0, 0.8, 9], tag: "goal" })
+g.onTouch("player", "goal", () => g.win("Made it"))
+g.onUpdate(() => { if (fox.pos[1] < -10) g.lose("Fell") })
