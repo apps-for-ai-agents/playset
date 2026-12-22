@@ -27,7 +27,7 @@ pub(crate) fn shared(shape: &Shape) -> SharedShape {
             if is.is_empty() {
                 return SharedShape::ball(bound_radius(vertices).max(0.01));
             }
-            SharedShape::trimesh_with_flags(vs.clone(), is.clone(), TriMeshFlags::FIX_INTERNAL_EDGES | TriMeshFlags::DELETE_DEGENERATE_TRIANGLES)
+            SharedShape::trimesh_with_flags(vs.clone(), is.clone(), TriMeshFlags::FIX_INTERNAL_EDGES_TWO_SIDED | TriMeshFlags::DELETE_DEGENERATE_TRIANGLES)
                 .or_else(|_| SharedShape::trimesh(vs, is))
                 .unwrap_or_else(|_| SharedShape::ball(bound_radius(vertices).max(0.01)))
         }
