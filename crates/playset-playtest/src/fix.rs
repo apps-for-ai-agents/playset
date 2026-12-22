@@ -53,10 +53,10 @@ pub fn sweep_race(loader: &dyn Loader, _world: &World, bot: BotKind, harder: boo
         ]
     };
     let mut sw = Sweep { name: "g.race".into(), kind: "race".into(), current: 0.0, points: Vec::new(), recommended: None, note: String::new() };
-    for (i, (label, patch)) in tries.iter().enumerate() {
+    let try_one = |sw: &mut Sweep, i: usize, label: &str, patch: &str| -> bool {
         let shim = format!("{{ const __race = g.race; g.race = (o) => __race(Object.assign({{}}, o || {{}}, {patch})); }} ");
-        let Some(l) = loader.patched(&shim) else { return sw };
-        let Some(w) = crate::world_for(l.as_ref(), b.base_seed, &b.tunables, &b.overrides) else { continue };
+        let Some(l) = loader.patched(&shim) else { return false };
+        let Some(w) = crate::world_for(l.as_ref(), b.base_seed, &b.tunables, &b.overrides) else { return false };
         let s = specs(bot, &[Skill::Novice, Skill::Expert], b, &b.tunables, &b.overrides);
         let rs = run_many(l.as_ref(), &w, &s, b.threads);
         let (n, e) = (rate(&rs, Skill::Novice), rate(&rs, Skill::Expert));
@@ -65,13 +65,37 @@ pub fn sweep_race(loader: &dyn Loader, _world: &World, bot: BotKind, harder: boo
         if ok {
             sw.recommended = Some(i as f64);
             sw.note = format!("g.race({{ ..., {label} }})@: measured novice {:.0} %, expert {:.0} % over {} runs each", n * 100.0, e * 100.0, b.seeds);
+        }
+        ok
+    };
+    let mut skills: Vec<(f32, f32, f32)> = Vec::new();
+    for (i, (label, patch)) in tries.iter().enumerate() {
+        if try_one(&mut sw, i, label, patch) {
             break;
+        }
+        if let Some(p) = sw.points.last() {
+            if let Some((a, c)) = label.strip_prefix("skill: [").and_then(|r| r.strip_suffix(']')).and_then(|r| r.split_once(", ")) {
+                if let (Ok(a), Ok(c)) = (a.parse::<f32>(), c.parse::<f32>()) {
+                    skills.push((a, c, p.novice));
+                }
+            }
+        }
+        if !harder && skills.len() >= 2 {
+            let (x, y) = (skills[skills.len() - 2], skills[skills.len() - 1]);
+            if x.2 < NOVICE_BAND.0 && y.2 > NOVICE_BAND.1 {
+                let (a, c) = (((x.0 + y.0) * 50.0).round() / 100.0, ((x.1 + y.1) * 50.0).round() / 100.0);
+                let label = format!("skill: [{a}, {c}]");
+                let patch = format!("{{ {label} }}");
+                if try_one(&mut sw, tries.len() + 1, &label, &patch) {
+                    break;
+                }
+            }
         }
     }
     if sw.recommended.is_none() {
         let best = sw.points.iter().max_by(|a, b| (-(a.novice - 0.6).abs()).total_cmp(&-(b.novice - 0.6).abs()));
         if let Some(p) = best {
-            sw.note = format!("none of the g.race settings tried reaches novice 40-80 % with expert 75 % or more; closest {} (novice {:.0} %, expert {:.0} %)", p.label, p.novice * 100.0, p.expert * 100.0);
+            sw.note = format!("none of the g.race settings tried reaches novice 40-80 % with expert 75 % or more over {} runs each; closest g.race({{ ..., {} }})@ (novice {:.0} %, expert {:.0} %), see the sweep line", b.seeds, p.label, p.novice * 100.0, p.expert * 100.0);
         }
     }
     sw

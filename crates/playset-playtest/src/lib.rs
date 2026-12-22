@@ -256,10 +256,8 @@ fn apply_fixes(loader: &dyn Loader, world: &World, cfg: &Config, main: BotKind, 
             let line = loader.source().and_then(|s| s.lines().position(|l| l.contains("g.race(")).map(|i| i + 1));
             let at = line.map(|l| format!(" on line {l}")).unwrap_or_default();
             for f in findings.iter_mut().filter(|f| matches!(f.code.as_str(), "too_hard" | "rivals_unbeatable" | "too_easy")) {
-                if sw.recommended.is_some() {
+                if !sw.note.is_empty() {
                     f.fix = sw.note.replace('@', &at);
-                } else if !sw.note.is_empty() {
-                    f.why.push(sw.note.clone());
                 }
                 if let Some(l) = line {
                     f.line = f.line.or(Some(l as u32));
