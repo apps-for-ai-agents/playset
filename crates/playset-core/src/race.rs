@@ -5,7 +5,7 @@ use crate::val::{Opts, Val};
 use crate::world::{CtrlKind, EntityId};
 use crate::{Core, GameState};
 
-pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music", "scrape"];
+pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music", "scrape", "boosts"];
 
 pub const SCRAPE_DRAG: f32 = 0.28;
 
@@ -65,6 +65,7 @@ impl Core {
         let grid_slot = o.num(&["grid"])?;
         let music = o.take(&["music"]).cloned();
         let scrape = o.num_or(&["scrape"], SCRAPE_DRAG)?.max(0.0);
+        let boosts = o.take(&["boosts"]).cloned();
         o.finish(RACE_OPTS)?;
         if self.track.is_none() {
             self.build_track(&Val::Nil)?;
@@ -121,6 +122,11 @@ impl Core {
         self.hud.lives = Some(false);
         self.hud.health = Some(false);
         self.rules.fall = false;
+        if let Some(b) = &boosts {
+            if self.boost_bodies.is_empty() {
+                self.place_boosts(b, "g.race")?;
+            }
+        }
         self.race = Some(Race { laps, racers, go_at: countdown, started: countdown <= 0.0, count_shown: -1, win_place, scrape, ..Race::default() });
         if let Some(Val::Str(m)) = &music {
             self.audio.push(AudioCmd::Music { style: m.clone(), bpm: 0.0, key: String::new(), seed: self.seed });
@@ -333,6 +339,17 @@ impl Core {
                     self.fx_at("skid", rear, None, 0.6);
                 }
             }
+            let wn = st.wall_normal;
+            let scraping = wn != Vec3::ZERO && st.speed.abs() > 4.0;
+            if scraping {
+                let side = pos - wn * 0.75 + Vec3::Y * 0.35;
+                let opts = playset_fx::EmitOpts { color: Some([1.0, 0.7, 0.3]), scale: 0.8, count: Some(if st.wall_hit > 3.0 { 10 } else { 3 }), dir: Some(wn + Vec3::Y * 0.6 - fwd * 0.5) };
+                self.fx.emit("spark", side, &opts);
+                if player && st.wall_hit > 3.0 {
+                    self.sfx("hit", (0.25 + st.wall_hit * 0.04).min(0.7), 0.7, 0.0);
+                    self.shake((st.wall_hit * 0.02).min(0.25));
+                }
+            }
             if st.boost > 0.05 {
                 for s in [-1.0f32, 1.0] {
                     let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: None, dir: Some(-fwd) };
@@ -357,6 +374,9 @@ impl Core {
             if st.boost > 0.05 && prev_boost <= 0.05 {
                 self.fx_at("boost", rear, None, 1.0);
                 if player {
+                    if st.surface == playset_physics::Surface::Boost {
+                        self.sfx("whoosh", 0.9, 1.1, 0.0);
+                    }
                     self.sfx("boost", 0.9, 1.0, 0.0);
                     self.shake(0.12);
                 }
@@ -379,16 +399,18 @@ impl Core {
                         }
                     }
                 }
-                let skid_on = st.drifting && st.grounded && st.speed > 6.0;
+                let skid_on = (st.drifting && st.grounded && st.speed > 6.0) || scraping;
+                let (svol, spitch) = if scraping { (0.55, 1.45) } else { (0.4, 1.0) };
                 match (skid_on, self.race.as_ref().and_then(|r| r.skid)) {
                     (true, None) => {
                         self.next_handler += 1;
                         let lid = self.next_handler;
-                        self.audio.push(AudioCmd::LoopStart { id: lid, name: "skid".into(), volume: 0.4, pitch: 1.0 });
+                        self.audio.push(AudioCmd::LoopStart { id: lid, name: "skid".into(), volume: svol, pitch: spitch });
                         if let Some(r) = self.race.as_mut() {
                             r.skid = Some(lid);
                         }
                     }
+                    (true, Some(lid)) => self.audio.push(AudioCmd::LoopSet { id: lid, volume: svol, pitch: spitch }),
                     (false, Some(lid)) => {
                         self.audio.push(AudioCmd::LoopStop { id: lid });
                         if let Some(r) = self.race.as_mut() {

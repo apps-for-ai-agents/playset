@@ -24,16 +24,19 @@ fn vehicle_finish(mut m: Model, wheel_r: f32, size: Vec3) -> Prefab {
 
 fn helmet_driver(m: &mut Model, at: Vec3, suit: Vec3, helmet: Vec3) {
     m.part("driver", at);
-    let skin = c(pal::SKIN);
     m.add(lathe(&[(0.0, 0.0), (0.2, 0.02), (0.22, 0.15), (0.17, 0.32), (0.08, 0.4), (0.0, 0.41)], 10, false, false), Xf::atv(at), Look::smooth(suit));
     let head = at + v3(0.0, 0.6, 0.02);
-    let hr = 0.24;
-    m.add(uv_sphere(hr, 12, 9), Xf::atv(head), Look::smooth(skin).rough(0.55));
-    m.add(hemisphere(hr * 1.13, 12, 4), Xf::atv(head + v3(0.0, 0.0, -0.01)).rx(-18.0), Look::smooth(helmet).rough(0.25).metal(0.1));
-    m.add(lathe(&[(hr * 1.15, -0.025), (hr * 1.17, 0.0), (hr * 1.15, 0.025)], 12, false, false), Xf::atv(head + v3(0.0, 0.035, 0.0)).rx(-18.0), Look::smooth(c(pal::WHITE)).rough(0.3));
-    let (p, n) = face_point(head, hr * 1.12, 0.0, 0.11);
-    m.add(bevel_box(v3(0.36, 0.06, 0.08), 0.02), Xf::atv(p + n * 0.01).rx(-30.0), Look::flat(c(0x1e2a3a)).rough(0.1).metal(0.3));
-    eyes(m, head, hr, 0.085, -0.02, 0.042, c(pal::EYE));
+    let shell = 0.24 * 1.12;
+    m.add(uv_sphere(shell, 14, 10), Xf::atv(head).s(1.0, 0.98, 1.06), Look::smooth(helmet).rough(0.22).metal(0.15));
+    m.add(uv_sphere(shell, 12, 6), Xf::atv(head + v3(0.0, -0.01, 0.07)).s(0.86, 0.5, 0.95), Look::smooth(c(0x18222e)).rough(0.08).metal(0.4));
+    let crown = head + v3(0.0, 0.01, -0.012);
+    let ridge = |w: f32, r: f32| vec![(r - 0.03, -w), (r + 0.006, -w * 0.5), (r + 0.006, w * 0.5), (r - 0.03, w)];
+    m.add(lathe(&ridge(0.04, shell * 1.01), 16, false, false), Xf::atv(crown).rz(90.0).s(1.0, 1.0, 1.06), Look::smooth(c(pal::WHITE)).rough(0.3));
+    for side in [-1.0f32, 1.0] {
+        let pin = vec![(0.232, -0.012), (0.268, 0.0), (0.232, 0.012)];
+        m.add(lathe(&pin, 16, false, false), Xf::atv(crown + v3(0.085 * side, 0.0, 0.0)).rz(90.0).s(1.0, 1.0, 1.06), Look::smooth(c(pal::WHITE)).rough(0.3));
+    }
+    m.add(lathe(&[(shell * 0.86, -0.03), (shell * 0.9, 0.0), (shell * 0.86, 0.03)], 14, false, false), Xf::atv(head + v3(0.0, -shell * 0.52, 0.0)), Look::smooth(c(0x2a2f38)).rough(0.6));
     for side in [-1.0f32, 1.0] {
         let sh = at + v3(0.19 * side, 0.3, 0.0);
         let hand = at + v3(0.17 * side, 0.22, 0.42);
@@ -47,7 +50,7 @@ fn helmet_driver(m: &mut Model, at: Vec3, suit: Vec3, helmet: Vec3) {
 pub fn kart(cx: &mut Ctx) -> Prefab {
     let col = cx.col("color", pal::RED);
     let suit = cx.col("suit", pal::BLUE);
-    let helmet = cx.col("helmet", pal::YELLOW);
+    let helmet = cx.col_opt("helmet").unwrap_or_else(|| col.lerp(Vec3::ONE, 0.12));
     let driver = cx.b("driver", true);
     let size = cx.size();
     let mut m = cx.model();

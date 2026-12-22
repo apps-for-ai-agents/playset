@@ -234,6 +234,18 @@ loop pitched by speed and a skid loop. The kart chase camera sits 3.6 m back and
 plus up to 9 with speed and a 9 degree boost kick (in 0.15 s, out 0.5 s); the eye and look goals
 are led by velocity times the filter lag, so the camera does not drift back at speed.
 
+**Boost pads** (core `boost.rs`). `g.race({ boosts: 6 })` or `g.track({ boosts: [0.2, 0.55] })`
+(a count spreads pads at lap fractions 0.1 to 0.96; a list gives the fractions; `true` means 6).
+Each pad goes on the centreline at the straightest index within a window around its spot, turned
+along the tangent and pitched with the track: a 6 m blue plate with cyan rims and three gold
+chevrons whose emissive pulses down the pad (0.7 to 2.7, staggered), on a thin static box
+with `Surface::Boost`. Any kart that drives over one starts a 0.9 s boost: flames, the boost
+burst, a whoosh for the player and the chase camera's FOV kick. Pads are not in `examples/kart`:
+on the oval the rivals ride every centreline pad and the expert bot fell from 8/8 to 0/8.
+The kart driver wears a helmet in the kart colour lifted 12% toward white (or `helmet`), with a
+dark glossy visor band, a white centre ridge and two pinstripes that run from the forehead over
+the top to the back, so the head reads as a racer from the chase camera (2552 triangles).
+
 **Sizes and spin.** `size` is the size in metres for every prefab (per axis divided by the
 model's rest bounds; one number sets the longest side). The ramp primitive from assets rises
 toward -Z; core turns it so it rises along +Z, and `scale` on a ramp means metres like `size`. `spin` and `bob` are visual for static and sensor
@@ -293,6 +305,29 @@ it pans with the target and never rotates, whatever the player aims at. Before, 
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+
+**Spring arm.** Follow, chase and topdown cameras keep the eye out of geometry in four steps
+(`camera.rs`). The arm runs from a head point (target centre plus 1.5 times the half height,
+0.4 to 1.6 m) to the eye. A cone of five rays (centre and 0.4 m / 0.35 m offsets at the far end,
+all hits per ray) finds the first static, non-see-through collider wider than 0.9 m; lamp posts
+and fences are thinner and stay in view. When the free length is under 80 percent of the arm,
+the arm tries pitches 10 to 80 degrees higher and lifts to the first one that is clear (up at
+damp 9, back down at damp 2), so a wall behind the player makes the camera rise over the head
+instead of creeping into it. The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
+(three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
+collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
+stays and the collider fades. Entities on the line from the eye to the head and to the body
+centre (except those over 30 m, ground and track) and any visual whose box comes within 0.35 m of
+the eye get `cam_fade`, which multiplies their alpha by 0.3 in `frame.rs` (fades in at damp 10,
+out at 4). While the arm is squeezed, the look point slides toward the player's head, so the
+player stays centred under a lifted camera. Follow cameras on a `topdown` or `twinstick` player
+default to `turn: false` with the topdown rig's rigid pan and a 0.12 s look-ahead: walking
+backwards toward the camera no longer swings it around into the wall behind. `turn: true`
+brings the turning back. Measured on the lantern-village gallery game (`headless` with
+`CAMCHECK=1`, 11 walks of 40 s): before, 4 walks put the eye inside a barn or a market stall (10 to
+295 frames, the dark-brown screen) and 5 walks came within 0.25 m of the head; after, 0 frames
+inside and the closest is 1.70 m. `crates/playset-script/tests/camera.rs` walks a topdown hero
+around a stall, barn, house, lamps and a pine and asserts the same plus a yaw drift under 5 degrees.
 
 **Melee.** `weapon` on a spawn gives an entity a `Weapon` (core `melee.rs`); a `topdown` player
 swings on Space or click (topdown has no jump, so Space was free; E stays the script action key),
@@ -471,17 +506,27 @@ and down to x0.72 at top speed. A press of `jump` or `alt` hops (2.6 m/s up); ho
 steer above 0.3 and speed above 40% of top starts a drift that way; steering into it turns x1.3, neutral x0.85,
 counter x0.42, and the body yaws 24 degrees into the slide. Drifting 0.55, 1.25 and 2.2 s charges
 mini-turbo levels 1, 2 and 3: boosts of 0.45, 0.85 and 1.3 s at 1.32 x top speed and 3 x accel.
-Off-road surface: top x0.5 plus drag. Boost pad: a 0.9 s boost. Walls: after the step, contacts
-with a mostly horizontal normal reflect the pre-step velocity with 0.35 of the into-wall speed,
-planar speed drops by up to 30% scaled by how head-on the hit is, and glancing hits turn the
-heading along the wall, so karts never stick.
+Off-road surface: top x0.5 plus drag. Boost pad: a 0.9 s boost. Walls: after the step, the
+contact with a mostly horizontal normal decides. Light touches (into-wall speed under 0.8 m/s,
+heading less than about 24 degrees into the wall, not pinned) are left to the solver. A hit
+below `wall_glance` (0.85, sin of the angle, about 58 degrees) keeps the along-wall speed times
+`1 - 0.3 sin^2` and adds a small push off the wall; a steeper hit reflects with 0.35 of the
+into-wall speed and loses up to 30%. The heading then turns toward the wall tangent (75% of the
+way for glances, which also redirects the velocity along the new heading; 30% for steep hits),
+and a kart under 3 m/s with throttle and the nose into the wall counts as pinned and gets the same
+treatment, so karts never stick. `ControllerState.wall_normal` carries the contact for the juice:
+spark particles at the contact point and a pitched-up skid loop while scraping above 4 m/s, and a
+low hit sound with shake on impacts above 3 m/s.
 
 Measured with the defaults (`top_speed` 22, `accel` 18, `turn` 2.6): 95% of top speed in 1.53 s;
 full steer at top speed 12.0 m radius with 10.6 degrees of slip; drift radius 8.3 m into the turn,
 11.7 neutral, 16.4 counter-steered; levels after 0.38, 0.77 and 1.30 s of full drift; level-3
 boost peaks at 29.3 m/s; braking 22 to 0 takes 7.9 m; off-road top 11 m/s. Walls at top speed: a
 20-degree graze leaves 18.7 m/s and full speed 0.5 s later, 45 degrees leaves 13 m/s, head-on
-bounces back at 5.4 m/s. On a bumpy heightfield for 900 steps the kart never goes below the ground
+bounces back at 5.4 m/s. `tests/vehicles.rs` `kart_glances_off_barriers` drives a kart at top
+speed into a wall, W held: at 20 degrees it keeps at least 91% of its speed and drives along the
+wall at once, at 40 degrees 67% and at once, at 70 degrees it bounces back (31% at the lowest)
+and drives along the wall 0.5 s later; no angle stalls. Rivals use the same controller. On a bumpy heightfield for 900 steps the kart never goes below the ground
 and its up vector stays above 0.6.
 
 #### Marble

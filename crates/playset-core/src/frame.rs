@@ -52,6 +52,9 @@ impl Core {
             let world = self.world_matrix(e.id);
             let flash = (e.flash / 0.18).clamp(0.0, 1.0);
             let mut tint = e.tint;
+            if e.cam_fade > 0.0 {
+                tint[3] *= 1.0 - 0.7 * e.cam_fade;
+            }
             if flash > 0.0 {
                 for i in 0..3 {
                     tint[i] += (e.flash_color[i] * 2.5 - tint[i]) * flash;

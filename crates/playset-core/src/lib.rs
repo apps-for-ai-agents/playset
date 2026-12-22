@@ -1,4 +1,5 @@
 pub mod ai;
+mod boost;
 pub mod camera;
 pub mod control;
 pub mod events;
@@ -277,6 +278,7 @@ pub struct Core {
     pub prev_input: Input,
     pub cam: CamRig,
     pub last_camera: Camera,
+    pub cam_faded: Vec<EntityId>,
     pub viewport: [f32; 2],
     pub env: Environment,
     pub fx: playset_fx::Fx,
@@ -330,6 +332,8 @@ pub struct Core {
     pub default_player_health: f32,
     pub track: Option<TrackInfo>,
     pub track_grid: Vec<Vec3>,
+    pub boost_chevrons: Vec<(EntityId, f32)>,
+    pub boost_bodies: Vec<BodyId>,
     pub track_yaw: f32,
     pub race: Option<race::Race>,
     pub terrain: Option<terrain::Terrain>,
@@ -373,6 +377,7 @@ impl Core {
             prev_input: Input::default(),
             cam: CamRig::default(),
             last_camera: Camera::default(),
+            cam_faded: Vec::new(),
             viewport: [1280.0, 720.0],
             env: env_preset("golden").unwrap_or_default(),
             fx: playset_fx::Fx::new(opts.seed ^ 0xf00d),
@@ -426,6 +431,8 @@ impl Core {
             default_player_health: 3.0,
             track: None,
             track_grid: Vec::new(),
+            boost_chevrons: Vec::new(),
+            boost_bodies: Vec::new(),
             track_yaw: 0.0,
             race: None,
             terrain: None,
@@ -669,6 +676,7 @@ impl Core {
             self.step_lifetimes(dt);
             self.detect_touches(&contacts);
             self.step_tweens(dt);
+            self.step_boost_pads();
             if self.race.is_some() {
                 self.step_race(dt);
             } else {

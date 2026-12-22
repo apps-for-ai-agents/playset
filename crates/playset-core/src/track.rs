@@ -127,6 +127,7 @@ impl Core {
             Some(v) => return Err(format!("g.track: 'decor' is true, false or a density like 0.5 or 2, got {}.", v.describe())),
         };
         let verge = o.bool(&["verge"]).unwrap_or(true);
+        let boosts = o.take(&["boosts"]).cloned();
         let verge_c = o.color(&["vergeColor"])?.unwrap_or(playset_scene::parse_color("#c7a26c").unwrap());
         let wall_c = o.color(&["wallColor"])?.unwrap_or(playset_scene::parse_color("#f4f4f2").unwrap());
         let _ = &wall_c;
@@ -146,7 +147,7 @@ impl Core {
             None if self.terrain.as_ref().is_some_and(|t| t.style == "island") => self.island_ring(14),
             None => shape_points("oval", size).unwrap(),
         };
-        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points", "decor", "verge", "vergeColor"])?;
+        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points", "decor", "verge", "vergeColor", "boosts"])?;
         if ctrl.len() < 3 {
             return Err("g.track: needs at least 3 points.".into());
         }
@@ -301,6 +302,9 @@ impl Core {
             self.trackside(decor, edge)?;
         }
         let _ = Quat::IDENTITY;
+        if let Some(b) = &boosts {
+            self.place_boosts(b, "g.track")?;
+        }
         Ok(Val::map(vec![
             ("id", Val::from(road_id.0)),
             ("start", grid.first().cloned().unwrap_or(Val::Nil)),

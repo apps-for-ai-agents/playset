@@ -178,6 +178,8 @@ best lap, position and speed, respawns karts that fall into water or leave the t
 sparks, boost flames, engine and skid sounds, and ends with a win or lose card that shows the
 place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
 
+Boost pads: `g.race({ ..., boosts: 6 })` (or `g.track({ boosts: [0.2, 0.55] })`, lap fractions) lays glowing chevron pads on the centreline, turned along the track, on the straightest stretch near each spot; any kart that drives over one gets a boost with flames, a whoosh and a camera kick. Don't build your own from discs.
+
 `g.track` shapes: `oval`, `circle`, `figure8`, `bean`, `square`, `island`, or `points: [[x, z], ...]`.
 By default a track is 9.5 m wide with low barriers, a dirt verge and dense roadside decoration
 (`decor: false` turns it off, `decor: 2` doubles it). On land (`terrain`) the sky defaults to `golden`.
@@ -331,10 +333,11 @@ g.camera.yaw; g.camera.mode
 You usually need no camera line at all: the player's controller picks the rig and framing. Omit
 `distance` and `height` unless you need them; the defaults are tuned per controller and far
 values make the player tiny. Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn`
-(auto turn behind movement), `yaw`. The camera works like a spring arm: it pulls in in front of
-level geometry (it sees through trees, plants, pickups and small props), never drops below the
-player's feet, and holds still and looks down when the player falls off the world; the player
-respawns behind a short fade.
+(auto turn behind movement; off by default when following a `topdown` or `twinstick` walker), `yaw`.
+The camera works like a spring arm: in front of a wall it rises over the player rather than
+closing in, stays at least 1.7 m from the head, fades whatever still blocks the view (it sees
+through trees, plants, pickups and small props), never drops below the player's feet, and holds
+still and looks down when the player falls off the world; the player respawns behind a short fade.
 
 ## Juice, effects and sound
 
