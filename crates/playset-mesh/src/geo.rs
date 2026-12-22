@@ -56,6 +56,9 @@ impl Xf {
     pub fn t(self, x: f32, y: f32, z: f32) -> Xf {
         Xf(Affine3A::from_translation(Vec3::new(x, y, z)) * self.0)
     }
+    pub fn tl(self, x: f32, y: f32, z: f32) -> Xf {
+        Xf(self.0 * Affine3A::from_translation(Vec3::new(x, y, z)))
+    }
     pub fn then(self, outer: Xf) -> Xf {
         Xf(outer.0 * self.0)
     }

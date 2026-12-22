@@ -65,7 +65,7 @@ fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> Vec<u8> 
     fr.env.fog_density = 0.0;
     fr.env.shadow_distance = (dist + rad) * 2.0;
     fr.camera = Camera { eye: eye.to_array(), target: c.to_array(), up: [0.0, 1.0, 0.0], fov_y: fov, near: (dist - rad * 2.0).max(0.05), far: dist + gsize, ortho_height: 0.0 };
-    let floor = if p.flags & playset_scene::flags::WATER != 0 { -0.8 } else { lo.y.min(0.0) - 0.001 };
+    let floor = if p.flags & playset_scene::flags::WATER != 0 { -0.8 } else if matches!(p.collider, playset_mesh::ColliderHint::Convex) && lo.y < -0.5 { lo.y - 2.5 } else { lo.y.min(0.0) - 0.001 };
     fr.instances.push(Instance { mesh: 0, model: Mat4::from_translation(Vec3::new(0.0, floor, 0.0)).to_cols_array_2d(), tint: [1.0; 4], emissive: 0.0, flags: playset_scene::flags::RECEIVE_SHADOW });
     for (i, (part, m)) in p.parts.iter().zip(poses.iter()).enumerate() {
         let id = 1000 + i as u32;
@@ -99,15 +99,15 @@ fn demo_params(name: &str, params: &Params) -> Option<Params> {
     Some(v.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect())
 }
 
-fn poses_for(rig: Rig) -> Vec<(&'static str, AnimState)> {
+fn poses_for(rig: Rig, q: f32) -> Vec<(&'static str, AnimState)> {
     let st = |time: f32, speed: f32, vy: f32, grounded: bool, turn: f32, action: f32, distance: f32| AnimState { time, speed, vertical_speed: vy, grounded, turn, action, distance };
     match rig {
         Rig::Biped => vec![
             ("idle", st(0.3, 0.0, 0.0, true, 0.0, 0.0, 0.0)),
-            ("walk_a", st(1.0, 2.0, 0.0, true, 0.0, 0.0, 0.19)),
-            ("walk_b", st(1.0, 2.0, 0.0, true, 0.0, 0.0, 0.56)),
-            ("run_a", st(1.0, 6.0, 0.0, true, 0.0, 0.0, 0.19)),
-            ("run_b", st(1.0, 6.0, 0.0, true, 0.0, 0.0, 0.56)),
+            ("walk_a", st(1.0, 2.0, 0.0, true, 0.0, 0.0, q * 0.25)),
+            ("walk_b", st(1.0, 2.0, 0.0, true, 0.0, 0.0, q * 0.75)),
+            ("run_a", st(1.0, 6.0, 0.0, true, 0.0, 0.0, q * 0.25)),
+            ("run_b", st(1.0, 6.0, 0.0, true, 0.0, 0.0, q * 0.75)),
             ("jump", st(1.0, 2.0, 5.0, false, 0.0, 0.0, 0.0)),
             ("fall", st(1.0, 2.0, -5.0, false, 0.0, 0.0, 0.0)),
             ("attack", st(1.0, 0.0, 0.0, true, 0.0, 0.4, 0.0)),
@@ -202,7 +202,7 @@ fn main() {
             }
             "poses" => {
                 let p = prefab(info.name, &params).unwrap();
-                for (k, (label, st)) in poses_for(p.rig).into_iter().enumerate() {
+                for (k, (label, st)) in poses_for(p.rig, p.anim.stride * p.anim.scale).into_iter().enumerate() {
                     let poses = p.pose(&st);
                     let img = render(&mut r, &p, &poses, &shot);
                     save_png(&format!("{out}/{}_{k}_{label}.png", info.name), size, size, &img);

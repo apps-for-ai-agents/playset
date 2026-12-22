@@ -577,3 +577,182 @@ pub fn cactus(cx: &mut Ctx) -> Prefab {
     }
     m.finish(Rig::None, cyl_col(h, 0.3), 0, size)
 }
+
+pub fn floating_island(cx: &mut Ctx) -> Prefab {
+    let grass = cx.col("color", pal::GRASS);
+    let earth = cx.col("earth", 0x8a5a3b);
+    let rock = cx.col("rock", pal::ROCK_WARM);
+    let rad = cx.f("radius", 3.0).max(0.5);
+    let decor = cx.b("decor", true);
+    let size = cx.size();
+    let s = cx.seed as u32;
+    let r0 = cx.rng.range(1.0, 1.6);
+    let depth = cx.f("depth", rad * r0).max(0.3);
+    let mut m = cx.model();
+    let r = &mut cx.rng;
+    let n = 20usize;
+    let tau = std::f32::consts::TAU;
+    let ph = r.range(0.0, 50.0);
+    let stretch = r.range(0.82, 1.18);
+    let rough = r.range(0.1, 0.2);
+    let rim: Vec<f32> = (0..n)
+        .map(|j| {
+            let a = j as f32 / n as f32 * tau;
+            1.0 + rough * noise3(v3(a.cos() * 1.3 + ph, a.sin() * 1.3, 0.5), s) + 0.04 * (a * 3.0 + ph).sin()
+        })
+        .collect();
+    let dir = |j: usize| -> Vec3 {
+        let a = (j % n) as f32 / n as f32 * tau;
+        v3(a.cos() * stretch, 0.0, a.sin() / stretch)
+    };
+    let lip = 0.2 + rad * 0.02;
+    let tip_off = v3(r.sym(rad * 0.18), 0.0, r.sym(rad * 0.18));
+    let rings: [(f32, f32, f32); 7] = [
+        (0.0, 1.0, 0.0),
+        (-lip, 1.03, 0.0),
+        (-lip - 0.1, 0.98, 0.03),
+        (-lip - 0.1 - depth * 0.18, 0.86, 0.1),
+        (-lip - 0.1 - depth * 0.38, 0.68, 0.14),
+        (-lip - 0.1 - depth * 0.58, 0.46, 0.16),
+        (-lip - 0.1 - depth * 0.78, 0.24, 0.18),
+    ];
+    let mut pts: Vec<Vec<Vec3>> = Vec::new();
+    for (i, &(y, k, jit)) in rings.iter().enumerate() {
+        let pull = (i as f32 / 6.0).powf(1.5);
+        let row: Vec<Vec3> = (0..n)
+            .map(|j| {
+                let d = dir(j);
+                let wob = 1.0 + jit * 2.0 * noise3(v3(j as f32 * 0.8, i as f32 * 1.9, ph), s + 3);
+                let drip = if i == 1 { -0.1 * (noise3(v3(j as f32 * 1.3, ph, 2.0), s + 5) * 2.0).max(0.0) } else { 0.0 };
+                let yj = y + drip + if i >= 3 { depth * 0.07 * noise3(v3(j as f32 * 1.1, i as f32, ph + 9.0), s + 7) } else { 0.0 };
+                d * rad * k * rim[j] * wob + tip_off * pull + Vec3::Y * yj
+            })
+            .collect();
+        pts.push(row);
+    }
+    let tip = tip_off + Vec3::Y * (-lip - 0.1 - depth);
+    let band = |a: &[Vec3], b: &[Vec3]| -> Geo {
+        let mut g = Geo::new();
+        for j in 0..n {
+            let j1 = (j + 1) % n;
+            let cen = (a[j] + a[j1] + b[j] + b[j1]) * 0.25;
+            let out = v3(cen.x, 0.0, cen.z).normalize_or_zero();
+            let ids = [g.v(a[j], out), g.v(a[j1], out), g.v(b[j1], out), g.v(b[j], out)];
+            g.quad(ids[0], ids[1], ids[2], ids[3]);
+        }
+        g.fix_winding();
+        g
+    };
+    let mut top = Geo::new();
+    let mid: Vec<Vec3> = (0..n).map(|j| dir(j) * rad * 0.55 * rim[j] + Vec3::Y * 0.06).collect();
+    let center = Vec3::Y * 0.1;
+    for j in 0..n {
+        let j1 = (j + 1) % n;
+        let c0 = top.v(center, Vec3::Y);
+        let a0 = top.v(mid[j], Vec3::Y);
+        let a1 = top.v(mid[j1], Vec3::Y);
+        let f = top.new_face();
+        top.tri(c0, a0, a1, f);
+        let b0 = top.v(pts[0][j], Vec3::Y);
+        let b1 = top.v(pts[0][j1], Vec3::Y);
+        top.quad(a0, b0, b1, a1);
+    }
+    top.fix_winding();
+    m.add_geo(&top, Look::flat(grass).jit(0.05));
+    let dirt = shade(earth, 0.8);
+    let cols = [vary(shade(grass, 0.86), r, 3.0, 0.03), dirt, earth, mix(earth, rock, 0.35), mix(earth, rock, 0.7), rock];
+    for i in 0..6 {
+        let g = band(&pts[i], &pts[i + 1]);
+        m.add_geo(&g, Look::flat(cols[i]).jit(0.1).rough(0.95));
+    }
+    let mut cone_g = Geo::new();
+    for j in 0..n {
+        let j1 = (j + 1) % n;
+        let cen = (pts[6][j] + pts[6][j1] + tip) / 3.0;
+        let out = (v3(cen.x, 0.0, cen.z).normalize_or_zero() - Vec3::Y * 0.6).normalize();
+        let a = cone_g.v(pts[6][j], out);
+        let b = cone_g.v(pts[6][j1], out);
+        let t = cone_g.v(tip, out);
+        let f = cone_g.new_face();
+        cone_g.tri(a, b, t, f);
+    }
+    cone_g.fix_winding();
+    m.add_geo(&cone_g, Look::flat(shade(rock, 0.9)).jit(0.1).rough(0.95));
+    let lumps = 3 + r.int(3);
+    for k in 0..lumps {
+        let j = (r.int(n) + k * 5) % n;
+        let ring = 3 + r.int(3);
+        let p = pts[ring][j];
+        let out = v3(p.x - tip_off.x, 0.0, p.z - tip_off.z).normalize_or_zero();
+        let rr = rad * r.range(0.1, 0.17);
+        m.add(ico(rr, 1).jag(0.14, 1.6, s + 40 + k as u32), Xf::atv(p - out * rr * 0.45).ry(r.range(0.0, 90.0)).s(1.0, r.range(0.7, 1.2), 1.0), Look::flat(vary(mix(earth, rock, 0.55 + 0.1 * (ring as f32 - 3.0)), r, 3.0, 0.05)).jit(0.08));
+    }
+    if r.chance(0.5) {
+        let j = r.int(n);
+        let p = pts[5][j] * v3(0.8, 1.0, 0.8) + tip_off * 0.2;
+        let h = depth * r.range(0.3, 0.45);
+        m.add(cone(rad * 0.13, h, 5).jag(0.1, 2.0, s + 50), Xf::atv(p + Vec3::Y * 0.1).rx(180.0), Look::flat(shade(rock, 0.85)).jit(0.08));
+    }
+    let roots = 3 + r.int(3);
+    for k in 0..roots {
+        let j = (r.int(n) + k * 3) % n;
+        let ring = 2 + r.int(3);
+        let p0 = pts[ring][j] * v3(0.96, 1.0, 0.96);
+        let out = v3(p0.x, 0.0, p0.z).normalize_or_zero();
+        let len = r.range(0.6, 1.3) * (0.6 + rad * 0.18);
+        let side = out.cross(Vec3::Y);
+        let sw = r.sym(0.2);
+        let path: Vec<Vec3> = (0..5)
+            .map(|q| {
+                let t = q as f32 / 4.0;
+                p0 + out * (0.1 * t) + side * (sw * (t * 3.0).sin()) + Vec3::Y * (-len * t)
+            })
+            .collect();
+        let th = 0.05 + rad * 0.012;
+        m.add(tube(&path, &[th, th * 0.8, th * 0.6, th * 0.4, th * 0.15], 5), Xf::id(), Look::flat(c(0x5c3b26)).jit(0.05).no_occ());
+    }
+    for k in 0..r.int(3) {
+        let a = r.range(0.0, tau);
+        let f = r.range(0.35, 0.6);
+        let p = tip_off * 0.5 + v3(a.cos(), 0.0, a.sin()) * rad * f - Vec3::Y * (depth * r.range(0.75, 1.05) + lip);
+        let rr = rad * r.range(0.05, 0.08);
+        m.add(ico(rr, 0).jag(0.2, 2.0, s + 60 + k as u32), Xf::atv(p).ry(r.range(0.0, 90.0)), Look::flat(vary(rock, r, 3.0, 0.05)).jit(0.06));
+    }
+    if decor {
+        let h_at = |f: f32| -> f32 { if f < 0.55 { 0.1 - 0.04 * f / 0.55 } else { 0.06 * (1.0 - (f - 0.55) / 0.45) } };
+        let spot = |r: &mut Rng, lo: f32, hi: f32| -> Vec3 {
+            let a = r.range(0.0, tau);
+            let f = r.range(lo, hi);
+            v3(a.cos() * stretch, 0.0, a.sin() / stretch) * rad * f + Vec3::Y * (h_at(f) - 0.02)
+        };
+        if rad >= 1.8 && r.chance(0.75) {
+            let mut tp = crate::Params::new();
+            tp.insert("seed".into(), serde_json::json!(s.wrapping_mul(7) % 1000));
+            let kind = if r.chance(0.3) { "pine" } else { "tree" };
+            if let Some(t) = crate::prefab(kind, &tp) {
+                let sc = (0.45 + rad * 0.1).min(1.0);
+                let at = spot(r, 0.15, 0.45);
+                m.add_mesh(&t.merged(), glam::Affine3A::from_scale_rotation_translation(Vec3::splat(sc), glam::Quat::from_rotation_y(r.range(0.0, tau)), at));
+            }
+        }
+        for k in 0..2 + r.int(3) {
+            let base = spot(r, 0.3, 0.8);
+            if k % 3 == 1 {
+                let rr = r.range(0.12, 0.22) * (0.6 + rad * 0.15);
+                m.add(ico(rr, 0).jag(0.12, 2.0, s + 20 + k as u32), Xf::atv(base + Vec3::Y * rr * 0.3).s(1.0, 0.7, 1.0), Look::flat(vary(rock, r, 3.0, 0.05)));
+            } else if k % 3 == 2 {
+                let br = r.range(0.25, 0.4) * (0.7 + rad * 0.1);
+                let col = vary(c(pal::LEAF), r, 5.0, 0.05);
+                m.add(ico(br, 1).jag(0.1, 1.5, s + 30 + k as u32), Xf::atv(base + Vec3::Y * br * 0.5).s(1.0, 0.8, 1.0), Look::flat(col));
+            } else {
+                for b in 0..3 {
+                    let ang = r.range(0.0, 360.0);
+                    let tilt = 15.0 + 12.0 * b as f32;
+                    m.add(cone(0.05, r.range(0.22, 0.34), 3).xf(Xf::id().s(1.0, 1.0, 0.35)), Xf::atv(base).ry(ang).rx(tilt), Look::flat(vary(shade(grass, 0.85), r, 4.0, 0.05)).no_occ());
+                }
+            }
+        }
+    }
+    m.ground_ao = false;
+    m.finish(Rig::None, ColliderHint::Convex, 0, size)
+}
