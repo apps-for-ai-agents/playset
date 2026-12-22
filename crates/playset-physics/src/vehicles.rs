@@ -290,7 +290,8 @@ impl Kart {
         }
         let mut v = self.pre_v - n * vin * (1.0 + self.t.wall_bounce);
         let vy = v.y;
-        v = horizontal(v) * self.t.wall_speed_keep + Vec3::Y * vy;
+        let frac = (-vin / horizontal(self.pre_v).length().max(1e-3)).clamp(0.0, 1.0);
+        v = horizontal(v) * (1.0 - (1.0 - self.t.wall_speed_keep) * frac) + Vec3::Y * vy;
         self.wall_hit = -vin;
         if -vin > 4.0 && self.drifting {
             self.drifting = false;
