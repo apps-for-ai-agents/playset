@@ -274,3 +274,79 @@ Both may use `wasm-bindgen` and `$WASM_OPT` from `PATH`.
 
 `playset --version` is the smoke test for now. Once the CLI can check a game, the workflows
 should also run `playset check` on an example game.
+
+#### Binary size
+
+`scripts/sizes.sh [--target T] [--bloat N] [--wasm]` builds the release `playset`, prints the
+stripped size and the gzip -9 size, and with `--bloat N` lists the top crates by `.text` using
+`cargo bloat` on an unstripped build. `TOOLCHAIN=1.100.0` selects a rustup toolchain, and
+`COMMIT` labels a copy that has no `.git`.
+
+Baseline on 22 Dec 2026, workspace skeleton (the CLI does not call the engine yet):
+
+| target | `playset` stripped |
+|---|---|
+| x86_64-unknown-linux-gnu | 292,776 B (gzip -9 147,799 B) |
+| aarch64-apple-darwin | 302,608 B (gzip -9 139,787 B) |
+| x86_64-pc-windows-gnu (cross-built; `--version` runs under wine 9.0) | 260,608 B |
+
+These are almost all `std`. To see what the finished engine will weigh, a probe binary linked
+every heavy dependency at the workspace's versions and release profile, and used each one for
+real:
+- wgpu 31 created a device, compiled WGSL and submitted a frame;
+- rquickjs 0.15 evaluated JS;
+- rapier3d 0.36 stepped a world;
+- cpal 0.18 opened an output stream;
+- winit 0.30 created an event loop.
+
+Linux x86_64 sizes, stripped:
+
+| build | size |
+|---|---|
+| all five, opt-level 3 | 8,614,176 B |
+| all five, opt-level "s" | 6,675,456 B |
+| all five, opt-level "z" | 5,988,080 B |
+| none (std, glam, serde_json) | 354,472 B |
+
+What each dependency adds, measured by removing it from the full build:
+- wgpu: 4,011,752 B
+- rapier3d: 1,885,536 B
+- rquickjs: 1,190,456 B
+- winit: 1,021,072 B
+- cpal: 75,616 B
+
+The same full probe on macOS arm64 is 5,381,088 B. The renderer's `showcase` example, which is
+wgpu with the real renderer and a PNG encoder, is 3,336,432 B on macOS arm64.
+
+Ways to cut, as measured:
+- **wgpu backends per platform: worth doing on Linux.** With `default-features = false` and
+  `["std", "wgsl", "vulkan"]`, the GLES backend and its GLSL writer go, which saves 556,608 B on
+  Linux (6.5% of the full probe). Machines without Vulkan would lose the renderer, so keep `gles`
+  if those matter. On macOS it saves nothing: wgpu already builds only Metal there (16 B
+  difference). On Windows, `dx12` alone drops Vulkan and GLES; that saving is not measured yet.
+- **winit `wayland-csd-adwaita`:** dropping it saved nothing measurable in the combined build.
+- **opt-level costs too much speed.** Measured on Apple Silicon with physics and JS only, as the
+  median of 5 interleaved runs (400 balls, 600 steps, and a 3M-iteration JS loop):
+
+  | opt-level | size | physics | JS loop |
+  |---|---|---|---|
+  | 3 | 2,726,016 B | 51,342 steps/s | 0.155 s |
+  | "s" | 2,164,912 B | 35,842 steps/s (-30%) | 0.214 s |
+  | "z" | 1,741,344 B | 16,154 steps/s (-69%) | 0.418 s |
+
+  Keeping the hot crates (rapier3d, parry3d, nalgebra, simba, rquickjs) at 3 under a global "s"
+  or "z" does not help with fat LTO: the full probe grew to 5,705,248 B and 5,573,232 B, against
+  5,397,616 B at plain 3. Keep `opt-level = 3`. The rest of the release profile (fat LTO, one
+  codegen unit, `panic = "abort"`, strip) is already the size-optimal set.
+- **Biggest lever is not compiling unused code.** Keep cpal behind the `device` feature as it is,
+  turn off the default features of crates nobody uses, and check `cargo tree -e features` when an
+  area adds a dependency.
+
+#### Windows
+
+- Measured: the workspace cross-compiles for `x86_64-pc-windows-gnu` with mingw-w64 GCC 13, and
+  the binary runs under wine 9.0.
+- Not proven yet:
+  - QuickJS (rquickjs-sys, C), cpal (WASAPI) and wgpu (DX12) with real use on Windows, which
+    only CI on `windows-latest` with MSVC can prove fully;
+  - whether wgpu finds the WARP software adapter for renderer tests on the runner.
