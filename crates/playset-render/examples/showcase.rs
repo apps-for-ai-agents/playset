@@ -825,16 +825,36 @@ fn bench_scene() -> Scene {
     }
     let mut fx = Fx::new(5);
     let d = EmitOpts::default();
-    for i in 0..16 {
-        let p = Vec3::new(-30.0 + i as f32 * 4.0, 0.5, -10.0 - (i % 4) as f32 * 6.0);
+    for i in 0..40 {
+        let p = Vec3::new(-40.0 + (i % 20) as f32 * 4.0, 0.5, -8.0 - (i / 20) as f32 * 14.0 - (i % 3) as f32 * 3.0);
         fx.start(if i % 2 == 0 { "fire" } else { "magic" }, p, &d, 0.0);
     }
     fx.start("snow", Vec3::new(0.0, 0.0, -20.0), &EmitOpts { scale: 2.5, ..Default::default() }, 0.0);
+    fx.start("rain", Vec3::new(0.0, 0.0, -10.0), &d, 0.0);
     let dt = 1.0 / 60.0;
-    for _ in 0..240 {
+    let mut steps = 0;
+    while fx.count() < 2100 && steps < 1200 {
         fx.update(dt);
+        steps += 1;
     }
     fx.particles(&mut fr.particles);
+    {
+        use playset_scene::{Anchor, HudItem};
+        let t = |text: &str, anchor: Anchor, offset: [f32; 2], size: f32| HudItem::Text { text: text.into(), anchor, offset, size, color: [1.0; 4], shadow: true, align: anchor };
+        fr.hud = vec![
+            t("LAP", Anchor::TopLeft, [30.0, 22.0], 17.0),
+            t("2/3", Anchor::TopLeft, [28.0, 40.0], 46.0),
+            t("1:23.45", Anchor::Top, [0.0, 22.0], 38.0),
+            t("POS", Anchor::TopRight, [-30.0, 22.0], 17.0),
+            t("1st", Anchor::TopRight, [-28.0, 40.0], 46.0),
+            t("87", Anchor::BottomRight, [-60.0, -40.0], 58.0),
+            HudItem::Bar { anchor: Anchor::BottomLeft, offset: [30.0, -30.0], size: [210.0, 18.0], value: 0.4, color: [0.4, 0.9, 0.5, 1.0], back: [0.02, 0.02, 0.03, 0.55], radius: 9.0 },
+        ];
+        for i in 0..6 {
+            fr.hud.push(HudItem::WorldText { pos: [-10.0 + i as f32 * 4.0, 3.0, -6.0], text: format!("CPU {}", i + 1), size: 22.0, color: [1.0; 4] });
+            fr.hud.push(HudItem::WorldBar { pos: [-10.0 + i as f32 * 4.0, 2.6, -6.0], width: 1.2, value: 0.7, color: [0.95, 0.3, 0.3, 1.0] });
+        }
+    }
     fr.camera = Camera { eye: [0.0, 14.0, 22.0], target: [0.0, 0.0, -30.0], up: [0.0, 1.0, 0.0], fov_y: 55f32.to_radians(), near: 0.2, far: 600.0, ortho_height: 0.0 };
     fr.time = 3.0;
     Scene { meshes, frame: fr }
@@ -857,6 +877,7 @@ fn main() {
     let mut scenes: Vec<String> = Vec::new();
     let mut opts = RenderOptions::default();
     let mut env_override: Option<String> = None;
+    let mut frames = 0u32;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -871,6 +892,14 @@ fn main() {
             }
             "--gl" => opts.backends = Some(wgpu::Backends::GL),
             "--profile" => opts.profile = true,
+            "--frames" => {
+                frames = args[i + 1].parse().unwrap_or(120);
+                i += 1;
+            }
+            "--shadow" => {
+                opts.shadow_size = args[i + 1].parse().unwrap_or(2048);
+                i += 1;
+            }
             "--no-msaa" => opts.msaa = 1,
             "--no-ssao" => opts.ssao = false,
             "--agx" => opts.tonemap = Tonemap::AgX,
@@ -920,6 +949,19 @@ fn main() {
         let path = format!("{out}/{name}{suffix}.png");
         save_png(&path, size.0, size.1, &img);
         eprintln!("{path}: {:?} stats {:?} first frame {:.1} ms", r.backend_name(), r.stats, el.as_secs_f64() * 1000.0);
+        if frames > 0 {
+            for _ in 0..10 {
+                r.render(&sc.frame);
+            }
+            r.wait_idle();
+            let t1 = std::time::Instant::now();
+            for _ in 0..frames {
+                r.render(&sc.frame);
+                r.wait_idle();
+            }
+            let ms = t1.elapsed().as_secs_f64() * 1000.0 / frames as f64;
+            eprintln!("wall ms per frame ({}x{}, {} instances, {} particles, {} hud): {:.2}", size.0, size.1, sc.frame.instances.len(), sc.frame.particles.len(), sc.frame.hud.len(), ms);
+        }
         if r.options().profile {
             for _ in 0..30 {
                 r.render(&sc.frame);

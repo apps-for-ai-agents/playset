@@ -127,6 +127,11 @@ impl Font {
 
 const LINE: f32 = 1.18;
 
+pub fn hud_scale(w: f32, h: f32) -> f32 {
+    let k = h / 1080.0;
+    k.max(0.72_f32.min(w / 1300.0))
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct HudVert {
@@ -166,7 +171,7 @@ pub struct HudBuilder<'a> {
 
 impl<'a> HudBuilder<'a> {
     pub fn new(font: &'a Font, w: f32, h: f32) -> Self {
-        HudBuilder { font, w, h, k: h / 1080.0, out: Vec::new() }
+        HudBuilder { font, w, h, k: hud_scale(w, h), out: Vec::new() }
     }
 
     fn quad(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, uv0: [f32; 2], uv1: [f32; 2], color: [f32; 4], color2: [f32; 4], p: [f32; 4], q: [f32; 4]) {
