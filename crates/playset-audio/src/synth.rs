@@ -332,6 +332,7 @@ struct LayerState {
     crush_ph: f32,
     crush_v: [f32; 2],
     crush_inc: f32,
+    dc: [f32; 4],
     done: bool,
 }
 
@@ -352,6 +353,7 @@ impl LayerState {
             crush_ph: 0.0,
             crush_v: [0.0; 2],
             crush_inc: 0.0,
+            dc: [0.0; 4],
             done: false,
         }
     }
@@ -555,10 +557,10 @@ impl Voice {
         let mut peak = self.peak;
         let mut a = 0.0f32;
         for i in 0..n {
-            let k = self.kill;
             if self.kill_step > 0.0 {
                 self.kill = (self.kill - self.kill_step).max(0.0);
             }
+            let k = self.kill;
             let l = bl[i] * gl * k;
             let r = br[i] * gr * k;
             out_l[i] += l;
@@ -603,6 +605,8 @@ impl Voice {
         let uni = l.unison.max(1) as usize;
         let stereo = uni > 1;
         let (ul, ur) = pan_gains(l.pan);
+        let fm_on = l.wave == Wave::Sine && (l.fm_from > 0.0 || l.fm_to > 0.0);
+        let dcr = 1.0 - crate::dsp::TAU * 20.0 * inv;
         let mut i0 = 0;
         while i0 < n {
             let i1 = (i0 + CTRL).min(n);
@@ -683,6 +687,18 @@ impl Voice {
                     sr *= 0.6;
                 } else {
                     sl = osc(st, &l, 0);
+                }
+                if fm_on {
+                    let y = sl - st.dc[0] + dcr * st.dc[1];
+                    st.dc[0] = sl;
+                    st.dc[1] = y;
+                    sl = y;
+                    if stereo {
+                        let y2 = sr - st.dc[2] + dcr * st.dc[3];
+                        st.dc[2] = sr;
+                        st.dc[3] = y2;
+                        sr = y2;
+                    }
                 }
                 match l.filt {
                     Filt::Off => {}

@@ -4,6 +4,7 @@ use crate::synth::{Layer, Patch, Wave};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cat {
+    Impact,
     Ui,
     Signal,
     Foley,
@@ -19,6 +20,7 @@ pub enum Cat {
 impl Cat {
     pub fn target_lufs(self) -> f32 {
         match self {
+            Cat::Impact => -21.0,
             Cat::Ui => -25.0,
             Cat::Signal => -20.0,
             Cat::Foley => -26.0,
@@ -33,6 +35,7 @@ impl Cat {
     }
     pub fn name(self) -> &'static str {
         match self {
+            Cat::Impact => "impact",
             Cat::Ui => "ui",
             Cat::Signal => "signal",
             Cat::Foley => "foley",
@@ -70,14 +73,14 @@ pub static SFX: &[SfxDef] = &[
     d("pickup", Cat::Pickup, pickup, 4, 0.0, 2),
     d("powerup", Cat::Reward, powerup, 2, 3.0, 3),
     d("heal", Cat::Pickup, heal, 2, 0.0, 2),
-    d("hit", Cat::Combat, hit, 4, 2.0, 2),
+    d("hit", Cat::Impact, hit, 4, 2.0, 2),
     d("hurt", Cat::Combat, hurt, 2, 3.0, 3),
     d("death", Cat::Reward, death, 1, 5.0, 4),
     d("explosion", Cat::Big, explosion, 3, 6.0, 4),
     d("small_explosion", Cat::Combat, small_explosion, 4, 3.0, 3),
     d("laser", Cat::Combat, laser, 5, 0.0, 1),
-    d("shoot", Cat::Combat, shoot, 5, 0.0, 1),
-    d("shotgun", Cat::Big, shotgun, 2, 4.0, 3),
+    d("shoot", Cat::Impact, shoot, 5, 0.0, 1),
+    d("shotgun", Cat::Combat, shotgun, 2, 4.0, 3),
     d("click", Cat::Ui, click, 3, 0.0, 1),
     d("select", Cat::Ui, select, 2, 0.0, 2),
     d("back", Cat::Ui, back, 2, 0.0, 2),
@@ -96,19 +99,19 @@ pub static SFX: &[SfxDef] = &[
     d("door", Cat::World, door, 2, 0.0, 2),
     d("chest", Cat::Reward, chest, 1, 3.0, 3),
     d("build", Cat::World, build, 3, 0.0, 2),
-    d("place", Cat::World, place, 4, 0.0, 1),
+    d("place", Cat::Impact, place, 4, 0.0, 1),
     d("harvest", Cat::World, harvest, 3, 0.0, 1),
     d("water_pour", Cat::World, water_pour, 1, 0.0, 1),
     d("plant", Cat::Foley, plant, 3, 0.0, 1),
     d("swing", Cat::Move, swing, 3, 0.0, 1),
-    d("bow", Cat::Combat, bow, 3, 0.0, 2),
+    d("bow", Cat::Impact, bow, 3, 0.0, 2),
     d("cannon", Cat::Big, cannon, 2, 5.0, 4),
     d("enemy_die", Cat::Combat, enemy_die, 4, 0.0, 2),
     d("level_up", Cat::Reward, level_up, 1, 5.0, 4),
     d("ui_hover", Cat::Ui, ui_hover, 2, 0.0, 0),
     d("error", Cat::Ui, error, 2, 0.0, 2),
     d("pop", Cat::Pickup, pop, 4, 0.0, 1),
-    d("punch", Cat::Combat, punch, 4, 2.0, 2),
+    d("punch", Cat::Impact, punch, 4, 2.0, 2),
     d("throw", Cat::Move, throw, 3, 0.0, 1),
     d("unlock", Cat::Reward, unlock, 1, 3.0, 3),
     d("checkpoint", Cat::Reward, checkpoint, 1, 3.0, 3),
@@ -406,8 +409,8 @@ fn shotgun(r: &mut Rng) -> Patch {
 fn click(r: &mut Rng) -> Patch {
     let k = j(r, 0.5);
     Patch::new()
-        .with(Layer::sine(1800.0 * k).perc(0.0005, 0.014).amp(0.6))
-        .with(Layer::noise(Wave::White).hp(4000.0, 4000.0, 0.0, 0.7).perc(0.0003, 0.006).amp(0.3))
+        .with(Layer::sine(1800.0 * k).perc(0.001, 0.014).amp(0.6))
+        .with(Layer::noise(Wave::White).hp(4000.0, 4000.0, 0.0, 0.7).perc(0.0008, 0.006).amp(0.3))
 }
 
 fn select(r: &mut Rng) -> Patch {

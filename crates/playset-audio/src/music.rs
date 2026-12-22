@@ -1336,6 +1336,12 @@ pub struct MusicPlayer {
 
 impl MusicPlayer {
     pub fn new(style: usize, key: Option<i32>, bpm: f32, seed: u64, fs: f32, intensity: f32, trim: f32) -> MusicPlayer {
+        let mix = crate::trims::mix(style_name(style));
+        MusicPlayer::with_mix(style, key, bpm, seed, fs, intensity, trim, mix)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_mix(style: usize, key: Option<i32>, bpm: f32, seed: u64, fs: f32, intensity: f32, trim: f32, mix: [f32; NT]) -> MusicPlayer {
         let song = compose(style, key, bpm, seed);
         let (patches, levels, thresholds, lofi) = if style < STYLES.len() {
             let st = &STYLES[style];
@@ -1343,7 +1349,11 @@ impl MusicPlayer {
             for (i, f) in st.insts.iter().enumerate() {
                 p[i] = f();
             }
-            (p, st.levels, st.thresholds, st.lofi)
+            let mut lv = st.levels;
+            for i in 0..NT {
+                lv[i] += mix[i];
+            }
+            (p, lv, st.thresholds, st.lofi)
         } else {
             let w = style - STYLES.len();
             let mut p = [Patch::new(); NT];

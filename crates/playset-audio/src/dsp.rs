@@ -400,12 +400,12 @@ impl Compressor {
     pub fn new(fs: f32) -> Compressor {
         Compressor {
             env: 0.0,
-            att: coef(0.004, fs),
+            att: coef(0.006, fs),
             rel: coef(0.15, fs),
-            threshold_db: -12.0,
-            ratio: 2.5,
+            threshold_db: -10.0,
+            ratio: 2.0,
             knee_db: 8.0,
-            makeup_db: 1.5,
+            makeup_db: 1.0,
             gr_db: 0.0,
         }
     }

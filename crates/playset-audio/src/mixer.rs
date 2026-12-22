@@ -8,7 +8,7 @@ use crate::trims;
 use playset_scene::AudioCmd;
 
 pub const BLOCK: usize = 64;
-pub const SFX_POOL: usize = 48;
+pub const SFX_POOL: usize = 64;
 pub const SFX_ACTIVE: usize = 32;
 pub const MAX_LOOPS: usize = 16;
 
@@ -25,6 +25,7 @@ pub struct Stats {
     pub unknown: u64,
     pub max_voice_start: f32,
     pub max_voice_end: f32,
+    pub pre_limiter_peak: f32,
 }
 
 pub struct Mixer {
@@ -58,6 +59,7 @@ pub struct Mixer {
     bus: Box<[[f32; BLOCK]; 6]>,
     pub dry_only: bool,
     overrides: Vec<(u8, String, f32)>,
+    mix_overrides: Vec<(String, [f32; music::NT])>,
 }
 
 impl Mixer {
@@ -95,6 +97,7 @@ impl Mixer {
             bus: Box::new([[0.0; BLOCK]; 6]),
             dry_only: false,
             overrides: Vec::new(),
+            mix_overrides: Vec::new(),
         };
         s.dly.feedback = 0.32;
         s
@@ -123,6 +126,11 @@ impl Mixer {
         }
         self.overrides.retain(|(k, n, _)| !(*k == kind && n == name));
         self.overrides.push((kind, name.to_string(), db_value));
+    }
+
+    pub fn set_mix(&mut self, style: &str, mix: [f32; music::NT]) {
+        self.mix_overrides.retain(|(n, _)| n != style);
+        self.mix_overrides.push((style.to_string(), mix));
     }
 
     fn trim_for(&self, kind: u8, name: &str, default: f32) -> f32 {
@@ -315,7 +323,8 @@ impl Mixer {
         }
         let nm = music::style_name(si);
         let trim = db(self.trim_for(2, nm, trims::music(nm)));
-        let mut p = MusicPlayer::new(si, k, bpm, seed, self.fs, if stinger { 1.0 } else { self.intensity }, trim);
+        let mix = self.mix_overrides.iter().find(|(n, _)| n == nm).map(|(_, m)| *m).unwrap_or_else(|| trims::mix(nm));
+        let mut p = MusicPlayer::with_mix(si, k, bpm, seed, self.fs, if stinger { 1.0 } else { self.intensity }, trim, mix);
         p.fade_in(if stinger { 0.01 } else if self.music.is_empty() { 0.05 } else { 0.8 });
         self.dly.set_time(p.delay_secs());
         self.music.push(p);
@@ -408,6 +417,10 @@ impl Mixer {
             let l = self.dc[0].tick(l);
             let r = self.dc[1].tick(r);
             let g = self.comp.gain(l, r) * self.master;
+            let pre = (l * g).abs().max((r * g).abs());
+            if pre > self.stats.pre_limiter_peak {
+                self.stats.pre_limiter_peak = pre;
+            }
             let (l, r) = self.lim.tick(l * g, r * g);
             let lc = l.clamp(-0.999, 0.999);
             let rc = r.clamp(-0.999, 0.999);

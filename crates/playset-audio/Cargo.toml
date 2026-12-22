@@ -14,3 +14,7 @@ cpal = { workspace = true, optional = true }
 
 [dev-dependencies]
 png = "0.18"
+
+[[example]]
+name = "worklet"
+crate-type = ["cdylib", "rlib"]

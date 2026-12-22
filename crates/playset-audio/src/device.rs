@@ -1,7 +1,7 @@
 use crate::mixer::Mixer;
 use crate::ring::{ring, Consumer, Producer};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, Sample, SizedSample};
+use cpal::{FromSample, SizedSample};
 use playset_scene::AudioCmd;
 
 pub struct AudioOut {

@@ -9,6 +9,7 @@ pub mod ring;
 pub mod rng;
 pub mod sfx;
 pub mod synth;
+pub mod text;
 pub mod trims;
 
 #[cfg(feature = "device")]
