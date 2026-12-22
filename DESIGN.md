@@ -1499,6 +1499,29 @@ less than 0.8 s ahead, or shorten the gap.
   position, the distance, whether the arm was pulled in, and the keys held, as "S for 1.9 s,
   then S+A for 0.3 s". Check walks S, A, D, W, S+A and S+D from the start (six loads; lanterns
   check 1.8 s). Golden: `camera_head.js`, a wall just behind a hero whose camera does not turn.
+- Controls probe (`controls.rs`, inside check): reads the controls the player is told about and
+  presses each one. Claims come from every text on screen at the title (the controller's hint
+  line, the goal) and right after start (banners, `g.ui.text`), then from every string literal in
+  the script, so a hint shown later is read too. A text is cut at `·`, `|`, `,`, `;`, double
+  spaces and dashes; a piece with a key (`WASD`, `W/S`, `Space`, `Shift`, `Click`, or a capital
+  letter first in the piece or after press, hold, tap, with or use) and a measurable verb becomes
+  claims, and "W/S climb and dive" pairs keys and verbs in order. Measured verbs: move, steer,
+  climb, dive, jump, boost (dash, sprint), slow, gas, brake, fire, swing; use, action, aim and
+  drift are not measured. The game loads once with its title, Space starts it, and the bot waits
+  until the player is unfrozen and grounded (or flying). Then it holds, 0.7 s each with 0.4 s
+  of rest between: nothing, W, S, A, D, Space, Shift, Click, E, W, W+Shift, W, W+Space, W+A, W+D,
+  plus any other letter claimed alone and with W. Verdicts: climb and dive need 0.5 m of altitude
+  against holding nothing; jump 0.3 m of rise; move 0.4 m that way, or a 1 m/s velocity change that
+  way (a rolling marble braking with S still moves forward); steer 8 degrees of facing or 0.4 m
+  sideways, with W held when standing still (a kart does not turn at rest); boost and slow
+  compare the speed gained during W+key with W alone just before (a margin of 15 % of the speed or
+  0.5 m/s), since segments start at different speeds; fire needs a spawned entity, swing a weapon
+  that stops being ready. A failed claim names the key that did it: "the hint "Space climb" (on
+  screen) says Space climbs, but Space changed the altitude by 0.0 m while W raised it by 4.2 m".
+  The game ending reloads it, at most three times. All starters and the gallery pass; the golden
+  `flyer_wrong_hint.js` carries the canyon's old hint and gets both mismatches. It adds about
+  0.2 s to check (canyon-flyer 2.8 to 3.0 s). The browser's hint bar is built from a separate
+  label table in `playset-web`, which this probe cannot read.
 - Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.
 
 The main bot is chosen from the player's controller; `--bot` overrides it.

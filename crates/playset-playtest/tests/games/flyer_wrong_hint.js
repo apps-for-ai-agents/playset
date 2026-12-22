@@ -1,0 +1,7 @@
+g.title("Wrong Hint", { goal: "Fly to the gate" })
+g.world({ sky: "day", ground: "grass" })
+const p = g.spawn("plane_vehicle", { at: [0, 12, 0], control: "flyer", tag: "player" })
+g.camera.chase(p)
+g.banner("Space climb · Shift boost · A/D steer")
+g.spawn("block", { at: [0, 10, 200], scale: [20, 20, 2], tag: "goal", color: "gold" })
+g.onTouch("player", "goal", () => g.win("Through"))

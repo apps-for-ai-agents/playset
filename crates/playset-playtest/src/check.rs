@@ -525,6 +525,9 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     if world.has_player && world.race_laps.is_none() {
         findings.extend(walk_camera(loader, seconds.min(4.0)));
     }
+    if world.has_player {
+        findings.extend(crate::controls::probe(loader));
+    }
     let idle = &runs[0];
     if let Some((t, from, _)) = idle.fell {
         findings.push(Finding::error("falls_at_start", format!("standing still, the player falls out of the world after {:.1} s from {}: nothing holds it up", t, fmt_v(from))).at(from).fix("put a floor under the spawn point or spawn the player on top of one"));

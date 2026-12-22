@@ -259,3 +259,16 @@ fn touch_tags_read_only_the_handler_body() {
     assert_eq!(crate::world::touch_tags(src), vec!["ring".to_string(), "token".to_string()]);
 }
 
+
+#[test]
+fn control_hints_parse_into_key_claims() {
+    use crate::controls::{claims, Key, Verb};
+    let c = claims("W/S climb and dive   A/D steer   Space boost   Shift slow", "on screen");
+    let got: Vec<(Key, Verb)> = c.iter().map(|x| (x.key, x.verb)).collect();
+    assert_eq!(got, vec![(Key::W, Verb::Climb), (Key::S, Verb::Dive), (Key::A, Verb::Steer), (Key::D, Verb::Steer), (Key::Space, Verb::Boost), (Key::Shift, Verb::Slow)]);
+    let c = claims("A/D steer · W/S climb & dive", "on screen");
+    assert_eq!(c.iter().map(|x| (x.key, x.verb)).collect::<Vec<_>>(), vec![(Key::A, Verb::Steer), (Key::D, Verb::Steer), (Key::W, Verb::Climb), (Key::S, Verb::Dive)]);
+    assert!(claims("A storm is coming, jump!", "line 1").is_empty());
+    assert!(claims("Press E to open the gate", "line 1").is_empty());
+    assert_eq!(claims("Press Q to dash", "line 1").iter().map(|x| (x.key, x.verb)).collect::<Vec<_>>(), vec![(Key::Letter('Q'), Verb::Boost)]);
+}

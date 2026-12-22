@@ -475,7 +475,7 @@ pub fn goal_cost(world: &World, pos: Vec3, feet_y: f32, half: Vec3, gpos: Vec3, 
 
 pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult {
     let mut res = RunResult::empty(spec.clone());
-    let opts = LoadOpts { seed: spec.seed, tunables: spec.tunables.clone(), overrides: spec.overrides.clone() };
+    let opts = LoadOpts { seed: spec.seed, tunables: spec.tunables.clone(), overrides: spec.overrides.clone(), ..LoadOpts::default() };
     let mut sim = match loader.load(&opts) {
         Ok(s) => s,
         Err(e) => {
