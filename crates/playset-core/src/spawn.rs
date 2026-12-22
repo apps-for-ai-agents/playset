@@ -24,6 +24,9 @@ pub enum LocalShape {
     Mesh,
 }
 
+const FLOOR_CLEAR: f32 = 0.04;
+const FLOOR_TOP: f32 = 0.15;
+
 #[derive(Clone, Debug)]
 pub struct PartEntry {
     pub mesh: MeshId,
@@ -372,6 +375,13 @@ impl Core {
         }
         let rot = if matches!(name, "ramp" | "wedge" | "slope") && self.meshgen_ramp_faces_neg_z(&entry) { rot * Quat::from_rotation_y(std::f32::consts::PI) } else { rot };
 
+        let mut pos = pos;
+        if playset_mesh::resolve_name(name) == Some("dungeon_floor") && self.ground.is_some() && self.terrain.is_none() {
+            let top = pos.y + FLOOR_TOP * scale.y;
+            if (-0.5..FLOOR_CLEAR).contains(&top) {
+                pos.y += FLOOR_CLEAR - top;
+            }
+        }
         let id = self.store.alloc();
         let mut e = Entity::new(id, name, pos);
         e.rot = rot;

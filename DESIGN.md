@@ -305,6 +305,10 @@ it pans with the target and never rotates, whatever the player aims at. Before, 
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+The default lens is 30 degrees with the eye moved 1.546 times farther along the same arm, so the
+player keeps its size on screen while vertical edges lean less toward the bottom of the frame: at
+pixel (1180, 300) of 1280x720 a topdown pillar leans 26 degrees instead of 36 (28.5 instead of 39
+for twinstick). `fov` in `g.camera.topdown` turns the extra distance off.
 
 **Spring arm.** Follow, chase and topdown cameras keep the eye out of geometry in four steps
 (`camera.rs`). The arm runs from a head point (target centre plus 1.5 times the half height,
@@ -1004,6 +1008,13 @@ Frame, in order (`render(&Frame)`):
    fade colour, sRGB encode when the target is not an sRGB format, blue-noise dither.
 8. HUD on top of the final image (see below).
 
+Point lights fade as `window(d / range)^2 / (1 + (d / reach)^2)` with `reach = max(range / 5, 1)`,
+so the stated range is the distance a torch or lamp really lights (lights with range 5 or less are
+unchanged). A `dungeon_floor` shrunk with `size` also shrinks in height; on the flat ground plane
+the core lifts it so its top stays 4 cm above the ground instead of disappearing under it. `check`
+warns `playfield_dark` when the median brightness of the ground 1.2 to 3.6 m around the player is
+below 0.07 in a game camera that looks down.
+
 Shading (`mesh.wgsl`). Stylized PBR: wrapped Lambert so shadow terminators stay soft, GGX
 specular from `Vertex.mat` (roughness, metallic), optional toon ramp (`env.toon`). Ambient is a
 hemisphere from the sky colours with a cool tint: the up-facing part leans to the zenith colour,
@@ -1055,6 +1066,10 @@ tier), `boost_flame` (exhaust flame, `dir` = backwards), `speed_lines` (emit at 
 Continuous presets run as emitters (`start`, `move_emitter`, `stop`) or spawn a step's worth per
 `emit`. Streak particles are stretched along their world velocity and widened across the view
 direction, so streaks flying at the camera read as radial lines.
+`speed_lines` places each streak 2.2 to 3.8 m ahead in the lower side edges of the view, under
+the horizon worked out from the camera pitch, so none crosses the sky or the middle of the screen.
+`Fx::carry` (set by the race code to the kart velocity) moves them along with the kart without
+changing their stretch.
 
 Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
 the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.

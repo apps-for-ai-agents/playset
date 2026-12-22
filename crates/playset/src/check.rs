@@ -68,6 +68,16 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
         );
     }
     let aspect = w as f32 / h as f32;
+    let looks_down = (glam::Vec3::from(frame.camera.target) - glam::Vec3::from(frame.camera.eye)).normalize_or_zero().y < -0.2;
+    if let Some(p) = d.sim.game.player().filter(|_| looks_down && d.sim.game.status().state.name() == "playing" && !out.iter().any(|f| f.code == "frame_dark")) {
+        let feet = glam::Vec3::new(p.center[0], p.center[1] - p.half_extents[1], p.center[2]);
+        let points: Vec<(f32, f32)> = [1.2f32, 2.0, 2.8, 3.6]
+            .iter()
+            .flat_map(|r| (0..16).map(move |i| (*r, i as f32 * std::f32::consts::TAU / 16.0)))
+            .filter_map(|(r, a)| project(&frame.camera, feet + glam::Vec3::new(a.cos() * r, 0.0, a.sin() * r), aspect))
+            .collect();
+        out.extend(playset_playtest::check::playfield_finding(&bare, &points, t));
+    }
     let mut misses = Vec::new();
     let mut samples = 0;
     for st in [at, at + 1.0, at + 2.0] {
