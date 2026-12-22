@@ -6,6 +6,26 @@ fn ground(w: &mut PhysicsWorld, min: Vec3, max: Vec3) -> BodyId {
     w.add(&BodyDesc::new(BodyKind::Static, Shape::Box { half: (max - min) * 0.5 }, (min + max) * 0.5))
 }
 
+fn cpu_secs() -> Option<f64> {
+    let s = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let ns: f64 = s.split_whitespace().next()?.parse().ok()?;
+    Some(ns * 1e-9)
+}
+
+struct Clock(Instant, Option<f64>);
+
+impl Clock {
+    fn start() -> Self {
+        Clock(Instant::now(), cpu_secs())
+    }
+    fn secs(&self) -> f64 {
+        match (self.1, cpu_secs()) {
+            (Some(a), Some(b)) => b - a,
+            _ => self.0.elapsed().as_secs_f64(),
+        }
+    }
+}
+
 fn report(name: &str, steps: u32, secs: f64, bodies: usize) {
     println!("{:<44} {:>9.0} steps/s  {:>8.1} us/step  ({} bodies, {}x realtime)", name, steps as f64 / secs, secs * 1e6 / steps as f64, bodies, ((steps as f64 / secs) / 60.0) as u32);
 }
@@ -24,13 +44,13 @@ fn player_and_boxes(steps: u32) {
         w.add(&BodyDesc::new(BodyKind::Dynamic, shape, Vec3::new(x, 0.5 + (i % 4) as f32 * 1.2, z)));
     }
     let p = w.add_controller(ControllerDesc::default_for("platformer").unwrap(), Vec3::ZERO, 0.0);
-    let t0 = Instant::now();
+    let t0 = Clock::start();
     for i in 0..steps {
         let a = i as f32 * 0.01;
         w.drive(p, &ControlInput { move_dir: Vec3::new(a.cos(), 0.0, a.sin()), aim: Vec3::ZERO, jump: i % 50 < 15, jump_held: i % 50 < 15, alt: false });
         w.step(STEP);
     }
-    report("platformer + 50 dynamic bodies", steps, t0.elapsed().as_secs_f64(), w.body_count());
+    report("platformer + 50 dynamic bodies", steps, t0.secs(), w.body_count());
 }
 
 fn track(w: &mut PhysicsWorld) -> Vec<Vec3> {
@@ -81,7 +101,7 @@ fn kart_race(steps: u32) {
         let base = c + side * ((k as f32 % 4.0) - 1.5) * 2.4 - dir.normalize() * (k / 4) as f32 * 3.0;
         karts.push((w.add_controller(ControllerDesc::default_for("kart").unwrap(), base, yaw_of(dir)), k % 3 + 2));
     }
-    let t0 = Instant::now();
+    let t0 = Clock::start();
     let mut laps_dist = 0.0f32;
     for i in 0..steps {
         for (id, target) in karts.iter_mut() {
@@ -98,10 +118,13 @@ fn kart_race(steps: u32) {
         }
         w.step(STEP);
     }
-    let secs = t0.elapsed().as_secs_f64();
+    let secs = t0.secs();
     for (id, target) in &karts {
         laps_dist += *target as f32 / n as f32;
-        let _ = id;
+        if std::env::var("BENCH_VERBOSE").is_ok() {
+            let s = w.controller_state(*id).unwrap();
+            println!("  kart {:?} at {:?} target {} speed {:.1} grounded {} surface {:?} wall {:.1}", id, w.pose(*id).unwrap().0, target, s.speed, s.grounded, s.surface, s.wall_hit);
+        }
     }
     report("kart race, 8 karts on a trimesh track", steps, secs, w.body_count());
     println!("{:<44} average progress {:.2} laps in {:.0} s of game time", "", laps_dist / karts.len() as f32, steps as f32 * STEP);
@@ -136,7 +159,7 @@ fn arena(steps: u32) {
         w.set_group(id, Group::Enemy);
         enemies.push(id);
     }
-    let t0 = Instant::now();
+    let t0 = Clock::start();
     let mut hits = 0;
     for i in 0..steps {
         let pp = w.pose(player).unwrap().0;
@@ -165,12 +188,13 @@ fn arena(steps: u32) {
             w.remove(x);
         }
     }
-    report("twin-stick arena, 200 enemies + bullets", steps, t0.elapsed().as_secs_f64(), w.body_count());
+    report("twin-stick arena, 200 enemies + bullets", steps, t0.secs(), w.body_count());
     println!("{:<44} {} contact events", "", hits);
 }
 
 fn main() {
     let steps: u32 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(3600);
+    println!("timing: {}", if cpu_secs().is_some() { "thread CPU time" } else { "wall clock" });
     player_and_boxes(steps);
     kart_race(steps);
     arena(steps);
