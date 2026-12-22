@@ -78,6 +78,7 @@ fn part_rig(n: &str) -> Option<Rig> {
         "spin" | "orbit" => Some(Rig::Spinner),
         "lid" | "door" | "cap" | "top" | "recoil" => Some(Rig::None),
         "wing_l" | "wing_r" => Some(Rig::Flyer),
+        "fin_l" | "fin_r" => Some(Rig::Swimmer),
         "leg_l" | "leg_r" | "arm_l" | "arm_r" | "head" => Some(Rig::Biped),
         _ => None,
     }
