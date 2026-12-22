@@ -186,7 +186,7 @@
     try {
       return await wasm_bindgen.Runtime.create(canvas, prefer, seed)
     } catch (e) {
-      if (prefer === 'webgl2') throw e
+      if (prefer === 'webgl2') throw new Error('This browser has neither WebGPU nor WebGL2 turned on, so the game cannot draw. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration enabled. (' + message(e) + ')')
       console.warn('playset: WebGPU start failed, falling back to WebGL2: ' + message(e))
       const fresh = canvas.cloneNode(false)
       canvas.replaceWith(fresh)
@@ -552,6 +552,10 @@
     const t1 = performance.now()
     rt.render()
     P.renderMs = P.renderMs * 0.95 + (performance.now() - t1) * 0.05
+    if (P.grab) {
+      P.grab = false
+      try { P.grabbed = canvas.toDataURL('image/png') } catch (e) { P.grabbed = 'error: ' + message(e) }
+    }
     P.frames++
     if ((P.frames & 15) === 0) P.gameState = rt.state()
     pumpAudio()

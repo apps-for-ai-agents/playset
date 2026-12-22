@@ -77,7 +77,8 @@ impl Runtime {
 
     pub fn reset(&mut self, seed: f64) {
         let viewport = self.core.viewport;
-        self.core = new_core(seed as u64);
+        let old = std::mem::replace(&mut self.core, new_core(seed as u64));
+        self.core.meshes = old.meshes;
         self.core.viewport = viewport;
         self.input = Input::default();
         if let Some(m) = self.mixer.as_mut() {

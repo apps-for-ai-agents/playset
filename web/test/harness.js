@@ -10,6 +10,8 @@ const PROFILES = {
   'linux-vulkan': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface', '--disable-gpu-sandbox'],
   'linux-vulkan-uncapped': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface', '--disable-gpu-sandbox', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
   'mac-uncapped': ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
+  'linux-vulkan-surface': ['--enable-unsafe-webgpu', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--use-vulkan=native', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-gpu-sandbox'],
+  'linux-swiftshader-webgpu': ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   'linux-swiftshader': ['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   mac: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
   plain: []
@@ -122,6 +124,10 @@ async function runOne(browser, url, name, backend, o) {
     r.state = b.state
     r.shot_play = path.join(o.out, tag + '-play.png')
     await page.screenshot({ path: r.shot_play })
+    r.shot_canvas = path.join(o.out, tag + '-canvas.png')
+    const url = await grabCanvas(page)
+    if (url.startsWith('data:image/png;base64,')) fs.writeFileSync(r.shot_canvas, Buffer.from(url.slice(22), 'base64'))
+    else { r.canvas_grab_error = url; r.shot_canvas = null }
   }
   const s1 = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__playset || {})))
   r.game_errors = s1.errors || []
@@ -130,6 +136,16 @@ async function runOne(browser, url, name, backend, o) {
   r.page_errors = pageErrors
   await context.close()
   return r
+}
+
+async function grabCanvas(page) {
+  await page.evaluate(() => { globalThis.__playset.grabbed = null; globalThis.__playset.grab = true })
+  try {
+    await page.waitForFunction(() => globalThis.__playset.grabbed, null, { timeout: 5000 })
+  } catch (e) {
+    return 'timeout'
+  }
+  return page.evaluate(() => globalThis.__playset.grabbed)
 }
 
 async function baselineFps(browser, o) {
@@ -169,8 +185,12 @@ async function covers(o) {
     await page.waitForFunction(() => globalThis.__playset && ['title', 'error'].includes(globalThis.__playset.state), null, { timeout: 120000 })
     await page.click('#play').catch(() => {})
     await page.waitForTimeout(4000)
-    await page.evaluate(() => { for (const id of ['corner', 'hud-hint', 'touch']) { const el = document.getElementById(id); if (el) el.hidden = true } })
-    await page.screenshot({ path: path.join(d, 'cover.png') })
+    const url = await grabCanvas(page)
+    if (url.startsWith('data:image/png;base64,')) fs.writeFileSync(path.join(d, 'cover.png'), Buffer.from(url.slice(22), 'base64'))
+    else {
+      await page.evaluate(() => { for (const id of ['corner', 'hud-hint', 'touch']) { const el = document.getElementById(id); if (el) el.hidden = true } })
+      await page.screenshot({ path: path.join(d, 'cover.png') })
+    }
     console.log('cover ' + path.join(d, 'cover.png'))
     await context.close()
   }
