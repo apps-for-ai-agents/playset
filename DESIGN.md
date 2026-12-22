@@ -1482,6 +1482,16 @@ less than 0.8 s ahead, or shorten the gap.
   In flyer games `camera_sky` counts only stretches of 3 s or more, and not the explorer's: a
   chase camera behind a plane climbing over a ridge shows only sky for a moment, which is ordinary
   flight (flyer_rings flagged 21 of 28 runs before).
+  Goal flights (no rings): in a world with neither a ground nor a terrain there is no floor, so
+  the bot does not take the lowest static top for one (the space station in space-run made it
+  climb 14 m over the field). Anything that floats (more than a wing span above the ground or
+  terrain, or with neither under it) is a box, not a heightmap column; terrain is sampled 128 by
+  128 into the heightmap. Sensor hazards and kinematic bodies are boxes read from the current
+  frame, stretched 0.5 s along their velocity. With a tagged goal, a plain pickup (not thin, not
+  a touch tag) is taken only when it is within 41 degrees of the way to the goal and nearer than
+  the goal; if the bot reaches the goal and has not won, it goes back for all of them. Flyers
+  never stand, so `falls_here` is not reported for them. space-run: 0/0/0 to 8/8/8 (novice, good,
+  expert of 8, seeds 1-8); `flyer_goal.js` 0/0/0 to 7/8/8.
 - Explorer: random held directions and buttons biased toward the least visited cells; finds
   crashes, NaNs, stuck spots and falls out of the world. When the camera follows the player it
   also plays like a first-timer: a quarter of its choices walk back toward the camera (S for

@@ -76,6 +76,14 @@ fn steps_is_beatable() {
 }
 
 #[test]
+fn flyer_reaches_goal_past_obstacles() {
+    let r = run("flyer_goal.js");
+    assert_eq!(r.bot, "flyer", "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}
+
+#[test]
 fn coin_too_high_is_reported() {
     let r = run("coin_too_high.js");
     assert!(has(&r, "unreachable") || has(&r, "never_taken"), "{}", r.to_text());

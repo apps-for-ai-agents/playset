@@ -1,7 +1,7 @@
 use super::{goals, in_view, Bot, Ctx, GiveUp, Progress};
-use crate::sim::{Ent, Obs};
+use crate::sim::{Body, Ent, Obs};
 use crate::skill::Wander;
-use crate::world::{World, PICKUP};
+use crate::world::{World, HAZARD, PICKUP};
 use glam::Vec3;
 use playset_physics::ControllerDesc;
 use playset_scene::Input;
@@ -18,6 +18,8 @@ pub const SLOW: f32 = 0.4;
 pub const LEAD: f32 = 0.4;
 pub const LEAD_MAX: f32 = 10.0;
 pub const RING_MAX: f32 = 40.0;
+pub const MOVER_LOOK_S: f32 = 0.5;
+pub const ON_THE_WAY_COS: f32 = 0.75;
 
 #[derive(Default)]
 pub struct Flyer {
@@ -29,6 +31,7 @@ pub struct Flyer {
     progress: Progress,
     seen: Vec<(u32, f32)>,
     wobble: Option<Wander>,
+    all_pickups: bool,
     ring: Option<(u32, Vec3, Vec3)>,
     through: Option<(Vec3, Vec3, f32)>,
 }
@@ -91,7 +94,7 @@ impl Height {
         let h = ((size.y + 2.0 * (pad + cell)) / cell).ceil() as usize + 1;
         let mut top = vec![f32::MIN; w * h];
         let at = |v: f32, o: f32, n: usize| (((v - o) / cell).floor().max(0.0) as usize).min(n - 1);
-        for t in world.tiles.iter().filter(|t| !skip.contains(&t.ent)) {
+        for t in world.tiles.iter().filter(|t| !skip.contains(&t.ent)).chain(world.relief.iter()) {
             let (x0, x1) = (at(t.lo.x - pad, origin.x, w), at(t.hi.x + pad, origin.x, w));
             let (z0, z1) = (at(t.lo.y - pad, origin.y, h), at(t.hi.y + pad, origin.y, h));
             for z in z0..=z1 {
@@ -138,6 +141,10 @@ impl<'a> Space<'a> {
     fn hit(&self, p: Vec3) -> bool {
         p.y < self.floor || self.height.is_some_and(|h| p.y < h.at(p) + self.lift) || self.boxes.iter().any(|(lo, hi, pad)| p.cmpgt(*lo - *pad).all() && p.cmplt(*hi + *pad).all())
     }
+    pub fn add(&mut self, extra: &[(Vec3, Vec3)], at: Vec3, reach: f32, pad: Vec3) {
+        let inside = |lo: Vec3, hi: Vec3| at.cmpgt(lo - pad).all() && at.cmplt(hi + pad).all();
+        self.boxes.extend(extra.iter().filter(|(lo, hi)| (at.clamp(*lo, *hi) - at).length() < reach + pad.max_element()).map(|(lo, hi)| (*lo, *hi, if inside(*lo, *hi) { Vec3::ZERO } else { pad })));
+    }
     pub fn fly(&self, start: Plane, mut ctl: impl FnMut(&Plane) -> (f32, f32)) -> (f32, Plane) {
         let mut pl = start;
         let n = (HORIZON_S / SIM_DT) as usize;
@@ -150,6 +157,19 @@ impl<'a> Space<'a> {
         }
         (HORIZON_S, pl)
     }
+}
+
+fn obstacles(seen: &Obs, soft: &[u32]) -> Vec<(Vec3, Vec3)> {
+    let pid = seen.player;
+    seen.entities
+        .iter()
+        .filter(|e| Some(e.id) != pid && !soft.contains(&e.id) && e.half.max_element() < 200.0)
+        .filter(|e| e.body == Body::Kinematic || (e.body == Body::Sensor && e.has_any(HAZARD)))
+        .map(|e| {
+            let ahead = e.pos + e.vel * MOVER_LOOK_S;
+            (e.pos.min(ahead) - e.half, e.pos.max(ahead) + e.half)
+        })
+        .collect()
 }
 
 pub fn thin(e: Vec3) -> Option<Vec3> {
@@ -213,6 +233,21 @@ impl Bot for Flyer {
                 cands.push((e.id, e.pos, e.label(), e.half));
             }
         }
+        let goal = goals(seen).filter(|g| !given_up.contains(&g.id)).min_by(|a, b| (a.pos - pos).length().total_cmp(&(b.pos - pos).length()));
+        if let Some(g) = goal {
+            if (g.pos - pos).length() < g.half.max_element() + me.half.max_element() {
+                self.all_pickups = true;
+            }
+            if !self.all_pickups {
+                let to_goal = g.pos - pos;
+                let course = to_goal.normalize_or_zero();
+                cands.retain(|c| {
+                    let ring = thin(c.3 * 2.0).is_some() || ring_axis(world, &soft, c.1).is_some() || seen.ent(c.0).is_some_and(|e| e.tags.iter().any(|t| world.touch_tags.contains(t)));
+                    let d = c.1 - pos;
+                    ring || (d.length() < to_goal.length() && d.normalize_or_zero().dot(course) > ON_THE_WAY_COS)
+                });
+            }
+        }
         let score = |p: Vec3| -> f32 {
             let d = p - pos;
             let flat = Vec3::new(d.x, 0.0, d.z);
@@ -226,7 +261,7 @@ impl Bot for Flyer {
             })
         };
         let target = pick(None);
-        let floor = world.floor_y + 3.0;
+        let floor = if world.has_floor() { world.floor_y + 3.0 } else { f32::MIN };
         let pad = Vec3::new(me.half.x.max(me.half.z), me.half.y, me.half.x.max(me.half.z)) + Vec3::splat(PAD);
         if let Some((rid, c, n)) = self.ring {
             if target.as_ref().is_none_or(|t| t.0 != rid) {
@@ -273,12 +308,16 @@ impl Bot for Flyer {
         if self.height.is_none() {
             let centres: Vec<Vec3> = seen.entities.iter().filter(|e| soft.contains(&e.id)).map(|e| e.pos).collect();
             let ringy: Vec<u32> = world.statics.iter().filter(|(lo, hi, _)| thin(*hi - *lo).is_some() && centres.iter().any(|c| c.cmpge(*lo).all() && c.cmple(*hi).all())).map(|s| s.2).collect();
-            self.solid = world.statics.iter().map(|s| s.2).filter(|id| !soft.contains(id) && (!world.nonflat.contains(id) || ringy.contains(id))).collect();
+            let floating: Vec<u32> = world.statics.iter().filter(|(lo, hi, _)| world.floats(*lo, *hi, 2.0 * pad.y)).map(|s| s.2).collect();
+            self.solid = world.statics.iter().map(|s| s.2).filter(|id| !soft.contains(id) && (!world.nonflat.contains(id) || ringy.contains(id) || floating.contains(id))).collect();
             let mut skip = ringy;
+            skip.extend(floating.iter().copied());
             skip.extend(soft.iter().copied());
             self.height = Some(Height::build(world, &skip, pad.x));
         }
-        let space = Space::new(world, &self.solid, pos, speed * HORIZON_S, &holes, world.floor_y + 1.5, pad, self.height.as_ref());
+        let kill = if world.has_floor() { world.floor_y + 1.5 } else { f32::MIN };
+        let mut space = Space::new(world, &self.solid, pos, speed * HORIZON_S, &holes, kill, pad, self.height.as_ref());
+        space.add(&obstacles(seen, &soft), pos, speed * HORIZON_S, pad);
         let plane = Plane { pos, yaw, pitch, speed, cruise: speed0, turn: turn_rate };
         let gain = ctx.skill.gain;
         let (alive, _) = space.fly(plane, |p| track(p, aim, gain));

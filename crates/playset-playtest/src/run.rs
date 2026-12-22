@@ -586,7 +586,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         }
         for ev in &obs.events {
             if let Event::Died { id } = ev {
-                if Some(*id) == obs.player.or(last_pid) && now - ground_t > 0.35 && !edge_open && res.edge_falls.len() < 32 {
+                if world.genre != Genre::Flyer && Some(*id) == obs.player.or(last_pid) && now - ground_t > 0.35 && !edge_open && res.edge_falls.len() < 32 {
                     edge_open = true;
                     let seen = cam_hist.iter().filter(|c| c.0 <= ground_t && ground_t - c.0 < 4.0).find(|c| crate::bots::in_view(&c.1, last_ground, 0.0)).map(|c| ground_t - c.0);
                     let h = Vec3::new(ground_vel.x, 0.0, ground_vel.z);
