@@ -137,12 +137,17 @@ pub fn pumpkin(cx: &mut Ctx) -> Prefab {
             let a = t * std::f32::consts::PI;
             (if j == 0 || j == 8 { 0.0 } else { a.sin() * 0.36 }, -a.cos() * 0.24 + 0.24)
         }).collect();
-        let body = lathe(&prof, 16, false, false).map(|p| {
+        let ribs = 8.0f32;
+        let rib = move |a: f32| 1.0 - 0.13 * (1.0 - (a * ribs * 0.5).sin().abs()).powi(2);
+        let body = lathe(&prof, 24, false, false).map(move |p| {
             let a = p.z.atan2(p.x);
-            let lobe = 1.0 - 0.09 * (a * 8.0).cos().abs().powf(0.5);
-            v3(p.x * lobe, p.y, p.z * lobe)
+            let k = rib(a);
+            v3(p.x * k, p.y * (0.96 + 0.04 * k), p.z * k)
         });
-        m.add(body, Xf::at(0.05, 0.0, 0.1).su(k), Look::smooth(pc).rough(0.5));
+        let (crease, lobes) = body.split(move |cen, _| rib(cen.z.atan2(cen.x)) < 0.93);
+        let at = Xf::at(0.05, 0.0, 0.1).su(k);
+        m.add(lobes, at, Look::flat(pc).rough(0.5).jit(0.025));
+        m.add(crease, at, Look::flat(shade(pc, 0.8)).rough(0.55).jit(0.02));
         m.add(lathe(&[(0.045, 0.0), (0.035, 0.1), (0.03, 0.14)], 5, false, true), Xf::at(0.05, 0.46 * k, 0.1).rz(-20.0), Look::flat(c(0x6b5a2a)));
     }
     crop_finish(m, size)

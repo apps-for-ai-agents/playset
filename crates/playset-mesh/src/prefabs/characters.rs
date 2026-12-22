@@ -401,7 +401,7 @@ pub fn cow(cx: &mut Ctx) -> Prefab {
     quad_legs(&mut m, 0.25, 0.44, -0.46, 0.52, 0.1, white, c(0x3a3030));
     m.part("body", v3(0.0, 0.76, 0.0));
     let body = capsule(0.44, 1.45, 12, 4).xf(Xf::at(0.0, 0.8, -0.02).rx(90.0).s(1.0, 1.0, 0.92));
-    let (spots, rest) = body.split(|cen, _| noise3(cen * 3.2, s) > 0.18);
+    let (spots, rest) = body.split(|cen, _| noise3(cen * 4.6 + Vec3::splat(1.7), s) > 0.25);
     m.add_geo(&rest, Look::flat(white).rough(0.8).jit(0.0).sm());
     m.add_geo(&spots, Look::flat(spot).rough(0.8).jit(0.0).sm());
     m.add(uv_sphere(0.13, 8, 5), Xf::at(0.0, 0.42, -0.25).s(1.0, 0.7, 1.0), Look::smooth(pink));
