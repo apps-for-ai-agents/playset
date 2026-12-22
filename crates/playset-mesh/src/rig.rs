@@ -65,6 +65,7 @@ pub fn pose(p: &Prefab, s: &AnimState) -> Vec<Mat4> {
 }
 
 pub fn animate_with(rig: Rig, part: &str, s: &AnimState, a: &AnimParams) -> Mat4 {
+    let s = &AnimState { turn: s.turn.clamp(-1.0, 1.0), ..*s };
     let sc = a.scale.max(0.01);
     let t = s.time;
     match part {
