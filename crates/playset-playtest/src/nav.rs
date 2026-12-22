@@ -177,7 +177,7 @@ impl Nav {
         let p = Vec2::new(feet.x, feet.z);
         let mut best: Option<(usize, f32)> = None;
         for (i, s) in self.surfaces.iter().enumerate() {
-            if s.contains(p, 0.25) && s.top <= feet.y + 0.35 && s.top >= feet.y - 1.5 {
+            if s.contains(p, 0.45) && s.top <= feet.y + 0.35 && s.top >= feet.y - 1.5 {
                 let d = feet.y - s.top;
                 if best.is_none_or(|(_, bd)| d.abs() < bd) {
                     best = Some((i, d.abs()));
@@ -234,7 +234,7 @@ impl Nav {
             return false;
         }
         let xz = Vec2::new(target.x, target.z);
-        !self.surfaces.iter().any(|o| o.bottom >= sf.top + 0.1 && o.top <= bottom + 0.05 && o.contains(xz, -0.05))
+        !self.surfaces.iter().any(|o| o.bottom >= sf.top + 0.1 && bottom >= o.bottom - 0.05 && o.contains(xz, -0.05))
     }
 
     pub fn touch_set(&self, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> Vec<usize> {

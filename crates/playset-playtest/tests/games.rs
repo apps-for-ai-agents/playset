@@ -82,3 +82,28 @@ fn trace_steps() {
         println!("gave up {} at {:?} t {:.1} closest {:.1}", g.name, g.at, g.time, g.closest);
     }
 }
+
+#[test]
+#[ignore]
+fn trace_inputs() {
+    use playset_playtest::bots::{make, BotKind, Ctx};
+    use playset_playtest::sim::{GameSim, LoadOpts, Sim};
+    use playset_playtest::skill::{Rng, Skill};
+    let path = format!("{}/tests/games/{}", env!("CARGO_MANIFEST_DIR"), std::env::var("GAME").unwrap_or("steps.js".into()));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let game = loader.load_game(&LoadOpts { seed: 1, ..LoadOpts::default() }).unwrap();
+    let mut sim = GameSim { game };
+    let obs = sim.observe();
+    let world = playset_playtest::world::World::read(&sim, &obs);
+    let mut bot = make(BotKind::Platformer);
+    let mut ctx = Ctx { rng: Rng::new(1), skill: Skill::Expert.params(), dt: 1.0 / 60.0, gave_up: Vec::new(), jumps: 0 };
+    for f in 0..600 {
+        let o = sim.observe();
+        let i = bot.act(&o, &world, &mut ctx);
+        if f % 15 == 0 && f > 60 {
+            let p = o.player_ent().unwrap();
+            println!("{:5.2} c ({:.2},{:.2},{:.2}) v ({:.2},{:.2},{:.2}) g {} move {:?} jump {}", o.time, p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z, p.grounded, i.move_dir, i.jump);
+        }
+        sim.step(&i).unwrap();
+    }
+}

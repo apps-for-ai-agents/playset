@@ -243,6 +243,17 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
     o.min_element()
 }
 
+pub fn check_verdict(r: &Report) -> String {
+    let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
+    if !r.loaded {
+        format!("does not load ({})", n(r.errors(), "error"))
+    } else if r.errors() == 0 {
+        format!("ok ({}); next: playtest for win rates and difficulty", n(r.warnings(), "warning"))
+    } else {
+        format!("NOT ok: {}, {}; fix the errors first", n(r.errors(), "error"), n(r.warnings(), "warning"))
+    }
+}
+
 pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
     let mut out = Vec::new();
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
@@ -366,6 +377,6 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
         ..Report::default()
     };
     r.sort();
-    r.verdict = if r.errors() == 0 { format!("ok ({} warnings); run `playset playtest` for win rates and difficulty", r.warnings()) } else { format!("{} errors, {} warnings", r.errors(), r.warnings()) };
+    r.verdict = check_verdict(&r);
     CheckRun { report: r, obs: Some(obs) }
 }
