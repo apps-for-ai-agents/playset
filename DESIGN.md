@@ -313,7 +313,10 @@ all hits per ray) finds the first static, non-see-through collider wider than 0.
 and fences are thinner and stay in view. When the free length is under 80 percent of the arm,
 the arm tries pitches 10 to 80 degrees higher and lifts to the first one that is clear (up at
 damp 9, back down at damp 2), so a wall behind the player makes the camera rise over the head
-instead of creeping into it. The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
+instead of creeping into it. If the current pitch is blocked while a higher one is clear, the
+lift jumps there in one step: on the twinstick starter a bounce at the south wall used to let the
+lift sag, the arm snapped to the 1.7 m floor and took a second to come back; now the eye stays
+12.7 m away (`twinstick_camera_rises_over_the_arena_wall`). The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
 (three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
 collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
 stays and the collider fades. Entities on the line from the eye to the head and to the body

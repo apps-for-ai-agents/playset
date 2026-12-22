@@ -51,3 +51,25 @@ fn follow_camera_stays_out_of_walls_and_off_the_head() {
         assert!(turn < 5.0, "walk {i}: a topdown follow camera turned by {turn:.1} degrees");
     }
 }
+
+#[test]
+fn twinstick_camera_rises_over_the_arena_wall() {
+    let src = include_str!("../../playset/starters/twinstick.js");
+    let mut game = Game::load_with(src, &LoadOptions { skip_title: true, ..LoadOptions::default() }).expect("twinstick starter loads");
+    let mut inside = 0;
+    let mut closest = f32::MAX;
+    let walk: [([f32; 2], usize); 5] = [([0.0, -1.0], 400), ([0.0, 1.0], 30), ([0.0, -1.0], 90), ([-1.0, -1.0], 150), ([1.0, -1.0], 150)];
+    for (m, n) in walk {
+        for _ in 0..n {
+            game.step(&Input { move_dir: m, ..Input::default() }).expect("game steps");
+            let (d, hits) = game.with_core(|c| c.camera_clearance()).expect("a player and a camera");
+            if !hits.is_empty() {
+                inside += 1;
+            }
+            closest = closest.min(d);
+        }
+    }
+    println!("twinstick at the south wall: eye inside geometry {inside} frames, closest to the head {closest:.2} m");
+    assert_eq!(inside, 0);
+    assert!(closest > 8.0, "the topdown camera crept in to {closest:.2} m instead of rising over the wall");
+}
