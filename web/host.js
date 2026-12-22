@@ -229,6 +229,8 @@
   const PAD_LABEL = { move: ['L stick'], jump: ['A'], fire: ['X', 'RT'], action: ['B'], alt: ['LB', 'RB'] }
   const KART_PAD_LABEL = { move: ['RT', 'LT', 'L stick'], jump: ['A'], fire: ['X'], action: ['B'], alt: ['RB'] }
   let padMode = false
+  const coarse = !!(globalThis.matchMedia && matchMedia('(pointer: coarse)').matches)
+  const embedded = (() => { try { return window.self !== window.top } catch (e) { return true } })()
 
   function showHints() {
     for (const id of ['title-hint', 'play-hint']) {
@@ -253,7 +255,33 @@
     return c
   }
 
+  function touchHint(c) {
+    const frag = document.createDocumentFragment()
+    if (c.move) {
+      const span = document.createElement('span')
+      const kb = document.createElement('kbd')
+      kb.textContent = 'Drag left side'
+      span.appendChild(kb)
+      span.appendChild(document.createTextNode(' ' + c.move))
+      frag.appendChild(span)
+    }
+    const names = ['jump', 'fire', 'action', 'alt'].filter((k) => c[k])
+    if (names.length) {
+      const span = document.createElement('span')
+      names.forEach((k) => {
+        const kb = document.createElement('kbd')
+        kb.className = 'tap'
+        kb.textContent = c[k]
+        span.appendChild(kb)
+      })
+      span.appendChild(document.createTextNode(' buttons'))
+      frag.appendChild(span)
+    }
+    return frag
+  }
+
   function hintHtml(c, pad) {
+    if (coarse && !pad) return touchHint(c)
     const frag = document.createDocumentFragment()
     for (const k of PAD_ORDER) {
       if (!c[k]) continue
@@ -293,7 +321,12 @@
     down.add(e.code)
   })
   addEventListener('keyup', (e) => { down.delete(e.code) })
-  addEventListener('blur', () => { down.clear(); mouse.left = mouse.right = false; touch.btn.clear() })
+  addEventListener('blur', () => {
+    down.clear()
+    mouse.left = mouse.right = false
+    touch.btn.clear()
+    if (embedded && !touch.on && P.state === 'playing') setPaused(true, 'Click to play')
+  })
 
   function pointerPos(e) {
     const r = canvas.getBoundingClientRect()
@@ -418,8 +451,12 @@
       b.addEventListener('pointerleave', off)
       btns.appendChild(b)
     }
+    stick.classList.add('ghost')
+    stick.style.left = Math.round(innerWidth * 0.18) + 'px'
+    stick.style.top = Math.round(innerHeight * 0.68) + 'px'
     zone.addEventListener('pointerdown', (e) => {
       if (touch.id >= 0) return
+      stick.classList.remove('ghost')
       touch.id = e.pointerId
       touch.ox = touch.x = e.clientX
       touch.oy = touch.y = e.clientY
@@ -450,6 +487,8 @@
   function enableTouch() {
     if (touch.on || P.state !== 'playing') return
     touch.on = true
+    $('corner').classList.add('touch')
+    $('corner').classList.remove('idle')
     setupTouch(controls || {})
     $('touch').hidden = false
     $('hud-hint').hidden = true
@@ -633,11 +672,20 @@
     startAudio()
     if (controls && controls.look === 'mouse' && canvas.requestPointerLock) { try { canvas.requestPointerLock() } catch (e) {} }
     canvas.focus()
-    if (globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) enableTouch()
+    if (coarse) enableTouch()
+    else armIdle()
     last = performance.now()
     acc = 0
     raf = requestAnimationFrame(loop)
   }
+
+  let idleTimer = 0
+  function armIdle() {
+    $('corner').classList.remove('idle')
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => { if (P.state === 'playing' && !touch.on) $('corner').classList.add('idle') }, 2500)
+  }
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' && P.state === 'playing') armIdle() }, { passive: true })
 
   $('title-card').addEventListener('click', play)
   $('b-mute').addEventListener('click', toggleMute)
@@ -645,7 +693,7 @@
     if (document.fullscreenElement) document.exitFullscreen()
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {})
   })
-  if (!document.documentElement.requestFullscreen) $('b-full').hidden = true
+  if (!document.documentElement.requestFullscreen || document.fullscreenEnabled === false) $('b-full').hidden = true
   $('err-reload').addEventListener('click', () => location.reload())
   $('err-copy').addEventListener('click', () => {
     const t = $('err-kind').textContent + ': ' + $('err-msg').textContent + '\n' + $('err-where').textContent
@@ -683,7 +731,7 @@
     $('game-title').textContent = title
     controls = readControls()
     showHints()
-    if (globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) $('play-label').textContent = 'Tap to play'
+    if (coarse) $('play-label').textContent = 'Tap to play'
     fit()
     rt.render()
     requestAnimationFrame(() => {
