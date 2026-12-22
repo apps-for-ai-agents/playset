@@ -11,7 +11,7 @@ impl Game {
     }
     pub fn step(&mut self, input: &Input) -> Result<(), String> {
         self.core.set_input(input);
-        self.core.step(1.0 / 60.0);
+        self.core.begin_step(); self.core.end_step();
         Ok(())
     }
     pub fn frame(&self) -> Frame {
