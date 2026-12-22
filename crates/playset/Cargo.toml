@@ -1,0 +1,19 @@
+[package]
+name = "playset"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unity for AI agents: a tiny 3D game engine an agent drives to make complete, good-looking browser games."
+
+[[bin]]
+name = "playset"
+path = "src/main.rs"
+
+[dependencies]
+playset-scene = { workspace = true }
+playset-core = { workspace = true }
+playset-script = { workspace = true }
+playset-render = { workspace = true }
+playset-audio = { workspace = true }
+playset-playtest = { workspace = true }
+serde_json = { workspace = true }

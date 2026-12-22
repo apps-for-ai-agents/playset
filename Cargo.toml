@@ -1,0 +1,59 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/playset-scene",
+  "crates/playset-core",
+  "crates/playset-script",
+  "crates/playset-physics",
+  "crates/playset-mesh",
+  "crates/playset-render",
+  "crates/playset-fx",
+  "crates/playset-audio",
+  "crates/playset-playtest",
+  "crates/playset-web",
+  "crates/playset",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/mikamika06/playset"
+
+[workspace.dependencies]
+playset-scene = { path = "crates/playset-scene" }
+playset-core = { path = "crates/playset-core" }
+playset-script = { path = "crates/playset-script" }
+playset-physics = { path = "crates/playset-physics" }
+playset-mesh = { path = "crates/playset-mesh" }
+playset-render = { path = "crates/playset-render" }
+playset-fx = { path = "crates/playset-fx" }
+playset-audio = { path = "crates/playset-audio" }
+playset-playtest = { path = "crates/playset-playtest" }
+glam = { version = "0.34", features = ["bytemuck", "serde"] }
+bytemuck = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rapier3d = { version = "0.36", features = ["enhanced-determinism"] }
+wgpu = "31"
+winit = "0.30"
+rquickjs = "0.15"
+cpal = "0.18"
+
+[profile.dev]
+debug = 0
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
