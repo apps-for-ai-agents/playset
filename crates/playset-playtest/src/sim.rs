@@ -119,6 +119,15 @@ pub struct RaceObs {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WeaponObs {
+    pub kind: String,
+    pub reach: f32,
+    pub arc: f32,
+    pub cooldown: f32,
+    pub ready: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Obs {
     pub frame: u64,
     pub time: f32,
@@ -139,6 +148,8 @@ pub struct Obs {
     pub frozen: bool,
     #[serde(default)]
     pub race: Option<RaceObs>,
+    #[serde(default)]
+    pub weapon: Option<WeaponObs>,
 }
 
 impl Obs {
@@ -399,6 +410,7 @@ pub fn obs_of(o: &playset_core::Observation, camera: Camera, input_map: Option<[
         events: o.events.iter().filter_map(|e| event_of(e, s.score)).collect(),
         frozen: false,
         race: None,
+        weapon: None,
     }
 }
 
@@ -457,6 +469,9 @@ pub fn observe_game(game: &playset_script::Game) -> Obs {
     let map = [game.input_for_world_dir([1.0, 0.0, 0.0]), game.input_for_world_dir([0.0, 0.0, 1.0])];
     let mut o = obs_of(&game.observe(), cam, Some(map));
     game.with_core(|c| {
+        if let Some(w) = o.player.and_then(|p| c.store.get(playset_core::world::EntityId(p))).and_then(|e| e.weapon.as_ref()) {
+            o.weapon = Some(WeaponObs { kind: w.kind.clone(), reach: w.reach, arc: w.arc, cooldown: w.cooldown, ready: w.swing.is_none() && w.cool <= 0.0 });
+        }
         if let Some(r) = &c.race {
             o.frozen = !r.started;
             o.race = Some(RaceObs {

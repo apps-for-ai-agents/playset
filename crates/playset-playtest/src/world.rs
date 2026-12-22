@@ -506,7 +506,7 @@ impl World {
         if genre == Genre::Unknown && (!spots.is_empty() || !targets.is_empty()) {
             genre = Genre::Pointer;
         }
-        if genre == Genre::TopDown && !enemies.is_empty() && interactables.is_empty() {
+        if genre == Genre::TopDown && !enemies.is_empty() && interactables.is_empty() && obs.weapon.is_none() {
             genre = Genre::TwinStick;
         }
         let statics: Vec<(Vec3, Vec3, u32)> = obs

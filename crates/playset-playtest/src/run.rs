@@ -159,6 +159,7 @@ impl Pilot {
         }
         delayed.camera = obs.camera;
         delayed.time = obs.time;
+        delayed.weapon = obs.weapon.clone();
         delayed
     }
     pub fn press(&mut self, raw: Input) -> Input {

@@ -232,3 +232,13 @@ fn flyer_threads_rings_around_walls() {
     assert!(!expert.is_empty(), "{}", r.to_text());
     assert!(expert.iter().all(|l| l.message == "5/5 rings"), "{:?}", expert.iter().map(|l| (&l.outcome, &l.message)).collect::<Vec<_>>());
 }
+
+#[test]
+fn sword_bot_swings_at_enemies() {
+    for name in ["melee_room.js", "melee_guard.js"] {
+        let r = race(name);
+        assert_eq!(r.bot, "topdown", "{}", r.to_text());
+        let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+        assert_eq!(e.wins, e.runs, "{}", r.to_text());
+    }
+}

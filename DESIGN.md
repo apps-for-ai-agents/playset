@@ -1377,6 +1377,17 @@ less than 0.8 s ahead, or shorten the gap.
   small.
 - Top-down interact: grid A* over the obstacle footprint to each interactable (tags `interact`,
   `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
+  With a `weapon` (the observation carries the player's weapon: kind, reach, arc, cooldown and
+  whether it can swing now) it fights: the nearest enemy that has health and is within 5 m of
+  the player's edge, or any such enemy once nothing else is left to do, is the target. Out of reach
+  it walks the grid path (straight in under 2.5 m); in reach (gap under reach minus 0.15 m) it
+  pushes the stick toward the enemy at 0.3 to turn and face it, and presses Space for one frame
+  when the enemy is inside the arc less 15 degrees, the weapon is ready and the skill's decide
+  time has passed since the enemy came into reach (4, 10, 20 frames). Swings count as progress, so
+  a long fight is not a stall. An armed top-down player keeps this bot even when there are enemies
+  and no interactables (unarmed, that game goes to the twin-stick bot). `melee_room.js` (clear
+  five chasing skeletons) and `melee_guard.js` (two guards in a gap before the exit) are 8/8 at
+  every skill; novices lose a life on the way.
 - Pointer: projects build spots and targets through the game camera and clicks them (tower
   defense, clickers), with click error and a click rate per skill.
 - Flyer: flies through pickups and rings in course order, then the goal. A ring is anything the

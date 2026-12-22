@@ -441,6 +441,7 @@ impl Sim for MockSim {
             events: self.events.clone(),
             frozen: false,
             race: None,
+            weapon: None,
         }
     }
 
