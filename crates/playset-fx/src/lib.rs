@@ -93,6 +93,7 @@ pub struct Fx {
 const PRESETS: &[&str] = &[
     "explosion", "dust", "sparkle", "smoke", "confetti", "splash", "fire", "embers", "magic", "hit", "coin_burst", "trail", "skid",
     "boost", "snow", "rain", "leaves", "heal", "shockwave", "debris", "puff", "death", "jump", "land", "pickup", "portal",
+    "spark", "drift_sparks", "boost_flame", "speed_lines", "exhaust", "dirt",
 ];
 
 const RATE_PRESETS: &[(&str, f32)] = &[
@@ -102,6 +103,11 @@ const RATE_PRESETS: &[(&str, f32)] = &[
     ("trail", 50.0),
     ("skid", 30.0),
     ("boost", 60.0),
+    ("drift_sparks", 90.0),
+    ("boost_flame", 120.0),
+    ("speed_lines", 80.0),
+    ("exhaust", 14.0),
+    ("dirt", 40.0),
     ("snow", 90.0),
     ("rain", 220.0),
     ("leaves", 6.0),
@@ -724,6 +730,175 @@ impl Fx {
                         shape: shapes::STREAK,
                         ..P::default()
                     });
+                }
+            }
+            "spark" => {
+                let c = tint.unwrap_or([1.0, 0.75, 0.35]);
+                let d = dir.unwrap_or(Vec3::Y);
+                for _ in 0..cnt(8) {
+                    let v = self.hemi(d, 1.0) * self.range(3.0, 7.0) * sc;
+                    self.push(P {
+                        pos,
+                        vel: v,
+                        life: self.range(0.2, 0.4),
+                        size0: 0.06 * sc,
+                        size1: 0.015 * sc,
+                        c0: rgba([1.0, 0.95, 0.8], 1.0),
+                        c1: rgba(c, 0.0),
+                        em0: 7.0,
+                        em1: 2.5,
+                        drag: 1.5,
+                        gravity: 9.0,
+                        shape: shapes::STREAK,
+                        floor: Some(pos.y - 0.6),
+                        bounce: 0.35,
+                        ..P::default()
+                    });
+                }
+                self.push(P { pos, life: 0.08, size0: 0.35 * sc, size1: 0.5 * sc, curve: SizeCurve::Grow, c0: rgba(c, 0.9), c1: rgba(c, 0.0), em0: 4.0, em1: 0.0, shape: shapes::SOFT, ..P::default() });
+            }
+            "drift_sparks" => {
+                let c = tint.unwrap_or([1.0, 0.6, 0.15]);
+                let d = dir.unwrap_or(Vec3::new(0.0, 0.5, -1.0)).normalize_or(Vec3::Y);
+                let hot = [0.75 * c[0] + 0.25, 0.75 * c[1] + 0.25, 0.75 * c[2] + 0.25];
+                for _ in 0..n.max(1) {
+                    let v = (d + self.sphere() * 0.6).normalize_or(d) * self.range(2.0, 4.5) * sc;
+                    self.push(P {
+                        pos: pos + self.sphere() * 0.06 * sc,
+                        vel: v,
+                        life: self.range(0.1, 0.22),
+                        size0: self.range(0.03, 0.045) * sc,
+                        size1: 0.01 * sc,
+                        c0: rgba(hot, 1.0),
+                        c1: rgba(c, 0.0),
+                        em0: 3.5,
+                        em1: 1.5,
+                        drag: 2.5,
+                        gravity: 9.0,
+                        shape: shapes::STREAK,
+                        floor: Some(pos.y - 0.12),
+                        bounce: 0.45,
+                        ..P::default()
+                    });
+                }
+                self.push(P { pos: pos + Vec3::Y * 0.05, life: 0.05, size0: 0.3 * sc, size1: 0.36 * sc, curve: SizeCurve::Grow, c0: rgba(c, 0.8), c1: rgba(c, 0.0), em0: 3.0, em1: 1.0, shape: shapes::SOFT, ..P::default() });
+            }
+            "boost_flame" => {
+                let c = tint.unwrap_or([1.0, 0.42, 0.1]);
+                let back = dir.unwrap_or(Vec3::NEG_Z).normalize_or(Vec3::NEG_Z);
+                for _ in 0..n.max(1) + 3 {
+                    let core = self.rnd() < 0.5;
+                    let v = (back + self.sphere() * 0.1).normalize_or(back) * self.range(3.0, 6.0) * sc;
+                    self.push(P {
+                        pos: pos + back * self.range(0.0, 0.45) + self.sphere() * 0.03 * sc,
+                        vel: v,
+                        life: self.range(0.05, 0.09),
+                        size0: if core { 0.2 } else { 0.32 } * sc,
+                        size1: 0.04 * sc,
+                        curve: SizeCurve::Shrink,
+                        c0: if core { [1.0, 0.92, 0.7, 1.0] } else { rgba([1.0, 0.5 + c[1] * 0.5, 0.15 + c[2] * 0.5], 0.95) },
+                        c1: rgba(c, 0.0),
+                        em0: if core { 4.0 } else { 3.0 },
+                        em1: 1.2,
+                        drag: 3.0,
+                        shape: shapes::SOFT,
+                        ..P::default()
+                    });
+                }
+                self.push(P { pos, life: 0.03, size0: 0.34 * sc, size1: 0.4 * sc, c0: [1.0, 0.95, 0.85, 1.0], c1: rgba(c, 0.6), em0: 6.0, em1: 3.5, shape: shapes::SOFT, ..P::default() });
+                if self.rnd() < 0.3 {
+                    let v = (back + self.sphere() * 0.25).normalize_or(back) * self.range(5.0, 8.0) * sc;
+                    self.push(P { pos, vel: v, life: 0.1, size0: 0.035 * sc, size1: 0.01, c0: [1.0, 0.9, 0.7, 1.0], c1: rgba(c, 0.0), em0: 5.0, em1: 2.0, drag: 2.0, gravity: 4.0, shape: shapes::STREAK, ..P::default() });
+                }
+            }
+            "speed_lines" => {
+                let c = tint.unwrap_or([1.0, 1.0, 1.0]);
+                let f = dir.unwrap_or(Vec3::NEG_Z).normalize_or(Vec3::NEG_Z);
+                let side = f.cross(Vec3::Y).normalize_or(Vec3::X);
+                let up = side.cross(f).normalize_or(Vec3::Y);
+                for _ in 0..n.max(1) {
+                    let a = self.range(0.0, std::f32::consts::TAU);
+                    let r = self.range(2.6, 5.0) * sc;
+                    let off = (side * a.cos() + up * a.sin() * 0.7) * r + f * self.range(8.0, 16.0);
+                    self.push(P {
+                        pos: pos + off,
+                        vel: -f * self.range(38.0, 52.0),
+                        life: self.range(0.2, 0.3),
+                        size0: 0.022,
+                        size1: 0.022,
+                        c0: rgba(c, 0.5),
+                        c1: rgba(c, 0.0),
+                        em0: 0.8,
+                        em1: 0.4,
+                        shape: shapes::STREAK,
+                        ..P::default()
+                    });
+                }
+            }
+            "exhaust" => {
+                let c = tint.unwrap_or([0.55, 0.55, 0.58]);
+                let back = dir.unwrap_or(Vec3::NEG_Z).normalize_or(Vec3::NEG_Z);
+                for _ in 0..n.max(1) {
+                    self.push(P {
+                        pos: pos + self.sphere() * 0.03,
+                        vel: back * self.range(0.6, 1.4) * sc + Vec3::Y * 0.4,
+                        life: self.range(0.5, 0.8),
+                        size0: 0.08 * sc,
+                        size1: 0.32 * sc,
+                        curve: SizeCurve::Grow,
+                        c0: rgba(c, 0.35),
+                        c1: rgba(c, 0.0),
+                        drag: 1.5,
+                        gravity: -0.4,
+                        shape: shapes::SMOKE,
+                        rot: self.range(0.0, 6.28),
+                        spin: self.range(-1.0, 1.0),
+                        ..P::default()
+                    });
+                }
+            }
+            "dirt" => {
+                let c = tint.unwrap_or(hex(0x7a6a4a));
+                let back = dir.unwrap_or(Vec3::new(0.0, 0.6, -1.0)).normalize_or(Vec3::Y);
+                for _ in 0..n.max(1) {
+                    let k = self.range(0.75, 1.2);
+                    if self.rnd() < 0.6 {
+                        let v = (back + self.sphere() * 0.5).normalize_or(back) * self.range(2.0, 5.0) * sc;
+                        self.push(P {
+                            pos: pos + self.sphere() * 0.1,
+                            vel: v,
+                            life: self.range(0.4, 0.7),
+                            size0: self.range(0.05, 0.1) * sc,
+                            size1: 0.03 * sc,
+                            curve: SizeCurve::Shrink,
+                            c0: [c[0] * k, c[1] * k, c[2] * k, 1.0],
+                            c1: [c[0] * k, c[1] * k, c[2] * k, 1.0],
+                            gravity: 12.0,
+                            shape: shapes::CUBE,
+                            rot: self.range(0.0, 6.28),
+                            spin: self.range(-10.0, 10.0),
+                            floor: Some(pos.y - 0.1),
+                            bounce: 0.2,
+                            ..P::default()
+                        });
+                    } else {
+                        let d = self.sphere();
+                        self.push(P {
+                            pos: pos + Vec3::new(d.x * 0.2, 0.1, d.z * 0.2),
+                            vel: Vec3::new(d.x * 0.6, self.range(0.4, 1.0), d.z * 0.6) * sc + back * 0.8,
+                            life: self.range(0.6, 1.0),
+                            size0: self.range(0.2, 0.3) * sc,
+                            size1: self.range(0.7, 1.0) * sc,
+                            curve: SizeCurve::Grow,
+                            c0: [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 0.45],
+                            c1: [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 0.0],
+                            drag: 2.0,
+                            gravity: -0.2,
+                            shape: shapes::SMOKE,
+                            rot: self.range(0.0, 6.28),
+                            ..P::default()
+                        });
+                    }
                 }
             }
             "snow" => {

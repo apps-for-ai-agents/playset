@@ -58,6 +58,14 @@ impl Renderer {
         Ok(Renderer { width, height, stats: FrameStats::default(), inner })
     }
 
+    pub fn wait_idle(&self) {
+        self.inner.wait_idle();
+    }
+
+    pub fn hud_scale(&self) -> f32 {
+        hud::hud_scale(self.width as f32, self.height as f32)
+    }
+
     pub fn measure_text(&self, text: &str, size_px_at_1080: f32) -> [f32; 2] {
         self.inner.measure_text(text, size_px_at_1080)
     }

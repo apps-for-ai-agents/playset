@@ -1791,8 +1791,16 @@ dependencies = [
 name = "playset-web"
 version = "0.1.0"
 dependencies = [
+ "js-sys",
+ "playset-audio",
  "playset-core",
+ "playset-render",
  "playset-scene",
+ "png",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
