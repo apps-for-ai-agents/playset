@@ -458,7 +458,7 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let mut sim = sim;
     let obs = sim.observe();
     let mut world = World::read(sim.as_ref(), &obs);
-    world.add_movers(loader, &opts, &obs);
+    world.learn(loader, &opts, &obs);
     findings.extend(spawn_checks(&obs, &world, &|x, z, from| sim.ground_height(x, z, from), &|c, h| sim.static_overlap(c, h)));
     let mut later = obs.clone();
     for _ in 0..75 {

@@ -8,6 +8,8 @@ use crate::world::{fmt_v, Genre, Thing, World};
 use glam::Vec3;
 use std::collections::BTreeMap;
 
+pub const FLYER_SKY_S: f32 = 3.0;
+
 pub struct Input<'a> {
     pub world: &'a World,
     pub runs: &'a [RunResult],
@@ -908,7 +910,8 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         out.push(f.fix("watch it with run_steps on that seed; this is usually an engine physics problem (an overlap pushed apart too hard), so report the game, seed and time"));
     }
     for (kind, code) in [("inside", "camera_inside"), ("sky", "camera_sky")] {
-        let hit: Vec<(&RunResult, &crate::run::CamIssue)> = runs.iter().filter_map(|r| r.camera.iter().filter(|c| c.kind == kind).max_by(|a, b| a.len.total_cmp(&b.len)).map(|c| (r, c))).collect();
+        let flyer = world.genre == Genre::Flyer && kind == "sky";
+        let hit: Vec<(&RunResult, &crate::run::CamIssue)> = runs.iter().filter(|r| !flyer || r.spec.bot != BotKind::Explorer).filter_map(|r| r.camera.iter().filter(|c| c.kind == kind && (!flyer || c.len >= FLYER_SKY_S)).max_by(|a, b| a.len.total_cmp(&b.len)).map(|c| (r, c))).collect();
         let Some((r, c)) = hit.iter().max_by(|a, b| a.1.len.total_cmp(&b.1.len)).copied() else { continue };
         let f = if kind == "inside" {
             Finding::warning(code, format!("the camera goes inside the {} in {} of {} runs, so the frame is black or one colour: {:.1} s from {:.1} s ({}), player at {}, camera at {}", c.what, hit.len(), runs.len(), c.len, c.start, who(r), fmt_v(c.player), fmt_v(c.eye)))

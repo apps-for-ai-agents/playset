@@ -197,6 +197,7 @@ pub struct World {
     pub nonflat: Vec<u32>,
     pub tiles: Vec<Tile>,
     pub movers: Vec<Mover>,
+    pub touch_tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -369,7 +370,10 @@ pub fn survey_movers(loader: &dyn Loader, opts: &LoadOpts, ids: &[u32]) -> Vec<M
 }
 
 impl World {
-    pub fn add_movers(&mut self, loader: &dyn Loader, opts: &LoadOpts, obs: &Obs) {
+    pub fn learn(&mut self, loader: &dyn Loader, opts: &LoadOpts, obs: &Obs) {
+        if let Some(src) = loader.source() {
+            self.touch_tags = touch_tags(src);
+        }
         let ids = mover_candidates(obs, self.genre, self.player_half);
         let movers = survey_movers(loader, opts, &ids);
         if movers.is_empty() {
@@ -391,6 +395,29 @@ impl World {
         let top = |m: usize| self.mover_top_now(obs, m);
         self.nav.mover_at(feet, 0.45, 0.45, &top).or_else(|| self.nav.surface_at(feet)).or_else(|| self.nav.mover_at(feet, 0.3, 1.5, &top))
     }
+}
+
+pub fn touch_tags(src: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = src;
+    while let Some(i) = rest.find("onTouch(") {
+        let after = &rest[i + 8..];
+        let end = after.find(['=', '{']).unwrap_or(after.len()).min(200);
+        let args = &after[..end];
+        let lits: Vec<&str> = args.split('"').skip(1).step_by(2).collect();
+        let body: String = after.chars().take(400).collect();
+        let body = body.split("onTouch(").next().unwrap_or("");
+        let harmful = ["lose(", "damage(", "kill(", "die(", "respawn("].iter().any(|k| body.contains(k));
+        if let Some(t) = lits.last() {
+            let t = t.to_string();
+            let known = ENEMY.contains(&t.as_str()) || HAZARD.contains(&t.as_str()) || GOAL.contains(&t.as_str()) || PICKUP.contains(&t.as_str()) || CHECKPOINT.contains(&t.as_str()) || t == "player";
+            if !harmful && !known && !out.contains(&t) {
+                out.push(t);
+            }
+        }
+        rest = &after[end.min(after.len())..];
+    }
+    out
 }
 
 pub fn fmt_v(v: Vec3) -> String {
@@ -423,7 +450,12 @@ impl World {
                 .collect()
         };
         let pickups = things(PICKUP);
-        let goals = things(GOAL);
+        let tagged = obs.entities.iter().any(|e| Some(e.id) != player.as_ref().map(|p| p.id) && e.tags.iter().any(|t| GOAL.contains(&t.as_str())));
+        let goals: Vec<Thing> = if tagged {
+            obs.entities.iter().filter(|e| Some(e.id) != player.as_ref().map(|p| p.id) && e.tags.iter().any(|t| GOAL.contains(&t.as_str()))).map(Thing::from).collect()
+        } else {
+            things(GOAL)
+        };
         let enemies = things(ENEMY);
         let hazards = things(HAZARD);
         let checkpoints = things(CHECKPOINT);
@@ -514,6 +546,7 @@ impl World {
             nonflat,
             tiles,
             movers: Vec::new(),
+            touch_tags: Vec::new(),
         }
     }
 

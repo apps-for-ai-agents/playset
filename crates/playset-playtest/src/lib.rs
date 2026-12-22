@@ -72,7 +72,7 @@ pub fn probe(loader: &dyn Loader, cfg: &Config) -> Result<Probe, SimError> {
     let mut sim: Box<dyn Sim> = loader.load(&opts)?;
     let obs = sim.observe();
     let mut world = World::read(sim.as_ref(), &obs);
-    world.add_movers(loader, &opts, &obs);
+    world.learn(loader, &opts, &obs);
     let has_script_bot = matches!(sim.bot_input(), Some(Ok(_)));
     Ok(Probe { world, obs, has_script_bot })
 }
@@ -83,7 +83,7 @@ pub fn world_for(loader: &dyn Loader, seed: u64, tunables: &BTreeMap<String, f64
     let obs = sim.observe();
     let mut world = World::read(sim.as_ref(), &obs);
     drop(sim);
-    world.add_movers(loader, &opts, &obs);
+    world.learn(loader, &opts, &obs);
     Some(world)
 }
 

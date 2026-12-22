@@ -43,7 +43,7 @@ impl Driver {
         let mut sim = GameSim { game };
         let obs = sim.observe();
         let mut world = World::read(&sim, &obs);
-        world.add_movers(&loader, &lo, &obs);
+        world.learn(&loader, &lo, &obs);
         let race = world.race_laps.is_some();
         let has_script = sim.game.has_bot() || race;
         let kind = match o.bot.as_deref() {

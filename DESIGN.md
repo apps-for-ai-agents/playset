@@ -1339,6 +1339,37 @@ less than 0.8 s ahead, or shorten the gap.
   `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
 - Pointer: projects build spots and targets through the game camera and clicks them (tower
   defense, clickers), with click error and a click rate per skill.
+- Flyer: flies through pickups and rings in course order, then the goal. A ring is anything the
+  game counts on touch: entities tagged `pickup` or `coin`, plus every tag the script's
+  `onTouch("tag", ...)` handlers use that is not a role tag and whose handler does not lose,
+  damage, kill or respawn (canyon-flyer's invisible `ring` spheres). The next target is the
+  nearest known one, with targets behind the plane inside two turning circles costing half a
+  circle more. With tagged goals present, only tagged entities count as goals: a decorative `flag`
+  prop next to canyon-flyer's invisible goal block had kept every run circling the flag for 60 s.
+  Rings are lined up: when a thin static (smallest side under half the largest, largest under
+  40 m) holds the target, its thin axis is the ring's axis, and the bot aims at a point on that
+  axis 0.4 of the distance out (at most 10 m) on its own side, so it comes through square. It
+  then holds the axis until it is a wing half-span plus 0.6 m past the ring plane, for at most
+  1 s: the trigger sphere fires about 4 m before the ring, and pulling up at once clipped the
+  torus. Steering is checked with a 1.6 s forward simulation of the flyer controller (turn rate
+  from the controller, pitch rate 1.3 rad/s, pitch limit 55 degrees, speed recovering toward
+  cruise at 10 m/s2) in 0.1 s steps. The obstacles are flat statics and ring tori as boxes,
+  padded by the plane's half extents plus 0.6 m per axis, and a heightmap of every other static
+  built once from the surface tiles, dilated by the same pad. The floor counts too. Axis-aligned
+  boxes were not enough: a mesa's box reached 50 m into canyon-flyer's corridor and a cliff's
+  16 m. When the tracked path hits something within the horizon, 20 fixed stick settings (turn 0,
+  ±0.5, ±1 by climb 1, 0.5, 0, -0.5) are flown too, and the one that survives longest, then ends
+  nearest the aim, is taken. Below 40 % of cruise speed (pinned against a wall), it turns toward
+  the lowest terrain 8 m away and climbs. Skill works as for the others: a target is known only
+  after it has been in the camera view for the reaction time (experts know the course), steering
+  wanders by the skill's sigma, gain scales the corrections, and experts boost on long straight
+  legs. canyon-flyer: 24 of 24 runs thread all 12 rings (28.5-30.5 s). `flyer_rings.js` has
+  oblique rings, a pillar and a 15 m ridge 16 m after a low ring: 8/8 good and expert, 7/8 novice.
+  Bot kinds keep their order in the enum and the flyer was added last, because a run's random
+  seed mixes in the bot's index: inserting it earlier moved the kart novices from 6/8 to 4/8.
+  In flyer games `camera_sky` counts only stretches of 3 s or more, and not the explorer's: a
+  chase camera behind a plane climbing over a ridge shows only sky for a moment, which is ordinary
+  flight (flyer_rings flagged 21 of 28 runs before).
 - Explorer: random held directions and buttons biased toward the least visited cells; finds
   crashes, NaNs, stuck spots and falls out of the world.
 - Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.

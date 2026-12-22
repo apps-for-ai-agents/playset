@@ -5,6 +5,7 @@ use glam::Vec3;
 use playset_scene::Input;
 use serde::{Deserialize, Serialize};
 
+pub mod flyer;
 pub mod kart;
 pub mod marble;
 pub mod monkey;
@@ -24,10 +25,11 @@ pub enum BotKind {
     Explorer,
     Script,
     Idle,
+    Flyer,
 }
 
 impl BotKind {
-    pub const NAMES: &'static [&'static str] = &["platformer", "kart", "marble", "twinstick", "topdown", "pointer", "explorer", "script", "idle"];
+    pub const NAMES: &'static [&'static str] = &["platformer", "kart", "marble", "twinstick", "topdown", "pointer", "flyer", "explorer", "script", "idle"];
     pub fn name(self) -> &'static str {
         match self {
             BotKind::Platformer => "platformer",
@@ -36,6 +38,7 @@ impl BotKind {
             BotKind::TwinStick => "twinstick",
             BotKind::TopDown => "topdown",
             BotKind::Pointer => "pointer",
+            BotKind::Flyer => "flyer",
             BotKind::Explorer => "explorer",
             BotKind::Script => "script",
             BotKind::Idle => "idle",
@@ -49,6 +52,7 @@ impl BotKind {
             "twinstick" | "twin-stick" | "shooter" | "arena" => BotKind::TwinStick,
             "topdown" | "top-down" | "interact" | "adventure" => BotKind::TopDown,
             "pointer" | "click" | "td" | "tower" => BotKind::Pointer,
+            "flyer" | "plane" | "fly" => BotKind::Flyer,
             "explorer" | "monkey" | "random" => BotKind::Explorer,
             "script" | "g.bot" | "game" => BotKind::Script,
             "idle" | "none" => BotKind::Idle,
@@ -62,7 +66,7 @@ impl BotKind {
             Genre::Marble => BotKind::Marble,
             Genre::TwinStick => BotKind::TwinStick,
             Genre::TopDown => BotKind::TopDown,
-            Genre::Flyer => BotKind::Marble,
+            Genre::Flyer => BotKind::Flyer,
             Genre::Pointer => BotKind::Pointer,
             Genre::Unknown => BotKind::Explorer,
         }
@@ -99,6 +103,7 @@ pub fn make(kind: BotKind) -> Box<dyn Bot> {
         BotKind::TwinStick => Box::new(twinstick::TwinStick::default()),
         BotKind::TopDown => Box::new(topdown::TopDown::default()),
         BotKind::Pointer => Box::new(pointer::Pointer::default()),
+        BotKind::Flyer => Box::new(flyer::Flyer::default()),
         BotKind::Explorer => Box::new(monkey::Monkey::default()),
         BotKind::Script | BotKind::Idle => Box::new(Idle),
     }
@@ -122,7 +127,9 @@ pub fn alive_targets<'a>(obs: &'a Obs, gave_up: &'a [u32]) -> impl Iterator<Item
 
 pub fn goals<'a>(obs: &'a Obs) -> impl Iterator<Item = &'a Ent> + 'a {
     let pid = obs.player;
-    obs.entities.iter().filter(move |e| Some(e.id) != pid && e.has_any(GOAL))
+    let tagged = |e: &Ent| e.tags.iter().any(|t| GOAL.contains(&t.as_str()));
+    let any_tagged = obs.entities.iter().any(|e| Some(e.id) != pid && tagged(e));
+    obs.entities.iter().filter(move |e| Some(e.id) != pid && if any_tagged { tagged(e) } else { e.has_any(GOAL) })
 }
 
 pub fn enemies<'a>(obs: &'a Obs) -> impl Iterator<Item = &'a Ent> + 'a {

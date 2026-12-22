@@ -219,3 +219,16 @@ fn lift_and_ferry_are_ridden() {
         assert_eq!(e.wins, e.runs, "{}", r.to_text());
     }
 }
+
+#[test]
+fn flyer_threads_rings_around_walls() {
+    let r = race("flyer_rings.js");
+    assert_eq!(r.bot, "flyer", "{}", r.to_text());
+    let path = format!("{}/tests/games/flyer_rings.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let cfg = Config { runs_per_skill: 4, max_time: 60.0, threads: 8, fixes: false, explorer_runs: 0, ..Config::default() };
+    let r = playtest(&loader, &cfg);
+    let expert: Vec<_> = r.run_list.iter().filter(|l| l.bot == "flyer" && l.skill == "expert").collect();
+    assert!(!expert.is_empty(), "{}", r.to_text());
+    assert!(expert.iter().all(|l| l.message == "5/5 rings"), "{:?}", expert.iter().map(|l| (&l.outcome, &l.message)).collect::<Vec<_>>());
+}
