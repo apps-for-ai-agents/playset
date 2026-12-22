@@ -201,6 +201,10 @@ fn names_did_you_mean() {
     assert!(text.iter().any(|t| t.contains("unknown_prefab") && t.contains("\"marble\"")));
     assert!(text.iter().any(|t| t.contains("unknown_option") && t.contains("color")));
     assert!(text.iter().any(|t| t.contains("unknown_api") && t.contains("onUpdate")));
+    let src = "g.model(\"fox\", [{ prefab: \"sphere\" }])\nconst f = g.spawn(\"fox\", { at: [0, 1, 0] })\ng.spawn(\"foxx\", { at: [0, 1, 0] })\n";
+    let f = static_check(src, &names);
+    assert!(!f.iter().any(|x| x.message.contains("\"fox\"")), "{f:?}");
+    assert!(f.iter().any(|x| x.code == "unknown_prefab" && x.message.contains("\"foxx\"") && x.fix.contains("\"fox\"")), "{f:?}");
 }
 
 #[test]

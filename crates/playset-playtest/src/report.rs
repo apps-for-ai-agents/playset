@@ -103,6 +103,8 @@ pub struct SweepPoint {
     pub novice: f32,
     pub expert: f32,
     pub runs: usize,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -134,6 +136,26 @@ pub struct Report {
     pub beatable: bool,
     pub loaded: bool,
     pub verdict: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub run_list: Vec<RunLine>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct RunLine {
+    pub bot: String,
+    pub skill: String,
+    pub seed: u64,
+    pub outcome: String,
+    pub time: f32,
+    pub progress: f32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub laps: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub falls: Option<usize>,
 }
 
 impl Report {
@@ -210,7 +232,7 @@ impl Report {
             if sw.points.is_empty() {
                 continue;
             }
-            let pts: Vec<String> = sw.points.iter().map(|p| format!("{} -> {:.0}/{:.0} %", num(p.value), p.novice * 100.0, p.expert * 100.0)).collect();
+            let pts: Vec<String> = sw.points.iter().map(|p| format!("{} -> {:.0}/{:.0} %", if p.label.is_empty() { num(p.value) } else { p.label.clone() }, p.novice * 100.0, p.expert * 100.0)).collect();
             let _ = writeln!(s, "  sweep    {} {} (novice/expert wins): {}", sw.kind, sw.name, pts.join(", "));
         }
         s

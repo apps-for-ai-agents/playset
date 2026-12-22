@@ -6,6 +6,7 @@ use crate::skill::Skill;
 use crate::world::World;
 use std::collections::BTreeMap;
 
+#[derive(Clone)]
 pub struct Budget {
     pub seeds: usize,
     pub max_time: f32,
@@ -35,6 +36,70 @@ fn rate(rs: &[RunResult], sk: Skill) -> f32 {
 
 pub const NOVICE_BAND: (f32, f32) = (0.4, 0.8);
 pub const EXPERT_MIN: f32 = 0.9;
+
+pub const RACE_EXPERT_MIN: f32 = 0.75;
+
+pub fn sweep_race(loader: &dyn Loader, _world: &World, bot: BotKind, harder: bool, b: &Budget) -> Sweep {
+    let tries: &[(&str, &str)] = if harder {
+        &[("skill: [0.9, 0.98]", "{ skill: [0.9, 0.98] }"), ("skill: [0.95, 1]", "{ skill: [0.95, 1] }")]
+    } else {
+        &[
+            ("skill: [0.8, 0.92]", "{ skill: [0.8, 0.92] }"),
+            ("skill: [0.75, 0.9]", "{ skill: [0.75, 0.9] }"),
+            ("skill: [0.7, 0.85]", "{ skill: [0.7, 0.85] }"),
+            ("grid: 0", "{ grid: 0 }"),
+            ("grid: 0, skill: [0.75, 0.9]", "{ grid: 0, skill: [0.75, 0.9] }"),
+            ("win: 3", "{ win: 3 }"),
+        ]
+    };
+    let mut sw = Sweep { name: "g.race".into(), kind: "race".into(), current: 0.0, points: Vec::new(), recommended: None, note: String::new() };
+    let try_one = |sw: &mut Sweep, i: usize, label: &str, patch: &str| -> bool {
+        let shim = format!("{{ const __race = g.race; g.race = (o) => __race(Object.assign({{}}, o || {{}}, {patch})); }} ");
+        let Some(l) = loader.patched(&shim) else { return false };
+        let Some(w) = crate::world_for(l.as_ref(), b.base_seed, &b.tunables, &b.overrides) else { return false };
+        let s = specs(bot, &[Skill::Novice, Skill::Expert], b, &b.tunables, &b.overrides);
+        let rs = run_many(l.as_ref(), &w, &s, b.threads);
+        let (n, e) = (rate(&rs, Skill::Novice), rate(&rs, Skill::Expert));
+        sw.points.push(SweepPoint { value: i as f64, novice: n, expert: e, runs: rs.len(), label: label.to_string() });
+        let ok = if harder { n <= NOVICE_BAND.1 && e >= RACE_EXPERT_MIN } else { n >= NOVICE_BAND.0 && n <= NOVICE_BAND.1 && e >= RACE_EXPERT_MIN };
+        if ok {
+            sw.recommended = Some(i as f64);
+            sw.note = format!("g.race({{ ..., {label} }})@: measured novice {:.0} %, expert {:.0} % over {} runs each", n * 100.0, e * 100.0, b.seeds);
+        }
+        ok
+    };
+    let mut skills: Vec<(f32, f32, f32)> = Vec::new();
+    for (i, (label, patch)) in tries.iter().enumerate() {
+        if try_one(&mut sw, i, label, patch) {
+            break;
+        }
+        if let Some(p) = sw.points.last() {
+            if let Some((a, c)) = label.strip_prefix("skill: [").and_then(|r| r.strip_suffix(']')).and_then(|r| r.split_once(", ")) {
+                if let (Ok(a), Ok(c)) = (a.parse::<f32>(), c.parse::<f32>()) {
+                    skills.push((a, c, p.novice));
+                }
+            }
+        }
+        if !harder && skills.len() >= 2 {
+            let (x, y) = (skills[skills.len() - 2], skills[skills.len() - 1]);
+            if x.2 < NOVICE_BAND.0 && y.2 > NOVICE_BAND.1 {
+                let (a, c) = (((x.0 + y.0) * 50.0).round() / 100.0, ((x.1 + y.1) * 50.0).round() / 100.0);
+                let label = format!("skill: [{a}, {c}]");
+                let patch = format!("{{ {label} }}");
+                if try_one(&mut sw, tries.len() + 1, &label, &patch) {
+                    break;
+                }
+            }
+        }
+    }
+    if sw.recommended.is_none() {
+        let best = sw.points.iter().max_by(|a, b| (-(a.novice - 0.6).abs()).total_cmp(&-(b.novice - 0.6).abs()));
+        if let Some(p) = best {
+            sw.note = format!("none of the g.race settings tried reaches novice 40-80 % with expert 75 % or more over {} runs each; closest g.race({{ ..., {} }})@ (novice {:.0} %, expert {:.0} %), see the sweep line", b.seeds, p.label, p.novice * 100.0, p.expert * 100.0);
+        }
+    }
+    sw
+}
 
 fn in_band(n: f32, e: f32) -> bool {
     n >= NOVICE_BAND.0 && n <= NOVICE_BAND.1 && e >= EXPERT_MIN
@@ -67,7 +132,7 @@ pub fn sweep_tunable(loader: &dyn Loader, world: &World, bot: BotKind, t: &Tunab
     let mut points = Vec::new();
     for (v, start, n) in groups {
         let rs = &res[start..start + n];
-        points.push(SweepPoint { value: v, novice: rate(rs, Skill::Novice), expert: rate(rs, Skill::Expert), runs: n });
+        points.push(SweepPoint { value: v, novice: rate(rs, Skill::Novice), expert: rate(rs, Skill::Expert), runs: n, label: String::new() });
     }
     let current = points.iter().find(|p| (p.value - t.value).abs() < 1e-9).cloned();
     let mut rec = None;
