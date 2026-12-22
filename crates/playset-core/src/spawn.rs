@@ -69,7 +69,7 @@ pub const SPAWN_OPTS: &[&str] = &[
     "at", "pos", "position", "rot", "rotation", "yaw", "angle", "scale", "size", "color", "colour", "tint", "emissive", "glow", "tag", "tags", "body",
     "mass", "density", "bounce", "restitution", "friction", "control", "controller", "ai", "health", "hp", "name", "parent", "attach", "shadow",
     "outline", "spin", "bob", "light", "label", "bar", "life", "lifetime", "line", "visible", "params", "value", "gravity", "damping", "lockRotation",
-    "ccd", "vel", "velocity", "unlit", "glass", "wind", "speed", "jump", "points", "track", "radius", "width", "height", "depth", "length", "sides", "seed",
+    "ccd", "vel", "velocity", "unlit", "glass", "wind", "weapon", "speed", "jump", "points", "track", "radius", "width", "height", "depth", "length", "sides", "seed",
 ];
 
 fn part_rig(n: &str) -> Option<Rig> {
@@ -450,6 +450,9 @@ impl Core {
         if let Some(h) = o.num(&["health", "hp"])? {
             e.health = Some(h);
             e.max_health = h;
+        }
+        if let Some(v) = o.take(&["weapon"]) {
+            e.weapon = crate::world::parse_weapon(v)?;
         }
         for t in &tags {
             let tid = self.tag_id(t);

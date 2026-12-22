@@ -15,6 +15,7 @@ pub mod terrain;
 pub mod track;
 pub mod tween;
 pub mod val;
+mod melee;
 pub mod world;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -644,6 +645,7 @@ impl Core {
                 self.drive_players();
                 self.step_ai(dt);
             }
+            self.step_weapons(dt);
             self.step_projectiles(dt);
             for e in self.store.iter_mut() {
                 e.prev_pos = e.pos;
