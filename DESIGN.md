@@ -124,7 +124,109 @@ Pieces the API must cover, all with defaults that already look and feel good:
 (owner writes)
 
 ### Renderer and look
-(owner writes)
+
+`playset-render` is a forward HDR renderer on wgpu 31. One set of WGSL shaders serves three
+targets: offscreen (`Renderer::new_offscreen*`, `capture()` returns tightly packed sRGB RGBA8),
+a native window (`new_window`, any winit window) and a web canvas (`new_canvas`, WebGPU when the
+browser really has it, otherwise WebGL2 through wgpu's GL backend). The device is always created
+with `Limits::downlevel_webgl2_defaults()` (texture sizes from the adapter), no compute and no
+storage buffers, so a native run hits every limit the browser will. Two tests keep it that way:
+`tests/shaders.rs` validates every module with naga and translates every entry point to GLSL ES
+3.00, and `tests/gl_backend.rs` renders a frame with every feature on `Backends::GL` (run on the
+box with Mesa llvmpipe through EGL: `PLAYSET_REQUIRE_GL=1`). One GLSL rule shaped the shaders: a
+depth texture cannot be read with `textureLoad` there, so the prepass depth is bound as an
+unfilterable float texture.
+
+Frame, in order (`render(&Frame)`):
+
+1. CPU prep (`prep.rs`): camera matrices (reverse Z), frustum culling against mesh bounds,
+   instances batched by mesh (one draw per mesh and pass), transparent instances (`tint.a < 1`)
+   sorted back to front, point lights culled and the 16 most relevant kept, billboard particles
+   sorted far to near, cube and shard particles turned into instances.
+2. Sun shadows: 3 cascades in one 2048 depth array, split by a 0.82 log/linear blend over
+   `env.shadow_distance`; each cascade is a bounding sphere snapped to shadow texels so shadows do
+   not swim, with per-cascade culling, slope and normal-offset bias. Sampled with a 10-tap
+   rotated PCF, cascades cross-faded with dither, faded out at the far end.
+3. Prepass: view normals and depth (single sample), used by SSAO, water depth and soft particles.
+4. SSAO at half resolution (12 samples, hemisphere), then a 5x5 depth-aware blur. It multiplies
+   only ambient light, together with the baked vertex AO in `Vertex.mat[3]`.
+5. Main pass, 4x MSAA into Rgba16Float: opaque meshes, inverted-hull outlines (`flags::OUTLINE`
+   or `env.outline`; hull normals are smoothed per position so hard-edged meshes outline
+   cleanly), sky behind everything, water, transparent meshes, particles. Resolved to HDR.
+6. Bloom: 6-level mip chain, 13-tap downsample with Karis average and a soft threshold on the
+   first level, tent upsample added back up the chain.
+7. Post: exposure, tone mapping, grading (saturation, contrast as an S-curve, warmth), vignette,
+   fade colour, sRGB encode when the target is not an sRGB format, blue-noise dither.
+8. HUD on top of the final image (see below).
+
+Shading (`mesh.wgsl`). Stylized PBR: wrapped Lambert so shadow terminators stay soft, GGX
+specular from `Vertex.mat` (roughness, metallic), optional toon ramp (`env.toon`). Ambient is a
+hemisphere from the sky colours with a cool tint: the up-facing part leans to the zenith colour,
+so shadows read cool against a warm sun, as in A Short Hike or Tiny Glade at sunset. A small sky
+reflection and a rim term keep dark sides readable. Emissive is `Vertex.mat[2]` (windows, lamps)
+plus `Instance.emissive` (hit flashes); both feed bloom. Point lights fall off as
+`intensity / (d^2 + 1)` times a smooth window to `range`, so intensity is roughly brightness at
+1 m. Every lit surface gets world-space macro variation (low-frequency value and hue noise over
+tens of metres) plus fine grain, so a large flat plane never reads as one flat colour or shows a
+repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). `flags::WIND`
+sways vertices by height; `flags::UNLIT` skips lighting.
+
+Sky and fog (`sky.wgsl`, `common.wgsl`). The sky is analytic: a three-band gradient (horizon,
+middle, zenith) whose horizon colour depends on the direction to the sun (warm on the sun side,
+cooler opposite, strongly so when the sun is low), a warm band near the sun at sunset, sun disc
+and halo, two layers of fbm clouds (`env.clouds`), stars and a moon at night (`env.stars`).
+Below the horizon the sky draws a lit ground plane fading into fog, and the same fog function
+shades geometry: exponential height fog with analytic integration plus a fade to the horizon
+colour near the camera's far plane, so distant ground melts into the sky instead of ending in a
+line. Fog colour also follows the sun direction.
+
+Water (`flags::WATER` meshes, or `env.water_level` which adds a large camera-snapped grid). Gerstner-like
+waves in the vertex shader, normal from summed waves plus detail noise. Colour comes from the
+water depth read from the prepass: turquoise shallows to a deep colour (`env.water_color`), so
+the shoreline has no edges of its own; opacity grows with depth. Fresnel sky reflection, sun
+glints, and a thin animated foam line where depth goes to zero (plus two faint moving lines).
+
+Particles (`particles.wgsl`) come from `Frame.particles`: camera-facing billboards (soft glow,
+ring, smoke lit by the sun with a fake sphere normal, velocity-stretched streaks), all with soft
+depth fade against the prepass, plus lit cubes and shards drawn as instances. `playset-fx`
+simulates them (drag, gravity, wind, floor bounce, size and colour curves) and ships 26 presets:
+explosion, dust, sparkle, smoke, confetti, splash, fire, embers, magic, hit, coin_burst, trail,
+skid, boost, snow, rain, leaves, heal, shockwave, debris, puff, death, jump, land, pickup,
+portal. Continuous presets run as emitters (`start`, `move_emitter`, `stop`).
+
+Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
+the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.
+AgX and ACES stay available in `RenderOptions::tonemap`.
+
+HUD (`hud.rs`, `hud.wgsl`). Text is one signed-distance-field atlas of Fredoka (SIL Open Font
+License 1.1, `assets/fonts/OFL.txt`; variable font baked at weight 600) with Latin-1, common
+punctuation, GPOS kerning pairs and drawn symbols (stars, hearts, arrows, checks, crosses,
+shapes) that the font lacks. The atlas (1024x356, RLE-packed, about 270 KB) is generated by
+`cargo run -p playset-render --example font_atlas` and embedded. Text with `shadow: true` gets a
+dark outline and a soft drop shadow; rects are rounded with analytic anti-aliasing; bars have a
+back plate, an inset glossy fill and a soft shadow. `HudItem` sizes and offsets are pixels at a
+1080-pixel-high reference and scale with the window. `WorldText` and `WorldBar` are projected
+from world positions, shrink a little with distance, fade out beyond 60 m and are drawn far to
+near. All HUD items are one vertex buffer and one draw call. `Renderer::measure_text` gives the
+size of a string for layout.
+
+Costs (RTX 3070, Vulkan, 1920x1080, MSAA 4x, all effects on, GPU timestamps averaged over 60
+frames, showcase scenes of 60-300 instances, before the HUD pass existed):
+
+| scene | total | main | shadows | prepass | SSAO | bloom | post |
+|---|---|---|---|---|---|---|---|
+| island (sunset, water) | 1.15 ms | 0.78 | 0.04 | 0.03 | 0.15 | 0.10 | 0.06 |
+| track (day, 300 instances) | 0.80 ms | 0.37 | 0.13 | 0.03 | 0.14 | 0.09 | 0.05 |
+| night (16 point lights) | 1.58 ms | 1.08 | 0.14 | 0.05 | 0.16 | 0.09 | 0.06 |
+| fx (296 particles) | 0.79 ms | 0.45 | 0.04 | 0.02 | 0.15 | 0.09 | 0.05 |
+
+The GPU is shared with other jobs, so single runs vary by up to 4x; these are quiet-machine
+averages. The 2,000-instance plus 2,000-particle benchmark (`showcase bench`) and WebGL2 timings
+on a laptop are still to be measured.
+
+Conventions: meshes are counter-clockwise front faces (the outline pass culls front faces of the
+hull); vertex and environment colours are linear; mesh ids `u32::MAX-3..=u32::MAX` are reserved
+for built-in meshes (particle cube and shard, water grid).
 
 ### Audio
 (owner writes)

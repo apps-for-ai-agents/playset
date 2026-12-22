@@ -107,25 +107,68 @@ fn fog_tint(dir: vec3<f32>) -> vec3<f32> {
     return base + g.sun_color.rgb * glow * min(g.sun_dir.w, 3.0) * 0.22;
 }
 
-fn sky_base(dir: vec3<f32>) -> vec3<f32> {
-    let y = dir.y;
-    let up = clamp(y, 0.0, 1.0);
-    let t = 1.0 - pow(1.0 - up, 3.0);
+fn sky_above(dir: vec3<f32>) -> vec3<f32> {
+    let e = max(dir.y, 0.0);
     let low = sun_low();
     let ts = toward_sun(dir);
-    let hor = mix(cool_of(g.sky_horizon.rgb), g.sky_horizon.rgb, mix(1.0, ts * ts, low * 0.8));
-    var col = mix(hor, g.sky_zenith.rgb, t);
+    let warm = g.sky_horizon.rgb;
+    let cool = cool_of(warm);
+    let hor = mix(cool, warm, mix(1.0, ts * ts, low * 0.85));
+    let zen = g.sky_zenith.rgb;
+    let mid = mix(hor, zen, 0.45) * vec3<f32>(1.0 + 0.16 * low, 1.0 - 0.1 * low, 1.0 + 0.1 * low);
+    var col = mix(hor, mid, smoothstep(0.0, 0.11, e));
+    col = mix(col, zen, smoothstep(0.07, 0.45, e));
     let l = g.sun_dir.xyz;
     let mu = max(dot(dir, l), 0.0);
-    let glow = pow(mu, 4.0) * 0.35 * low + pow(mu, 24.0) * 0.45;
-    col = col + g.sun_color.rgb * glow * min(g.sun_dir.w, 3.0) * 0.3 * (1.0 - 0.6 * up);
-    let haze = exp(-max(y, 0.0) * 9.0);
-    col = mix(col, fog_tint(dir), haze * 0.55);
-    if (y < 0.0) {
-        let gd = mix(fog_tint(dir), g.ground.rgb * (0.35 + 0.65 * g.ground.w) * 0.8, smoothstep(0.0, -0.35, y));
-        col = mix(fog_tint(dir), gd, smoothstep(0.0, -0.08, y));
+    let sun_e = g.sun_color.rgb * min(g.sun_dir.w, 3.0);
+    let band = exp(-e * 12.0) * pow(ts, 3.0) * low;
+    col = col + sun_e * band * vec3<f32>(0.3, 0.2, 0.08);
+    let glow = pow(mu, 5.0) * 0.3 * low + pow(mu, 28.0) * 0.45;
+    col = col + sun_e * glow * 0.3 * (1.0 - 0.5 * e);
+    let haze = exp(-e * 18.0);
+    return mix(col, fog_tint(dir), haze * 0.35);
+}
+
+fn fog_factor(cam: vec3<f32>, dir: vec3<f32>, dist: f32) -> f32 {
+    let density = g.fog_color.w;
+    var f = 0.0;
+    if (density > 0.0) {
+        let d = max(dist - g.fog.x, 0.0);
+        let falloff = max(g.fog.y, 0.0001);
+        let base_h = select(0.0, g.fog.z, g.fog.w > 0.5);
+        let h0 = cam.y - base_h;
+        let dy = dir.y * d;
+        var hf = exp(-falloff * h0);
+        if (abs(dy) > 0.01) {
+            hf = hf * (1.0 - exp(-falloff * dy)) / (falloff * dy);
+        }
+        f = 1.0 - exp(-density * d * clamp(hf, 0.0, 4.0));
     }
-    return col;
+    let far = max(g.misc.z, 1.0);
+    f = max(f, smoothstep(far * 0.55, far * 0.95, dist));
+    return clamp(f, 0.0, 1.0);
+}
+
+fn sky_base(dir: vec3<f32>) -> vec3<f32> {
+    if (dir.y >= 0.0) {
+        return sky_above(dir);
+    }
+    let cam = g.cam_pos.xyz;
+    let plane_h = select(0.0, g.fog.z, g.fog.w > 0.5);
+    let hgt = cam.y - plane_h;
+    let horizon = fog_tint(dir);
+    if (hgt <= 0.05) {
+        return mix(horizon, g.ground.rgb * 0.3, smoothstep(0.0, -0.5, dir.y));
+    }
+    let dist = hgt / max(-dir.y, 1e-4);
+    var base = g.ground.rgb;
+    if (g.fog.w > 0.5) {
+        base = g.water_color.rgb * 0.5;
+    }
+    let sun_e = g.sun_color.rgb * g.sun_dir.w;
+    let lit = base * (sun_e * max(g.sun_dir.y, 0.0) / PI + hemi_ambient(vec3<f32>(0.0, 1.0, 0.0)));
+    let f = fog_factor(cam, dir, dist);
+    return mix(lit, horizon, max(f, smoothstep(-0.02, 0.0, dir.y)));
 }
 
 fn amb_hue(c: vec3<f32>, tgt: f32) -> vec3<f32> {
@@ -148,26 +191,24 @@ fn hemi_ambient(n: vec3<f32>) -> vec3<f32> {
 }
 
 fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
-    let density = g.fog_color.w;
-    if (density <= 0.0) {
-        return col;
-    }
     let cam = g.cam_pos.xyz;
     let delta = world - cam;
     let dist = length(delta);
     let dir = delta / max(dist, 0.0001);
-    let d = max(dist - g.fog.x, 0.0);
-    let falloff = max(g.fog.y, 0.0001);
-    let base_h = select(0.0, g.fog.z, g.fog.w > 0.5);
-    let h0 = cam.y - base_h;
-    let dy = delta.y * (d / max(dist, 0.0001));
-    var hf = exp(-falloff * h0);
-    if (abs(dy) > 0.01) {
-        hf = hf * (1.0 - exp(-falloff * dy)) / (falloff * dy);
+    return mix(col, fog_tint(dir), fog_factor(cam, dir, dist));
+}
+
+fn surface_variation(world: vec3<f32>, flags: f32) -> vec3<f32> {
+    if (has_flag(flags, 64u) || has_flag(flags, 4u)) {
+        return vec3<f32>(1.0);
     }
-    let amount = density * d * clamp(hf, 0.0, 4.0);
-    let f = 1.0 - exp(-amount);
-    return mix(col, fog_tint(dir), clamp(f, 0.0, 1.0));
+    let q = world.xz + vec2<f32>(world.y * 0.7, -world.y * 0.5);
+    let m1 = vnoise(q * 0.04 + vec2<f32>(17.0, 3.0));
+    let m2 = vnoise(q * 0.15 - vec2<f32>(5.0, 11.0));
+    let value = 1.0 + (m1 - 0.5) * 0.42 + (m2 - 0.5) * 0.2;
+    let hue = (vnoise(q * 0.055 + vec2<f32>(41.0, 7.0)) - 0.5) * 0.36;
+    let grain = (vnoise(q * 3.3) - 0.5) * 0.07 + (vnoise(q * 11.0 + 3.7) - 0.5) * 0.05;
+    return vec3<f32>(1.0 + hue, 1.0 + hue * 0.2, 1.0 - hue * 0.9) * (value + grain);
 }
 
 fn wind_offset(world_origin: vec3<f32>, local_pos: vec3<f32>, scale_y: f32, t: f32) -> vec3<f32> {
