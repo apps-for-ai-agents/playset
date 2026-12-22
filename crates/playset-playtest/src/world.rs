@@ -13,6 +13,8 @@ pub const INTERACT: &[&str] = &["interact", "npc", "switch", "lever", "chest", "
 pub const SPOT: &[&str] = &["spot", "build", "slot", "buildspot", "tower_spot", "pad"];
 pub const TARGET: &[&str] = &["target", "clickable", "balloon"];
 
+pub const MESH_ONLY: &[&str] = &["track_wall"];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Genre {
     Platformer,
@@ -236,7 +238,7 @@ impl World {
         let statics: Vec<(Vec3, Vec3, u32)> = obs
             .entities
             .iter()
-            .filter(|e| e.body == Body::Static && !e.has_any(PICKUP) && !e.has_any(GOAL) && !e.has_any(CHECKPOINT))
+            .filter(|e| e.body == Body::Static && !e.has_any(PICKUP) && !e.has_any(GOAL) && !e.has_any(CHECKPOINT) && !MESH_ONLY.contains(&e.prefab.as_str()))
             .map(|e| (e.pos - e.half, e.pos + e.half, e.id))
             .collect();
         let mut lo = Vec3::splat(f32::MAX);

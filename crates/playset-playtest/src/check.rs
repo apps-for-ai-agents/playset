@@ -247,7 +247,7 @@ pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
     let mut out = Vec::new();
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
     let movers: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| solid(e)).collect();
-    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0).collect();
+    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::MESH_ONLY.contains(&e.prefab.as_str())).collect();
     let mut n = 0;
     for (i, a) in movers.iter().enumerate() {
         for b in movers.iter().skip(i + 1) {
@@ -328,7 +328,7 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
                 .fix("g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
         );
     }
-    let calls_win = loader.source().map(|s| s.contains(".win(")).unwrap_or(true);
+    let calls_win = loader.source().map(|s| s.contains(".win(") || s.contains(".laps(")).unwrap_or(true);
     if world.goals.is_empty() && !calls_win {
         findings.push(Finding::warning("no_goal", "no way to win: nothing is tagged `goal` and the script never calls g.win").fix("tag the finish `goal` and call g.win on touch, or call g.win at a score"));
     }
