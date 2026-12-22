@@ -112,7 +112,8 @@ fn shade(albedo_in: vec3<f32>, n_in: vec3<f32>, world: vec3<f32>, mat: vec4<f32>
         let range = lt.pos_range.w;
         let q = dist / range;
         let win = clamp(1.0 - q * q * q * q, 0.0, 1.0);
-        let att = win * win / (dist2 + 1.0);
+        let reach = max(range * 0.2, 1.0);
+        let att = win * win / (dist2 / (reach * reach) + 1.0);
         let ll = dl / dist;
         let pndl = max(dot(n, ll), 0.0);
         let ph = normalize(v + ll);

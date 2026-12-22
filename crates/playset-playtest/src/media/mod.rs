@@ -13,7 +13,7 @@ pub use image::Image;
 pub use mp4::{ffmpeg_available, Mp4Writer};
 pub use png::{decode_png, encode_png};
 pub use quant::{quantize, Palette};
-pub use stats::{diff_bbox, diff_fraction, frame_stats, FrameStats};
+pub use stats::{diff_bbox, diff_fraction, frame_stats, patch_median, FrameStats};
 pub use wav::encode_wav;
 
 const SHEET_BG: [u8; 4] = [20, 22, 28, 255];

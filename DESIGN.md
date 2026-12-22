@@ -1004,6 +1004,13 @@ Frame, in order (`render(&Frame)`):
    fade colour, sRGB encode when the target is not an sRGB format, blue-noise dither.
 8. HUD on top of the final image (see below).
 
+Point lights fade as `window(d / range)^2 / (1 + (d / reach)^2)` with `reach = max(range / 5, 1)`,
+so the stated range is the distance a torch or lamp really lights (lights with range 5 or less are
+unchanged). A `dungeon_floor` shrunk with `size` also shrinks in height; on the flat ground plane
+the core lifts it so its top stays 4 cm above the ground instead of disappearing under it. `check`
+warns `playfield_dark` when the median brightness of the ground 1.2 to 3.6 m around the player is
+below 0.07 in a game camera that looks down.
+
 Shading (`mesh.wgsl`). Stylized PBR: wrapped Lambert so shadow terminators stay soft, GGX
 specular from `Vertex.mat` (roughness, metallic), optional toon ramp (`env.toon`). Ambient is a
 hemisphere from the sky colours with a cool tint: the up-facing part leans to the zenith colour,

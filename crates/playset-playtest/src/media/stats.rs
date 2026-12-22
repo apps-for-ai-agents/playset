@@ -92,6 +92,33 @@ pub fn frame_stats(img: &Image) -> FrameStats {
     }
 }
 
+pub fn patch_median(img: &Image, points: &[(f32, f32)]) -> Option<f32> {
+    let (w, h) = (img.w as i64, img.h as i64);
+    let mut v: Vec<f32> = Vec::new();
+    for &(fx, fy) in points {
+        if !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy) {
+            continue;
+        }
+        let (cx, cy) = ((fx * w as f32) as i64, (fy * h as f32) as i64);
+        let (mut sum, mut n) = (0.0, 0u32);
+        for y in (cy - 2).max(0)..(cy + 3).min(h) {
+            for x in (cx - 2).max(0)..(cx + 3).min(w) {
+                let i = ((y * w + x) * 4) as usize;
+                sum += luma(&img.rgba[i..i + 3]);
+                n += 1;
+            }
+        }
+        if n > 0 {
+            v.push(sum / n as f32);
+        }
+    }
+    if v.len() < 12 {
+        return None;
+    }
+    v.sort_by(f32::total_cmp);
+    Some(v[v.len() / 2])
+}
+
 fn differs(a: &[u8], b: &[u8], t: u8) -> bool {
     a[0].abs_diff(b[0]) > t || a[1].abs_diff(b[1]) > t || a[2].abs_diff(b[2]) > t
 }
