@@ -116,8 +116,8 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.5, 13.0, 45.0),
-        (RigKind::TopDown, _) => (7.0, 10.0, 45.0),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.0, 11.5, 45.0),
+        (RigKind::TopDown, _) => (7.0, 9.0, 45.0),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }
@@ -294,6 +294,9 @@ impl Core {
         } else {
             rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
             rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, kl) };
+            if rig.kind == RigKind::TopDown {
+                rig.eye = rig.look + (eye_goal - look_goal);
+            }
             if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && tgt.is_some() && grounded {
                 rig.eye.y = rig.eye.y.max(tpos.y + 0.6);
             }
@@ -334,7 +337,7 @@ impl Core {
         let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
         rig.kick = if boosting { (rig.kick + dt / 0.15).min(1.0) } else { (rig.kick - dt / 0.5).max(0.0) };
         rig.fov_cur = if snap { fov } else { rig.fov_cur + (fov - rig.fov_cur) * damp(3.0, dt) };
-        if rig.kind != RigKind::Follow && rig.kind != RigKind::Chase && rig.kind != RigKind::Orbit {
+        if matches!(rig.kind, RigKind::Side | RigKind::Fixed) {
             let d = rig.look - rig.eye;
             if Vec3::new(d.x, 0.0, d.z).length() > 0.1 {
                 rig.yaw = d.x.atan2(d.z);

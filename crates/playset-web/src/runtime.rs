@@ -199,7 +199,7 @@ impl Runtime {
             Some(CtrlKind::Marble) => &[("kind", "marble"), ("move", "roll"), ("jump", "jump")],
             Some(CtrlKind::TwinStick) => &[("kind", "twinstick"), ("move", "move"), ("fire", "shoot"), ("alt", "dash")],
             Some(CtrlKind::TopDown) => &[("kind", "topdown"), ("move", "move"), ("action", "use")],
-            Some(CtrlKind::Flyer) => &[("kind", "flyer"), ("move", "steer"), ("jump", "climb"), ("alt", "boost")],
+            Some(CtrlKind::Flyer) => &[("kind", "flyer"), ("move", "steer and climb"), ("jump", "boost"), ("alt", "slow")],
             None => return String::new(),
         };
         let m: serde_json::Map<String, serde_json::Value> = pairs.iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(*v))).collect();
