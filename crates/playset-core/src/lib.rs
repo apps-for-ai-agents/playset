@@ -147,7 +147,7 @@ pub fn env_preset(name: &str) -> Option<Environment> {
     match name {
         "golden" | "golden_hour" | "goldenhour" | "afternoon" => {
             let base = playset_scene::presets::environment("day")?;
-            let d = Vec3::new(-0.62, -0.34, -0.48).normalize();
+            let d = Vec3::new(-0.551, -0.276, -0.787).normalize();
             Some(Environment {
                 sky_zenith: hex_lin(0x4a7fc8),
                 sky_horizon: hex_lin(0xf4d3a6),
@@ -167,19 +167,56 @@ pub fn env_preset(name: &str) -> Option<Environment> {
         }
         "day" | "noon" | "morning" => {
             let base = playset_scene::presets::environment("day")?;
-            let d = Vec3::new(-0.5, -0.62, -0.6).normalize();
+            let d = Vec3::new(-0.467, -0.358, -0.809).normalize();
             Some(Environment {
-                sky_zenith: hex_lin(0x3f7fd0),
-                sky_horizon: hex_lin(0xcfe6f2),
+                sky_zenith: hex_lin(0x3a78d0),
+                sky_horizon: hex_lin(0xf3e1bd),
                 ground: hex_lin(0x6b8a45),
                 sun_dir: [d.x, d.y, d.z],
-                sun_color: hex_lin(0xffe7c4),
-                sun_intensity: 3.5,
+                sun_color: hex_lin(0xffdcae),
+                sun_intensity: 3.7,
                 ambient: 0.5,
-                fog_color: hex_lin(0xd4e4ec),
+                fog_color: hex_lin(0xe8dcc8),
                 saturation: 1.02,
                 contrast: 1.08,
                 shadow_distance: 90.0,
+                ..base
+            })
+        }
+        "overcast" | "cloudy" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(-0.415, -0.559, -0.718).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x6f94c4),
+                sky_horizon: hex_lin(0xe2e1da),
+                ground: hex_lin(0x6b8a45),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xfff0dc),
+                sun_intensity: 2.5,
+                ambient: 0.72,
+                fog_color: hex_lin(0xdcdfdc),
+                fog_density: 0.008,
+                clouds: 0.85,
+                contrast: 1.06,
+                ..base
+            })
+        }
+        "dawn" | "sunrise" => {
+            let base = playset_scene::presets::environment("day")?;
+            let d = Vec3::new(0.621, -0.259, -0.740).normalize();
+            Some(Environment {
+                sky_zenith: hex_lin(0x5a77c6),
+                sky_horizon: hex_lin(0xf7c8ae),
+                ground: hex_lin(0x6b8448),
+                sun_dir: [d.x, d.y, d.z],
+                sun_color: hex_lin(0xffc79c),
+                sun_intensity: 3.5,
+                ambient: 0.5,
+                fog_color: hex_lin(0xf0d0c0),
+                fog_density: 0.0045,
+                bloom: 0.34,
+                contrast: 1.08,
+                shadow_distance: 110.0,
                 ..base
             })
         }

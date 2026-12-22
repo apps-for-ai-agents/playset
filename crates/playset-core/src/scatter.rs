@@ -385,7 +385,7 @@ impl Core {
             hi = Vec2::splat(10.0);
         }
         if self.ground.is_none() {
-            let base = if low_y == f32::MAX { -10.0 } else { low_y - 9.0 };
+            let base = if low_y == f32::MAX { -12.0 } else { low_y - 11.0 };
             let mut rng = crate::rng::Rng::new(self.seed ^ 0xc10d);
             let (a, b) = (lo - Vec2::splat(90.0), hi + Vec2::splat(90.0));
             let mut n = 0;
