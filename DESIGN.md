@@ -1430,6 +1430,15 @@ less than 0.8 s ahead, or shorten the gap.
 - Twin-stick: moves by weighted repulsion from enemies and walls (kiting) and attraction to
   pickups when nothing is close, aims at the nearest enemy with lead, fires when the aim error is
   small.
+- Top-down grid: the body is the controller capsule (the smaller half extent, times 1.2), not the
+  visual box, which a held sword made 1.7 m wide. Flat statics block the cells whose centre is
+  inside their inflated box; other statics (pillars, braziers, doors) are tested against their real
+  collider at body height, not against slabs under their tops. A blocker that is destroyed or
+  moved in the current frame stops blocking, targets the player cannot walk up to are not chosen,
+  a path to a solid ends at the nearest cell on the player's side, and with the goal cut off the
+  bot goes to the interactable nearest to it (the locked door), after three presses leaning into
+  it for a moment. Picking something up makes it try every interactable again. dungeon-key:
+  0/0/0 to 8/8/8 (seeds 1-8), runs stuck on walls 24 of 28 to 0. Twin-stick keeps the old grid.
 - Top-down interact: grid A* over the obstacle footprint to each interactable (tags `interact`,
   `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
   With a `weapon` (the observation carries the player's weapon: kind, reach, arc, cooldown and

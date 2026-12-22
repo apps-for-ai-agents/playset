@@ -216,6 +216,7 @@ pub struct Tile {
 pub const WALKABLE_NY: f32 = 0.57;
 
 const RELIEF_CELLS: usize = 128;
+const BODY_MARGIN: f32 = 1.2;
 
 fn relief_of(sim: &dyn Sim, obs: &Obs) -> Vec<Tile> {
     let mut out = Vec::new();
@@ -576,9 +577,19 @@ impl World {
         let walk_flat: Vec<(Vec3, Vec3, u32)> = flat.iter().copied().filter(|s| (s.1.x - s.0.x).min(s.1.z - s.0.z) >= support).collect();
         let walk_tiles: Vec<Tile> = tiles.iter().cloned().filter(|t| t.width >= support).collect();
         let nav = Nav::build(&walk_flat, &walk_tiles, &round, caps.as_ref(), player_half);
+        let walker = genre == Genre::TopDown;
         let mut solids = flat.clone();
-        solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
-        let grid = Grid::build(&solids, (lo, hi), player_half, floor_y);
+        let body = player_half.x.min(player_half.z) * BODY_MARGIN;
+        let body_half = if walker { Vec3::new(body, player_half.y, body) } else { player_half };
+        if !walker {
+            solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
+        }
+        let mut grid = Grid::build(&solids, (lo, hi), body_half, floor_y, walker);
+        if walker {
+            for s in statics.iter().filter(|s| nonflat.contains(&s.2)) {
+                grid.block_solid(s.0, s.1, s.2, body_half, floor_y, &|c, h| sim.static_overlap(c, h));
+            }
+        }
         World {
             genre,
             caps,

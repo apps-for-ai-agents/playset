@@ -84,6 +84,15 @@ fn flyer_reaches_goal_past_obstacles() {
 }
 
 #[test]
+fn locked_door_is_beatable_without_wall_pushing() {
+    let r = run("locked_door.js");
+    assert_eq!(r.bot, "topdown", "{}", r.to_text());
+    assert!(!has(&r, "stuck"), "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}
+
+#[test]
 fn coin_too_high_is_reported() {
     let r = run("coin_too_high.js");
     assert!(has(&r, "unreachable") || has(&r, "never_taken"), "{}", r.to_text());
