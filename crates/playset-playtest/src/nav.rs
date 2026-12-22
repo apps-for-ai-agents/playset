@@ -403,12 +403,18 @@ impl Nav {
 
     pub fn surface_at(&self, feet: Vec3) -> Option<usize> {
         let p = Vec2::new(feet.x, feet.z);
-        let mut best: Option<(usize, f32)> = None;
+        let mut best: Option<(usize, f32, f32)> = None;
         for (i, s) in self.surfaces.iter().enumerate() {
             if s.mover.is_none() && s.contains(p, 0.45) && s.top <= feet.y + 0.35 && s.top >= feet.y - 1.5 {
-                let d = feet.y - s.top;
-                if best.is_none_or(|(_, bd)| d.abs() < bd) {
-                    best = Some((i, d.abs()));
+                let d = (feet.y - s.top).abs();
+                let off = s.dist_xz(p);
+                let better = match best {
+                    None => true,
+                    Some((_, bd, bo)) if (d - bd).abs() < 0.05 => off < bo,
+                    Some((_, bd, _)) => d < bd,
+                };
+                if better {
+                    best = Some((i, d, off));
                 }
             }
         }

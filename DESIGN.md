@@ -1356,6 +1356,13 @@ less than 0.8 s ahead, or shorten the gap.
   reach went from 0/8 to 8/8 at every skill; a 3 s ferry over a 14 m gap is 7/8/8.
   The obstacle grid uses the same tiles. Bodies count only after the first step in the physics
   query pipeline, so sampling uses the pending-aware filtered ray cast.
+  The surface a bot stands on is any surface within 0.45 m sideways whose top is between 0.35 m
+  above and 1.5 m below the feet; the closest top wins, and tops within 0.05 m of each other go to
+  the one nearest sideways (zero when the feet are over it). Without that tie-break a sampled
+  top of 0.6 m tiles answered the first tile in the list, behind the feet, and the bot walked
+  back to the end of its last walk edge and forward again at the rim of a floating island (lead's
+  two islands, radius 4 and 3, 1.9 m apart and 0.8 m up: good and expert 0/4, now 8/8 at every
+  skill in `island_hop.js`). sky-marble and sky-kicker went from 7/7/8 to 8/8/8 with it.
 - Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come
   from the player's measured capabilities (jump height, run speed, gravity): a link exists when the
   height difference is under the jump height and the horizontal gap is under the ballistic reach
