@@ -245,6 +245,18 @@ onto static bodies and climbing at most 0.6 m per step. It used to snap onto the
 next to it, which moved the kinematic body up by a capsule height in one step and launched the
 player at over 100 m/s.
 
+**Marble feel.** On the ground the marble controller adds three impulses to the rolling torque:
+grip (14 m/s²) removes sideways velocity relative to the input direction while the input points
+forward of the motion, so turns bite; counter-brake (20 m/s², above 2 m/s) pushes against motion
+when the input opposes it; overspeed drag removes 3 per second of the speed above `max_speed`, so
+slopes stop accelerating the marble. In the air, steering rotates the velocity toward the input
+at up to 3 m/s². When a contact on the side opposes the input (a rail or a wall), grip and
+counter-brake are skipped, the drive torque drops by up to 85% so the marble does not climb the
+wall by spin, and a slide impulse along the wall replaces them. The follow camera on a marble
+turns behind the motion at 2.4 times the usual rate and looks up to 6 m ahead along the
+velocity. Measured with `playset playtest`: sky-marble novice 6/8 (11/16), expert 8/8 (16/16);
+the marble starter novice 7/8, expert 8/8.
+
 **Touch.** Touches are pairs where one side moves (controller, AI, dynamic or kinematic body,
 projectile) and the other is anything with a body that is a sensor or carries a tag; scenery
 (track, walls, terrain, scatter decor) is excluded. Physics contact starts and stops are merged

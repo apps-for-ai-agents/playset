@@ -210,6 +210,7 @@ impl Core {
             None => (rig.point, Vec3::ZERO, 0.0, true, 0.5),
         };
         let speed = Vec3::new(tvel.x, 0.0, tvel.z).length();
+        let rolling = tgt.is_some_and(|e| e.ctrl == Some(CtrlKind::Marble));
         let snap = !rig.init;
         let k = if snap { 1.0 } else { damp(rig.smooth, dt) };
         let mut fov = rig.fov;
@@ -221,7 +222,7 @@ impl Core {
                     let fwd = Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                     let along = Vec3::new(vdir.x, 0.0, vdir.z).normalize_or_zero().dot(fwd);
                     if along > -0.35 {
-                        let rate = 1.1 * (speed / 7.0).clamp(0.0, 1.0) * (1.0 - along.max(0.0) * 0.3);
+                        let rate = if rolling { 2.4 } else { 1.1 } * (speed / 7.0).clamp(0.0, 1.0) * (1.0 - along.max(0.0) * 0.3);
                         rig.yaw += wrap(heading - rig.yaw) * damp(rate, dt);
                     }
                 }
@@ -234,8 +235,8 @@ impl Core {
                         rig.ground_y += (tpos.y - rig.ground_y) * damp(3.0, dt);
                     }
                 }
-                let ahead_goal = Vec3::new(tvel.x, 0.0, tvel.z) * rig.look_ahead;
-                let ahead_goal = ahead_goal.clamp_length_max(3.5);
+                let ahead_goal = Vec3::new(tvel.x, 0.0, tvel.z) * if rolling { rig.look_ahead.max(0.5) } else { rig.look_ahead };
+                let ahead_goal = ahead_goal.clamp_length_max(if rolling { 6.0 } else { 3.5 });
                 rig.ahead = if snap { ahead_goal } else { rig.ahead.lerp(ahead_goal, damp(2.5, dt)) };
                 let base = Vec3::new(tpos.x, rig.ground_y.max(tpos.y - 4.0), tpos.z);
                 let look = base + Vec3::Y * (theight * 0.9 + 0.4) + rig.ahead;

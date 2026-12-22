@@ -93,6 +93,12 @@ impl Marble {
             }
         };
         let vh = horizontal(v);
+        let wall_n = if d.length() > 0.01 {
+            let dn = d.normalize();
+            w.wall_contacts(id).iter().map(|(p, _)| (center - *p).normalize_or_zero()).filter(|n| n.y < 0.6 && n.dot(dn) < -0.05).map(|n| horizontal(n).normalize_or_zero()).find(|n| n.length() > 0.5)
+        } else {
+            None
+        };
         let Some(rb) = w.rw.bodies.get_mut(handle) else { return };
         if d.length() > 0.01 {
             let spin = gv(rb.angvel()).cross(self.ground_normal * r).dot(d.normalize());
@@ -102,19 +108,48 @@ impl Marble {
                 let n = self.ground_normal;
                 let dir = (d - n * d.dot(n)).normalize_or_zero() * d.length();
                 let i_eff = 1.4 * m * r * r;
-                let tau = n.cross(dir) * (self.t.roll_accel * room * i_eff / r);
+                let into_wall = wall_n.map(|wn| (-wn.dot(d.normalize())).max(0.0)).unwrap_or(0.0);
+                let tau = n.cross(dir) * (self.t.roll_accel * room * (1.0 - 0.85 * into_wall) * i_eff / r);
                 rb.apply_torque_impulse(rv(tau * dt), true);
-                let side = vh - d.normalize() * along;
-                if side.length() > 0.1 && along > -0.5 {
-                    rb.apply_impulse(rv(-side.normalize() * side.length().min(self.t.roll_accel * 0.25 * dt) * m), true);
+                let dn = d.normalize();
+                let fwd = vh.dot(dn);
+                if let Some(wn) = wall_n {
+                    let along_wall = dn - wn * dn.dot(wn);
+                    if along_wall.length() > 0.05 {
+                        rb.apply_impulse(rv(along_wall.normalize() * self.t.grip * 0.5 * d.length() * dt * m), true);
+                    }
+                } else {
+                    let side = vh - dn * fwd;
+                    if side.length() > 0.05 && fwd > -0.5 {
+                        rb.apply_impulse(rv(-side.normalize() * side.length().min(self.t.grip * d.length() * dt) * m), true);
+                    }
+                    if fwd < -0.2 && vh.length() > 2.0 {
+                        rb.apply_impulse(rv(dn * (-fwd).min(self.t.counter_brake * d.length() * dt) * m), true);
+                    }
                 }
             } else {
                 rb.apply_impulse(rv(d * self.t.air_accel * room * m * dt), true);
+                let dn = d.normalize();
+                let sp = vh.length();
+                if sp > 0.3 && vh.dot(dn) > 0.2 * sp {
+                    let vn = vh / sp;
+                    let perp = dn - vn * dn.dot(vn);
+                    if perp.length() > 0.01 {
+                        rb.apply_impulse(rv(perp.normalize() * (perp.length() * sp).min(self.t.air_grip * d.length() * dt) * m), true);
+                    }
+                }
             }
         } else if self.t.brake > 0.0 && self.grounded {
             let s = vh.length();
             if s > 0.01 {
                 rb.apply_impulse(rv(-vh / s * (self.t.brake * dt).min(s) * m), true);
+            }
+        }
+        if self.grounded && self.t.overspeed_drag > 0.0 {
+            let s = v.length();
+            if s > self.t.max_speed {
+                let excess = s - self.t.max_speed;
+                rb.apply_impulse(rv(-v / s * (excess * self.t.overspeed_drag * dt).min(excess) * m), true);
             }
         }
         if self.buffer > 0.0 && (self.grounded || self.coyote > 0.0) && self.t.jump_height > 0.0 {
