@@ -42,11 +42,13 @@ struct P {
     bounce: f32,
     wobble: f32,
     seed: f32,
+    drift: Vec3,
 }
 
 impl Default for P {
     fn default() -> Self {
         P {
+            drift: Vec3::ZERO,
             pos: Vec3::ZERO,
             vel: Vec3::ZERO,
             age: 0.0,
@@ -88,7 +90,11 @@ pub struct Fx {
     next_id: u32,
     pub max_particles: usize,
     pub wind: Vec3,
+    pub carry: Vec3,
 }
+
+const LINES_TAN: f32 = 0.65;
+const LINES_ASPECT: f32 = 16.0 / 9.0;
 
 const PRESETS: &[&str] = &[
     "explosion", "dust", "sparkle", "smoke", "confetti", "splash", "fire", "embers", "magic", "hit", "coin_burst", "trail", "skid",
@@ -148,6 +154,7 @@ impl Fx {
             next_id: 1,
             max_particles: 6000,
             wind: Vec3::new(0.6, 0.0, 0.3),
+            carry: Vec3::ZERO,
         }
     }
 
@@ -816,16 +823,21 @@ impl Fx {
                 let f = dir.unwrap_or(Vec3::NEG_Z).normalize_or(Vec3::NEG_Z);
                 let side = f.cross(Vec3::Y).normalize_or(Vec3::X);
                 let up = side.cross(f).normalize_or(Vec3::Y);
+                let horizon = -f.y / Vec3::new(f.x, 0.0, f.z).length().max(0.2) / LINES_TAN;
+                let top = (horizon - 0.25).min(-0.12);
                 for _ in 0..n.max(1) {
-                    let a = self.range(0.0, std::f32::consts::TAU);
-                    let r = self.range(2.6, 5.0) * sc;
-                    let off = (side * a.cos() + up * a.sin() * 0.7) * r + f * self.range(8.0, 16.0);
+                    let hand = if self.rnd() < 0.5 { -1.0 } else { 1.0 };
+                    let x = hand * self.range(0.68, 1.05) * LINES_ASPECT;
+                    let y = self.range(top - 0.28, top);
+                    let depth = self.range(2.2, 3.8);
+                    let off = (side * x + up * y) * (depth * LINES_TAN) + f * depth;
                     self.push(P {
-                        pos: pos + off,
-                        vel: -f * self.range(38.0, 52.0),
+                        pos: pos + off * sc,
+                        vel: -f * self.range(9.0, 13.0),
+                        drift: self.carry,
                         life: self.range(0.2, 0.3),
-                        size0: 0.022,
-                        size1: 0.022,
+                        size0: 0.012,
+                        size1: 0.012,
                         c0: rgba(c, 0.5),
                         c1: rgba(c, 0.0),
                         em0: 0.8,
@@ -1000,7 +1012,7 @@ impl Fx {
                 let t = p.age * 2.3 + p.seed;
                 p.vel += Vec3::new(t.sin(), 0.0, (t * 1.3).cos()) * p.wobble * dt + wind * p.wobble * 0.3 * dt;
             }
-            p.pos += p.vel * dt;
+            p.pos += (p.vel + p.drift) * dt;
             p.rot += p.spin * dt;
             if let Some(f) = p.floor {
                 let half = p.size0 * 0.5;
@@ -1084,6 +1096,29 @@ mod tests {
         fx.particles(&mut out);
         assert!(!out.is_empty());
         assert!(out.iter().all(|p| p.size.is_finite() && p.color.iter().all(|c| c.is_finite())));
+    }
+
+    #[test]
+    fn speed_lines_stay_below_the_horizon_and_out_of_the_middle() {
+        let mut fx = Fx::new(3);
+        let f = Vec3::new(0.0, -0.1, 1.0).normalize();
+        let right = f.cross(Vec3::Y).normalize();
+        let up = right.cross(f);
+        for _ in 0..50 {
+            fx.emit("speed_lines", Vec3::ZERO, &EmitOpts { dir: Some(f), ..Default::default() });
+        }
+        let mut out = Vec::new();
+        fx.particles(&mut out);
+        assert!(!out.is_empty());
+        for p in &out {
+            let pos = Vec3::from(p.pos);
+            let half = p.size + Vec3::from(p.vel).length() * 0.045;
+            for end in [pos, pos + f * half] {
+                let z = end.dot(f) * LINES_TAN;
+                assert!(end.y < 0.0 && end.dot(up) < 0.0, "above the horizon: {end}");
+                assert!((end.dot(right) / z / LINES_ASPECT).abs() > 0.45, "in the middle: {end}");
+            }
+        }
     }
 
     #[test]

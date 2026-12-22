@@ -365,10 +365,11 @@ impl Core {
                 self.fx.emit("exhaust", pos - fwd * 1.0 + Vec3::Y * 0.35 + right * 0.16, &opts);
             }
             if player && (st.speed.abs() > top * 0.85 || st.boost > 0.05) {
-                let cam = &self.cam;
-                let cf = (cam.look - cam.eye).normalize_or(fwd);
+                let (eye, look) = (self.cam.out_eye, self.cam.out_look);
+                let cf = (look - eye).normalize_or(fwd);
                 let opts = playset_fx::EmitOpts { color: None, scale: 1.0, count: None, dir: Some(cf) };
-                self.fx.emit("speed_lines", cam.eye, &opts);
+                self.fx.carry = fwd * st.speed;
+                self.fx.emit("speed_lines", eye, &opts);
             }
             let prev_boost = self.store.get(id).map(|e| e.prev_boost).unwrap_or(0.0);
             if st.boost > 0.05 && prev_boost <= 0.05 {

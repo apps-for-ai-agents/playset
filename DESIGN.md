@@ -1066,6 +1066,10 @@ tier), `boost_flame` (exhaust flame, `dir` = backwards), `speed_lines` (emit at 
 Continuous presets run as emitters (`start`, `move_emitter`, `stop`) or spawn a step's worth per
 `emit`. Streak particles are stretched along their world velocity and widened across the view
 direction, so streaks flying at the camera read as radial lines.
+`speed_lines` places each streak 2.2 to 3.8 m ahead in the lower side edges of the view, under
+the horizon worked out from the camera pitch, so none crosses the sky or the middle of the screen.
+`Fx::carry` (set by the race code to the kart velocity) moves them along with the kart without
+changing their stretch.
 
 Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
 the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.
