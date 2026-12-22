@@ -68,8 +68,9 @@ impl Core {
 
     pub fn drive_players(&mut self) {
         let ids: Vec<(EntityId, CtrlKind)> = self.store.iter().filter(|e| e.ctrl.is_some() && e.ai.is_none() && !e.dead && e.body_id.is_some()).map(|e| (e.id, e.ctrl.unwrap())).collect();
-        let m = self.move2();
-        let jump_edge = self.input.jump && !self.prev_input.jump;
+        let frozen = !self.race_running();
+        let m = if frozen { glam::Vec2::ZERO } else { self.move2() };
+        let jump_edge = self.input.jump && !self.prev_input.jump && !frozen;
         for (id, kind) in ids {
             let (body, pos, fwd) = {
                 let e = self.store.get(id).unwrap();
@@ -78,10 +79,10 @@ impl Core {
             let input = match kind {
                 CtrlKind::Kart => {
                     let mut throttle = m.y;
-                    if self.input.fire && throttle.abs() < 0.1 {
+                    if self.input.fire && throttle.abs() < 0.1 && !frozen {
                         throttle = 1.0;
                     }
-                    let mut c = kart_input(m.x, throttle, self.input.alt);
+                    let mut c = kart_input(m.x, throttle, self.input.alt && !frozen);
                     c.jump = jump_edge;
                     c.jump_held = self.input.jump;
                     c

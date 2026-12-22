@@ -115,7 +115,95 @@ Pieces the API must cover, all with defaults that already look and feel good:
 ## Areas
 
 ### Spine: core, script, native player
-(owner writes)
+
+**Shape.** `playset-core` owns the game state (`Core`); it has no JS in it. `playset-script` runs
+`game.js` in QuickJS and talks to `Core` only through the op table. The web host does the same
+through wasm-bindgen. `crates/playset/src/run.rs` is the native player. Modules of `playset-core`:
+`world` (generational entity store: 20-bit index + 12-bit generation, FIFO reuse after 64 frees so
+stale ids fail loudly), `spawn` (prefabs, primitives, composite models, bodies, controllers),
+`control` (Input to controller intents), `ai`, `events` (touches, damage, death, tag rules),
+`tween`, `juice`, `camera`, `hud`, `frame`, `track`, `scatter`, `ops`, `val`, `rng`.
+
+**Step order** (one call of `__ps_tick` = one fixed 1/60 s step). The host sets `Input`, then the
+prelude calls op `begin`: title/end card handling, hitstop, slow motion, timers, key and click
+edges; `begin` returns the queued events as flat 4-tuples `[handler, a, b, x]` that the prelude
+dispatches to JS callbacks; then JS tweens and `g.onUpdate` callbacks run; then op `end`: player
+controllers from input, AI, projectiles, physics step, pose sync, lifetimes, touch enter/leave
+diff, tweens, laps, falls and respawn, particles, juice, squash springs, HUD popups, status,
+camera rig. Events found in `end` are delivered at the next `begin`, so a handler never runs in
+the middle of physics and there is no ordering trap between spawn and callbacks.
+
+**Op table.** `playset_core::ops::OPS` is a static list of `(name, fn(&mut Core, &[Val]) ->
+Result<Val, String>)`. `Val` is the only boundary type (nil, bool, number, string, list, map) and
+converts to and from JSON, so the web host can pass JSON strings. Native binding: one QuickJS
+function `__ps(id, ...args)` plus the array `__ps_ops` of names. Web binding:
+`globalThis.__ops.<name>(...args)`. The prelude accepts either. Errors from ops are thrown as JS
+`Error`s, so the stack points at the line of `game.js` that made the call; the native host turns
+that into `ScriptError { file, line, column, source_line, hint }` with a did-you-mean hint. The
+list of ops is `g.names("ops")`.
+
+**Host contract.** (1) Create `Core::with_options`. (2) Define `__ps`/`__ps_ops` (or `__ops`),
+`__ps_host` and `__ps_file`. (3) Evaluate `crates/playset-script/js/prelude.js`, then the game
+file. (4) Per fixed step: `core.set_input(&input)`, call `__ps_tick()` (alias
+`__playsetTick(dt)`; the dt is ignored, core owns time). Do not call `begin_step`/`end_step` from
+Rust as well. (5) Render `core.frame()`; upload `take_new_meshes()` first. (6) Feed
+`take_audio()` to the mixer. (7) After a tick, if `core.restart_requested()`, build a new `Core`
+with `skip_title`, move `meshes` over and run the prelude and game again in a fresh context.
+Restart is a reload, so no game state leaks between runs. Native: the QuickJS interrupt handler
+stops a step after 2 s and loading after 5 s ("infinite loop?" hint); memory limit 512 MB;
+`Math.random` is replaced by a seeded generator.
+
+**Conventions shared with physics and assets.** Y up, metres, seconds, angles in degrees at the
+JS surface. Models face +Z; yaw = atan2(x, z); `e.forward` = rot * +Z. For controlled walkers,
+karts and movers the physics pose is the feet point, so `e.pos` of a player is where it stands;
+marble and flyer report their centre. Each entity keeps `pose_off` (entity origin to physics pose)
+so `e.pos = pose - rot * pose_off`. Prefab parts are drawn as `entity_model * local *
+prefab.pose(anim)[i]`; core integrates `anim.distance` from speed so walk cycles and wheels do not
+slide. Sockets: `light` places the prefab's point light, `muzzle` is where `e.shoot` spawns.
+
+**Defaults that make a game work with no handlers.** Tags carry rules: `player` gets health 3,
+lives 3, respawn at the last checkpoint; `pickup`/`coin` are collected on touch (+1 score or
+`value`, sparkle, sfx); `goal` wins (or asks to collect all pickups first with
+`rules({collectAll})`); `checkpoint` saves the respawn point; `hazard`/`enemy`/`bullet` damage the
+player with knockback, hit flash, hitstop and shake; jumping on an enemy kills it (stomp); falling
+below `killY` (lowest static -12) costs a life. A game handler for the same tag pair replaces the
+built-in rule, and `g.rules({...: false})` turns any of them off. Bodies default sensibly: a
+`control` makes a controller, an `ai` makes a kinematic mover, sensor tags make sensors, a shaped
+prefab without either is static, decorations (`g.scatter`, the world backdrop) have no body.
+
+**Forgiving inputs.** Vectors accept `[x, y, z]`, `[x, z]`, `{x, y, z}`, a number or an entity;
+colours accept the engine names, all CSS names, `#hex`, `0xRRGGBB` numbers and 0..1 or 0..255
+triples; rotations accept a yaw in degrees, `[pitch, yaw, roll]` or a quaternion. Every options
+object is checked and unknown keys fail with "unknown option 'colr'. Did you mean 'color'?". `g`,
+entities, `g.ui` and `g.camera` are guarded by a Proxy on the prototype chain, so `g.spwan` throws
+with a did-you-mean instead of being `undefined`.
+
+**Game API (Rust, for CLI, playtester and MCP).** `Game::load(src, seed)`, `load_path(path,
+&LoadOptions)`, `load_with(src, &LoadOptions)`, `load_path_lenient` (always returns a game; a
+load error shows in the error overlay and hot reload fixes it). `LoadOptions { seed, tunables,
+overrides, skip_title, file_name, step_budget_ms, load_budget_ms }`. Per step: `step(&Input) ->
+Result<(), ScriptError>` (errors are sticky until reload). Reads: `frame()`, `status()`,
+`observe()` (`Observation { status, player, camera_follow, camera_yaw, camera_mode, entities:
+Vec<EntityObs>, events }`, `EntityObs` has `pos` (origin), `center` and `half_extents` (world
+collider box), `vel`, `yaw`, `tags`, `body`, `controller`, `ai`, `grounded`, `health`, `line`),
+`entities(tag)`, `player()`, `controller_state()`, `events()`, `metrics()`, `tunables()`,
+`goal_text()`, `title()`, `warnings()`, `logs()`/`take_logs()`, `bot_hints()`, `has_bot()`,
+`bot_input()`, `track()`, `input_for_world_dir(dir)`, `set_viewport(w, h)` (pointer is
+normalised 0..1 from the top left), `take_new_meshes()`, `all_meshes()`, `take_audio()`,
+`restart()`, `reload(src)`, `reload_from_disk()`, `eval(js)`.
+
+**Scene filling.** `g.world({ground})` adds a ring of distant mountains and clouds
+(`backdrop: "hills" | "desert" | "snow" | false`). `g.scatter(names, {count, area | radius,
+avoid, clear, scale, seed, tag})` places visual-only props, snapped to the ground, away from
+bodies, AI, the player, the spawn point and the track unless `avoid` says otherwise; returns the
+entities (tag `decor`, left out of observations).
+
+**Native player.** `playset run game.js [--seed N] [--size WxH] [--title] [--mute] [--frames N
+--shot out.png]`: winit window, renderer on the window surface, fixed 60 Hz with an accumulator
+(at most 5 steps per frame), WASD/arrows move, Space jump, left mouse/J fire, E/F/right mouse
+action, Shift alt, Esc/P pause, mouse position is the pointer and aim; F12 saves a screenshot, F5
+reloads, the file is polled for changes every 0.4 s and hot-reloads. Audio goes to the device
+when built with the `audio-device` feature. No gamepad yet.
 
 ### Physics and controllers
 (owner writes)
