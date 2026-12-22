@@ -18,7 +18,7 @@ const PROFILES = {
 }
 
 function parseArgs(argv) {
-  const o = { pages: [], out: 'box-out/harness', seconds: 10, backends: ['webgpu', 'webgl2'], profile: process.platform === 'darwin' ? 'mac' : 'linux-vulkan', http: false, covers: null, playset: null, keys: true, width: 1280, height: 720, label: '', mobile: false }
+  const o = { pages: [], out: 'box-out/harness', seconds: 10, backends: ['webgpu', 'webgl2'], profile: process.platform === 'darwin' ? 'mac' : 'linux-vulkan', http: false, covers: null, playset: null, keys: true, width: 1280, height: 720, label: '', mobile: false, gamepad: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const v = () => argv[++i]
@@ -30,6 +30,7 @@ function parseArgs(argv) {
     else if (a === '--covers') o.covers = v()
     else if (a === '--playset') o.playset = v()
     else if (a === '--no-keys') o.keys = false
+    else if (a === '--gamepad') o.gamepad = true
     else if (a === '--size') { const [w, h] = v().split('x').map(Number); o.width = w; o.height = h }
     else if (a === '--label') o.label = v()
     else if (a === '--mobile') { o.mobile = true; o.width = 844; o.height = 390; o.keys = false }
@@ -68,13 +69,22 @@ async function runOne(browser, url, name, backend, o) {
       try { Object.defineProperty(navigator, 'gpu', { get: () => undefined, configurable: true }) } catch (e) {}
     })
   }
+  if (o.gamepad) {
+    await context.addInitScript(() => {
+      const pad = { id: 'Harness pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }
+      globalThis.__fakePad = pad
+      navigator.getGamepads = () => [pad, null, null, null]
+    })
+  }
   const page = await context.newPage()
+  const gameLog = []
   const consoleErrors = []
   const consoleWarnings = []
   const pageErrors = []
   page.on('console', (m) => {
     if (m.type() === 'error') consoleErrors.push(m.text())
     if (m.type() === 'warning') consoleWarnings.push(m.text())
+    if (m.type() === 'log' && m.text().startsWith('[game] ')) gameLog.push(m.text().slice(7))
   })
   page.on('pageerror', (e) => pageErrors.push(String(e && e.message || e)))
   const tag = (o.label ? o.label + '-' : '') + name + '-' + backend + (o.mobile ? '-mobile' : '')
@@ -106,6 +116,7 @@ async function runOne(browser, url, name, backend, o) {
     await page.waitForTimeout(500)
     const a = await page.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now() }))
     const t0 = Date.now()
+    const p0 = await playerPos(page)
     if (o.keys) {
       const plan = [[0, 'down', 'KeyW'], [1500, 'press', 'Space'], [3000, 'up', 'KeyW'], [3000, 'down', 'KeyD'], [5000, 'up', 'KeyD'], [6000, 'press', 'Space']]
       for (const [at, kind, key] of plan) {
@@ -115,6 +126,20 @@ async function runOne(browser, url, name, backend, o) {
         else if (kind === 'up') await page.keyboard.up(key)
         else await page.keyboard.press(key)
       }
+    }
+    const p1 = await playerPos(page)
+    if (p0 && p1) r.moved_keys = +dist(p0, p1).toFixed(2)
+    if (o.gamepad) {
+      const q0 = await playerPos(page)
+      await page.evaluate(() => { const p = globalThis.__fakePad; p.axes[1] = -1; p.buttons[7].value = 1; p.buttons[7].pressed = true; p.timestamp++ })
+      await page.waitForTimeout(600)
+      await page.evaluate(() => { const p = globalThis.__fakePad; p.buttons[0].pressed = true; p.buttons[0].value = 1; p.timestamp++ })
+      await page.waitForTimeout(150)
+      await page.evaluate(() => { const p = globalThis.__fakePad; p.buttons[0].pressed = false; p.buttons[0].value = 0; p.axes[0] = 0.8; p.timestamp++ })
+      await page.waitForTimeout(1250)
+      await page.evaluate(() => { const p = globalThis.__fakePad; p.axes = [0, 0, 0, 0]; p.buttons[7].value = 0; p.buttons[7].pressed = false; p.timestamp++ })
+      const q1 = await playerPos(page)
+      if (q0 && q1) r.moved_pad = +dist(q0, q1).toFixed(2)
     }
     const rest = o.seconds * 1000 - (Date.now() - t0)
     if (rest > 0) await page.waitForTimeout(rest)
@@ -136,11 +161,29 @@ async function runOne(browser, url, name, backend, o) {
   }
   const s1 = await page.evaluate(() => JSON.parse(JSON.stringify(globalThis.__playset || {})))
   r.game_errors = s1.errors || []
+  r.game_log = gameLog.slice(-6)
   r.console_errors = consoleErrors
   r.console_warnings = consoleWarnings.filter((w) => !/GPU stall due to ReadPixels|Automatic fallback to software WebGL/.test(w)).slice(0, 12)
   r.page_errors = pageErrors
   await context.close()
   return r
+}
+
+async function playerPos(page) {
+  return page.evaluate(() => {
+    try {
+      const p = globalThis.g && globalThis.g.player
+      if (!p) return null
+      const v = p.pos
+      return [+(v[0] ?? v.x), +(v[1] ?? v.y), +(v[2] ?? v.z)]
+    } catch (e) {
+      return null
+    }
+  })
+}
+
+function dist(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 }
 
 async function grabCanvas(page) {
@@ -233,7 +276,7 @@ async function main() {
       r.html_bytes = fs.statSync(p).size
       results.push(r)
       const errs = r.console_errors.length + r.page_errors.length
-      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs].join('  '))
+      console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-'), 'state ' + r.state, 'errors ' + errs, 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '')].join('  '))
       for (const e of r.game_errors) console.log('    game error: ' + e.kind + ': ' + e.message + (e.line ? ' (' + e.file + ':' + e.line + ':' + e.col + ')' : ''))
       for (const e of r.console_errors.slice(0, 5)) console.log('    console.error: ' + e.slice(0, 300))
       for (const e of r.page_errors.slice(0, 5)) console.log('    pageerror: ' + e.slice(0, 300))

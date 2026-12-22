@@ -32,7 +32,26 @@ fn js_err(msg: &str) -> JsValue {
 #[wasm_bindgen]
 impl Runtime {
     pub async fn create(canvas: web_sys::HtmlCanvasElement, prefer: String, seed: f64) -> Result<Runtime, JsValue> {
-        std::panic::set_hook(Box::new(|info| report_panic(&info.to_string())));
+        std::panic::set_hook(Box::new(|info| {
+            let msg = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic".to_string());
+            let at = info
+                .location()
+                .map(|l| {
+                    let file = l.file();
+                    let short = file.rsplit_once("/src/").map(|(head, tail)| {
+                        let krate = head.rsplit('/').next().unwrap_or(head);
+                        format!("{krate}/src/{tail}")
+                    });
+                    format!("{}:{}", short.unwrap_or_else(|| file.to_string()), l.line())
+                })
+                .unwrap_or_default();
+            report_panic(&format!("{msg}\n{at}"));
+        }));
         let mut opts = RenderOptions::default();
         opts.backends = Some(match prefer.as_str() {
             "webgl2" => wgpu::Backends::GL,
@@ -175,12 +194,12 @@ impl Runtime {
     pub fn controls(&self) -> String {
         let kind = self.core.player_id_any().and_then(|id| self.core.store.get(id)).and_then(|e| e.ctrl);
         let pairs: &[(&str, &str)] = match kind {
-            Some(CtrlKind::Platformer) => &[("move", "run"), ("jump", "jump")],
-            Some(CtrlKind::Kart) => &[("move", "drive"), ("alt", "drift"), ("jump", "hop")],
-            Some(CtrlKind::Marble) => &[("move", "roll"), ("jump", "jump")],
-            Some(CtrlKind::TwinStick) => &[("move", "move"), ("fire", "shoot"), ("alt", "dash")],
-            Some(CtrlKind::TopDown) => &[("move", "move"), ("action", "use")],
-            Some(CtrlKind::Flyer) => &[("move", "steer"), ("jump", "climb"), ("alt", "boost")],
+            Some(CtrlKind::Platformer) => &[("kind", "platformer"), ("move", "run"), ("jump", "jump")],
+            Some(CtrlKind::Kart) => &[("kind", "kart"), ("move", "drive"), ("alt", "drift"), ("jump", "hop")],
+            Some(CtrlKind::Marble) => &[("kind", "marble"), ("move", "roll"), ("jump", "jump")],
+            Some(CtrlKind::TwinStick) => &[("kind", "twinstick"), ("move", "move"), ("fire", "shoot"), ("alt", "dash")],
+            Some(CtrlKind::TopDown) => &[("kind", "topdown"), ("move", "move"), ("action", "use")],
+            Some(CtrlKind::Flyer) => &[("kind", "flyer"), ("move", "steer"), ("jump", "climb"), ("alt", "boost")],
             None => return String::new(),
         };
         let m: serde_json::Map<String, serde_json::Value> = pairs.iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(*v))).collect();

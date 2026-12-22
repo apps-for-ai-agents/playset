@@ -6,17 +6,21 @@ cd "$root"
 
 dist="${PLAYSET_WEB_DIST:-$root/web/dist}"
 profile="${PLAYSET_WEB_PROFILE:-wasm}"
-target_dir="${CARGO_TARGET_DIR:-$root/target}"
+target_dir="${PLAYSET_TARGET_DIR:-${CARGO_TARGET_DIR:-$root/target}}"
 tools="${PLAYSET_TOOLS:-$root/.tools/bin}"
 export PATH="$tools:$PATH"
 
 if [ "$(uname)" = "Darwin" ]; then tc="+${RUSTUP_TOOLCHAIN:-1.100.0}"; else tc=""; fi
+read -r -a cargo_cmd <<< "${PLAYSET_CARGO:-cargo $tc}"
 
-CARGO_PROFILE_WASM_STRIP=false cargo $tc build --profile "$profile" --target wasm32-unknown-unknown -p playset-web ${CARGO_BUILD_JOBS:+-j $CARGO_BUILD_JOBS}
+CARGO_PROFILE_WASM_STRIP=false "${cargo_cmd[@]}" build --profile "$profile" --target wasm32-unknown-unknown -p playset-web
 
-raw="$target_dir/wasm32-unknown-unknown/$profile/playset_web.wasm"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/in"
+built="$target_dir/wasm32-unknown-unknown/$profile/playset_web.wasm"
+if [ -n "${PLAYSET_BUILD_LOCK:-}" ]; then flock "$PLAYSET_BUILD_LOCK" cp "$built" "$tmp/in/playset_web.wasm"; else cp "$built" "$tmp/in/playset_web.wasm"; fi
+raw="$tmp/in/playset_web.wasm"
 
 bindgen_flags=(--target no-modules --no-typescript --out-dir "$tmp")
 if [ "${PLAYSET_KEEP_NAMES:-0}" != "1" ]; then bindgen_flags+=(--remove-name-section --remove-producers-section); fi

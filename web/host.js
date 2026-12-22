@@ -64,7 +64,7 @@
     $('paused').hidden = true
     $('err-kind').textContent = kind
     $('err-msg').textContent = msg
-    const where = file && line ? file + ', line ' + line + (col ? ', column ' + col : '') : ''
+    const where = file && line ? file + ', line ' + line + (col ? ', column ' + col : '') : file || ''
     $('err-where').textContent = where
     const pre = $('err-code')
     pre.textContent = ''
@@ -85,7 +85,10 @@
     console.error(kind + ': ' + msg + (where ? ' (' + where + ')' : ''))
   }
 
-  globalThis.__playsetPanic = (msg) => showError('Engine error', String(msg).replace(/^panicked at /, ''), '', 0, 0)
+  globalThis.__playsetPanic = (msg) => {
+    const [text, at] = String(msg).split('\n')
+    showError('Engine error', text, at ? 'in the engine at ' + at : '', 0, 0)
+  }
 
   addEventListener('error', (e) => {
     if (running) {
@@ -217,6 +220,24 @@
 
   const KEY_LABEL = { move: ['WASD', 'arrows'], jump: ['Space'], fire: ['Click', 'F'], action: ['E'], alt: ['Shift'] }
   const PAD_ORDER = ['move', 'jump', 'fire', 'action', 'alt']
+  const PAD_LABEL = { move: ['L stick'], jump: ['A'], fire: ['X', 'RT'], action: ['B'], alt: ['LB', 'RB'] }
+  const KART_PAD_LABEL = { move: ['RT', 'LT', 'L stick'], jump: ['A'], fire: ['X'], action: ['B'], alt: ['RB'] }
+  let padMode = false
+
+  function showHints() {
+    for (const id of ['title-hint', 'play-hint']) {
+      const el = $(id)
+      if (!el) continue
+      el.textContent = ''
+      el.appendChild(hintHtml(controls, padMode))
+    }
+  }
+
+  addEventListener('gamepadconnected', () => {
+    if (padMode || !controls) return
+    padMode = true
+    showHints()
+  })
 
   function readControls() {
     let c = null
@@ -226,12 +247,12 @@
     return c
   }
 
-  function hintHtml(c) {
+  function hintHtml(c, pad) {
     const frag = document.createDocumentFragment()
     for (const k of PAD_ORDER) {
       if (!c[k]) continue
       const span = document.createElement('span')
-      const keys = KEY_LABEL[k]
+      const keys = (pad ? (c.kind === 'kart' ? KART_PAD_LABEL : PAD_LABEL) : KEY_LABEL)[k]
       keys.forEach((key, i) => {
         if (i) span.appendChild(document.createTextNode('/'))
         const kb = document.createElement('kbd')
@@ -241,7 +262,7 @@
       span.appendChild(document.createTextNode(' ' + c[k]))
       frag.appendChild(span)
     }
-    if (c.look === 'mouse') {
+    if (c.look === 'mouse' && !pad) {
       const span = document.createElement('span')
       const kb = document.createElement('kbd')
       kb.textContent = 'Mouse'
@@ -320,9 +341,23 @@
     for (const gp of pads) {
       if (!gp || !gp.connected) continue
       const b = (i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5))
+      const val = (i) => (gp.buttons[i] ? +gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0)
+      const kart = controls && controls.kind === 'kart'
       const lx = dead0(gp.axes[0] || 0, 0.15), ly = dead0(gp.axes[1] || 0, 0.15)
       const rx = dead0(gp.axes[2] || 0, 0.15), ry = dead0(gp.axes[3] || 0, 0.15)
       if (Math.abs(lx) + Math.abs(ly) > Math.abs(mx) + Math.abs(my)) { mx = lx; my = -ly }
+      if (kart) {
+        const throttle = val(7) - val(6)
+        if (Math.abs(throttle) > 0.05 && Math.abs(throttle) > Math.abs(my)) my = throttle
+        jump = jump || b(0)
+        action = action || b(1)
+        fire = fire || b(2)
+        alt = alt || b(3) || b(4) || b(5)
+        pause = pause || b(9)
+        if (b(14)) mx = -1
+        if (b(15)) mx = 1
+        continue
+      }
       if (b(14)) mx = -1
       if (b(15)) mx = 1
       if (b(12)) my = 1
@@ -632,8 +667,7 @@
     document.title = title
     $('game-title').textContent = title
     controls = readControls()
-    $('title-hint').appendChild(hintHtml(controls))
-    $('play-hint').appendChild(hintHtml(controls))
+    showHints()
     if (globalThis.matchMedia && matchMedia('(pointer: coarse)').matches) $('play-label').textContent = 'Tap to play'
     fit()
     rt.render()
