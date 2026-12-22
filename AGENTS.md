@@ -182,7 +182,7 @@ g.spawn("spaceship", { control: "flyer", tag: "player" })
 |---|---|---|
 | `platformer` | WASD move (camera-relative), Space jump (hold for higher), Shift run | `speed` 6.5, `jump` 2.4 (metres), `airControl` |
 | `kart` | W/S or fire throttle and brake, A/D steer, Shift drift then release for boost | `topSpeed` 24, `accel` 16, `turn` 2.4, `drift` |
-| `marble` | WASD roll, Space jump | `torque` 14, `maxSpeed` 14, `jump` 1.4 |
+| `marble` | WASD roll, Space jump; holding against the roll brakes hard, speed is held near `maxSpeed` even downhill | `torque` 14, `maxSpeed` 14, `jump` 1.4 |
 | `twinstick` | WASD move, mouse aim, click fire, Shift dash | `speed` 7.5, `dash` 16 |
 | `topdown` | WASD move, E action | `speed` 6.5 |
 | `flyer` | W/S pitch, A/D turn, Space climb | `speed` 14, `turn` 1.8 |

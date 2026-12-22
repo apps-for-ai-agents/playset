@@ -151,6 +151,10 @@ pub struct MarbleTuning {
     pub radius: f32,
     pub air_accel: f32,
     pub brake: f32,
+    pub grip: f32,
+    pub air_grip: f32,
+    pub counter_brake: f32,
+    pub overspeed_drag: f32,
     pub friction: f32,
     pub restitution: f32,
     pub angular_damping: f32,
@@ -167,6 +171,10 @@ impl MarbleTuning {
             radius: 0.5,
             air_accel: 5.0,
             brake: 0.0,
+            grip: 14.0,
+            air_grip: 3.0,
+            counter_brake: 20.0,
+            overspeed_drag: 3.0,
             friction: 1.0,
             restitution: 0.25,
             angular_damping: 0.35,
@@ -344,7 +352,7 @@ impl Tuning {
             ),
             Tuning::Marble(t) => {
                 let name = if name == "torque" { "roll_accel" } else if name == "speed" { "max_speed" } else { name };
-                fields!(t, name, value, [roll_accel, max_speed, jump_height, radius, air_accel, brake, friction, restitution, angular_damping, coyote_time, jump_buffer], [], [])
+                fields!(t, name, value, [roll_accel, max_speed, jump_height, radius, air_accel, brake, grip, air_grip, counter_brake, overspeed_drag, friction, restitution, angular_damping, coyote_time, jump_buffer], [], [])
             }
             Tuning::Mover(t) => {
                 let name = if name == "dash" || name == "dash_speed" { "dash_distance" } else { name };
