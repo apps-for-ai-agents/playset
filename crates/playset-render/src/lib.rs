@@ -3,7 +3,7 @@ mod gpu;
 mod prep;
 
 pub use prep::{MESH_CUBE, MESH_SHARD};
-pub use gpu::{GpuTimings, RenderOptions, Tonemap};
+pub use gpu::{shader_modules, GpuTimings, RenderOptions, Tonemap};
 pub use wgpu;
 
 use playset_scene::{Frame, MeshData, MeshId};

@@ -79,22 +79,44 @@ fn has_flag(flags: f32, bit: u32) -> bool {
     return (u32(flags + 0.5) & bit) != 0u;
 }
 
+fn sun_low() -> f32 {
+    return 1.0 - clamp(g.sun_dir.y * 1.6, 0.0, 1.0);
+}
+
+fn toward_sun(dir: vec3<f32>) -> f32 {
+    let l = g.sun_dir.xyz;
+    let lh = normalize(vec3<f32>(l.x, 0.0, l.z) + vec3<f32>(1e-4, 0.0, 0.0));
+    let dh = normalize(vec3<f32>(dir.x, 0.0, dir.z) + vec3<f32>(1e-4, 0.0, 0.0));
+    return dot(lh, dh) * 0.5 + 0.5;
+}
+
+fn cool_of(c: vec3<f32>) -> vec3<f32> {
+    let zen = g.sky_zenith.rgb;
+    let l = max(luminance(c), 1e-4);
+    let zl = max(luminance(zen), 1e-4);
+    return mix(c, zen * (l / zl), 0.55);
+}
+
 fn fog_tint(dir: vec3<f32>) -> vec3<f32> {
     let l = g.sun_dir.xyz;
     let mu = max(dot(dir, l), 0.0);
-    let low = 1.0 - clamp(l.y * 1.6, 0.0, 1.0);
+    let low = sun_low();
+    let ts = toward_sun(dir);
+    let base = mix(cool_of(g.fog_color.rgb), g.fog_color.rgb, mix(1.0, ts * ts, low * 0.85));
     let glow = pow(mu, 6.0) * (0.25 + 0.75 * low) * 0.9 + pow(mu, 40.0) * 0.5;
-    return g.fog_color.rgb + g.sun_color.rgb * glow * min(g.sun_dir.w, 3.0) * 0.22;
+    return base + g.sun_color.rgb * glow * min(g.sun_dir.w, 3.0) * 0.22;
 }
 
 fn sky_base(dir: vec3<f32>) -> vec3<f32> {
     let y = dir.y;
     let up = clamp(y, 0.0, 1.0);
     let t = 1.0 - pow(1.0 - up, 3.0);
-    var col = mix(g.sky_horizon.rgb, g.sky_zenith.rgb, t);
+    let low = sun_low();
+    let ts = toward_sun(dir);
+    let hor = mix(cool_of(g.sky_horizon.rgb), g.sky_horizon.rgb, mix(1.0, ts * ts, low * 0.8));
+    var col = mix(hor, g.sky_zenith.rgb, t);
     let l = g.sun_dir.xyz;
     let mu = max(dot(dir, l), 0.0);
-    let low = 1.0 - clamp(l.y * 1.4, 0.0, 1.0);
     let glow = pow(mu, 4.0) * 0.35 * low + pow(mu, 24.0) * 0.45;
     col = col + g.sun_color.rgb * glow * min(g.sun_dir.w, 3.0) * 0.3 * (1.0 - 0.6 * up);
     let haze = exp(-max(y, 0.0) * 9.0);
@@ -106,13 +128,22 @@ fn sky_base(dir: vec3<f32>) -> vec3<f32> {
     return col;
 }
 
+fn amb_hue(c: vec3<f32>, tgt: f32) -> vec3<f32> {
+    let l = max(luminance(c), 1e-4);
+    let n = c * (tgt / l);
+    let gray = vec3<f32>(tgt);
+    return min(mix(gray, n, 0.7), vec3<f32>(tgt * 3.0));
+}
+
 fn hemi_ambient(n: vec3<f32>) -> vec3<f32> {
-    let sky_avg = mix(g.sky_horizon.rgb, g.sky_zenith.rgb, 0.45);
+    let zen = amb_hue(g.sky_zenith.rgb, 0.42);
+    let hor = amb_hue(g.sky_horizon.rgb, 0.42);
+    let sky_up = mix(zen, hor, 0.22);
+    let side = mix(zen, hor, 0.5) * 0.85;
+    let grd = amb_hue(g.ground.rgb, 0.22) * 0.6 + hor * 0.06;
     let up = n.y * 0.5 + 0.5;
-    let grd = g.ground.rgb * 0.55 + g.sky_horizon.rgb * 0.08;
-    let side = g.sky_horizon.rgb;
     var a = mix(grd, side, smoothstep(0.0, 0.5, up));
-    a = mix(a, sky_avg, smoothstep(0.5, 1.0, up));
+    a = mix(a, sky_up, smoothstep(0.5, 1.0, up));
     return a * g.ground.w;
 }
 
