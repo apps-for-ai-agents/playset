@@ -91,8 +91,9 @@ fn fs_particle(in: POut) -> @location(0) vec4<f32> {
     } else {
         let seed = in.extra.w * 0.37;
         let nz = vnoise(uv * 2.3 + vec2<f32>(seed, seed * 1.7)) * 0.6 + vnoise(uv * 5.1 - vec2<f32>(seed * 0.7, seed)) * 0.4;
-        let edge = 1.0 - smoothstep(0.35 + nz * 0.35, 1.0, r);
-        a = edge;
+        let rw = r * (0.75 + (1.0 - nz) * 0.55);
+        let body = exp(-rw * rw * 4.2);
+        a = clamp(body * (0.35 + nz * 0.9), 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, r));
         let nview = normalize(vec3<f32>(uv.x, uv.y, sqrt(max(1.0 - r * r, 0.0)) + 0.3));
         let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
         let up = vec3<f32>(g.view[0][1], g.view[1][1], g.view[2][1]);
@@ -100,7 +101,7 @@ fn fs_particle(in: POut) -> @location(0) vec4<f32> {
         let nw = normalize(right * nview.x + up * nview.y + fwd * nview.z);
         let sun_e = g.sun_color.rgb * g.sun_dir.w;
         let ndl = dot(nw, g.sun_dir.xyz) * 0.5 + 0.5;
-        rgb = rgb * (in.light + sun_e * ndl * 0.35 * (0.7 + 0.3 * nz));
+        rgb = rgb * (in.light + sun_e * ndl * 0.28 * (0.6 + 0.4 * nz));
     }
     let pix = vec2<i32>(in.clip.xy);
     let scene_lin = linear_scene_depth(pix);
