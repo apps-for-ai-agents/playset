@@ -21,6 +21,7 @@ pub struct Platformer {
     no_path: f32,
     learned: f32,
     falling: bool,
+    ride_wait: f32,
 }
 
 impl Platformer {
@@ -41,6 +42,7 @@ impl Platformer {
             no_path: 0.0,
             learned: 0.0,
             falling: false,
+            ride_wait: 0.0,
         }
     }
 
@@ -115,7 +117,8 @@ impl Bot for Platformer {
         }
         let mut aim_point = tpos;
         let mut want_jump = false;
-        let cur = world.nav.surface_at(feet);
+        let cur = world.standing_on(seen, feet);
+        let mut hold = false;
         let mut dist_metric = (tpos - pos).length();
         if let (Some(c), Some(s)) = (caps.as_ref(), cur) {
             if me.grounded {
@@ -137,6 +140,36 @@ impl Bot for Platformer {
                                 aim_point = pts[k];
                                 if k + 1 < pts.len() || path.len() > pts.len() {
                                     aim_point = pos + (aim_point - pos).normalize_or_zero() * (aim_point - pos).length().max(2.0);
+                                }
+                            }
+                            Link::Ride => {
+                                let aligned = |a: Vec3, b: Vec3| (a.y - b.y).abs() < 0.35 && xz(a - b).length() < 0.6;
+                                if let Some(m) = world.nav.surfaces[s].mover {
+                                    let top = world.mover_top_now(seen, m).unwrap_or(e.station);
+                                    if aligned(top, e.station) {
+                                        aim_point = e.to_pt;
+                                        if e.hop {
+                                            want_jump = true;
+                                            self.air_edge = Some(e.clone());
+                                        }
+                                    } else {
+                                        aim_point = top;
+                                        hold = true;
+                                    }
+                                } else if let Some(m) = world.nav.surfaces[e.to].mover {
+                                    let top = world.mover_top_now(seen, m).unwrap_or(e.station);
+                                    if xz(e.from_pt - pos).length() > 0.6 {
+                                        aim_point = e.from_pt;
+                                    } else if aligned(top, e.station) {
+                                        aim_point = top + (e.to_pt - e.station);
+                                        if e.hop {
+                                            want_jump = true;
+                                            self.air_edge = Some(Edge { to_pt: aim_point, ..e.clone() });
+                                        }
+                                    } else {
+                                        aim_point = e.from_pt;
+                                        hold = true;
+                                    }
                                 }
                             }
                             Link::Jump | Link::Drop => {
@@ -167,6 +200,15 @@ impl Bot for Platformer {
                 aim_point = e.to_pt;
             }
         }
+        if hold {
+            self.ride_wait += ctx.dt;
+            let cycle = world.movers.iter().map(|m| m.cycle()).fold(0.0f32, f32::max);
+            if self.ride_wait < cycle * 3.0 + 4.0 {
+                self.progress.best_at = now;
+            }
+        } else {
+            self.ride_wait = 0.0;
+        }
         let stalled = self.progress.update(dist_metric, now);
         if stalled > 8.0 || self.no_path > 5.0 {
             self.no_path = 0.0;
@@ -184,7 +226,7 @@ impl Bot for Platformer {
         let speed = caps.as_ref().map(|c| c.run_speed).unwrap_or(6.0).max(0.1);
         let vel = xz(me.vel);
         let mag = if me.grounded { (dist / (speed * 0.25)).clamp(0.25, 1.0) } else { 1.0 };
-        let mut want = dir * mag;
+        let mut want = if hold && dist < 0.35 { Vec3::ZERO } else { dir * mag };
         if !me.grounded {
             let corr = (dir * speed * mag - vel) / speed;
             want = (dir * mag + corr * 0.5).clamp_length_max(1.0);

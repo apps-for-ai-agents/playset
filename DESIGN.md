@@ -1272,6 +1272,22 @@ less than 0.8 s ahead, or shorten the gap.
   railed track were surfaces, the path from a bend pad went along the rail, and the marble
   pushed into the rail end (sky-marble: 11 of 24 runs stuck at the checkpoint gate, expert wins
   taking 42-59 s instead of 20 s). The obstacle grid keeps those tiles.
+- Movers. Kinematic bodies that are not the player, enemies, hazards, pickups or goals, and are
+  wide enough to stand on, are surveyed after load: the game runs 12 s idle with the same seed and
+  tunables, and each one's position is sampled every 0.1 s. Bodies that move more than 0.3 m become
+  movers with a track and a period (the first lag whose mean position error is under 3 % of the
+  amplitude plus 2 cm; none for one-shot paths). Each mover is one nav node with no fixed place. For
+  every sample over one period its top is a temporary surface, and the ordinary link test runs
+  between it and every fixed surface; the best boarding and alighting link per fixed surface (walk
+  before jump, then cost) becomes a `Ride` edge that remembers the mover's top centre at that
+  moment (the station) and whether it needs a hop. Ride edges cost their length plus half a period
+  at run speed. The platformer bot walks to the boarding point and stands; when the mover's top is
+  within 0.35 m in height and 0.6 m sideways of the station it steps or hops to the same spot on
+  the moving top, keeps to the middle while riding, and gets off when the alighting station comes
+  round. Waiting does not count as a stall for up to three periods plus 4 s. A novice sees other
+  bodies late but knows where it stands, so standing on a mover accepts the delayed top up to 1.5 m
+  below the feet when no fixed surface is under them. A 5 s tween lift up to a ledge out of jump
+  reach went from 0/8 to 8/8 at every skill; a 3 s ferry over a 14 m gap is 7/8/8.
   The obstacle grid uses the same tiles. Bodies count only after the first step in the physics
   query pipeline, so sampling uses the pending-aware filtered ray cast.
 - Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come

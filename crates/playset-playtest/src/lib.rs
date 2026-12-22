@@ -71,7 +71,8 @@ pub fn probe(loader: &dyn Loader, cfg: &Config) -> Result<Probe, SimError> {
     let opts = LoadOpts { seed: cfg.seed, tunables: cfg.tunables.clone(), overrides: cfg.overrides.clone() };
     let mut sim: Box<dyn Sim> = loader.load(&opts)?;
     let obs = sim.observe();
-    let world = World::read(sim.as_ref(), &obs);
+    let mut world = World::read(sim.as_ref(), &obs);
+    world.add_movers(loader, &opts, &obs);
     let has_script_bot = matches!(sim.bot_input(), Some(Ok(_)));
     Ok(Probe { world, obs, has_script_bot })
 }
@@ -80,7 +81,10 @@ pub fn world_for(loader: &dyn Loader, seed: u64, tunables: &BTreeMap<String, f64
     let opts = LoadOpts { seed, tunables: tunables.clone(), overrides: overrides.clone() };
     let sim = loader.load(&opts).ok()?;
     let obs = sim.observe();
-    Some(World::read(sim.as_ref(), &obs))
+    let mut world = World::read(sim.as_ref(), &obs);
+    drop(sim);
+    world.add_movers(loader, &opts, &obs);
+    Some(world)
 }
 
 pub fn main_bot(world: &World, cfg: &Config) -> BotKind {

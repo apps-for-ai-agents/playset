@@ -209,3 +209,13 @@ fn marble_does_not_route_along_rails() {
     let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
     assert_eq!(e.wins, e.runs, "{}", r.to_text());
 }
+
+#[test]
+fn lift_and_ferry_are_ridden() {
+    for game in ["lift.js", "ferry.js"] {
+        let r = race(game);
+        assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+        let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+        assert_eq!(e.wins, e.runs, "{}", r.to_text());
+    }
+}

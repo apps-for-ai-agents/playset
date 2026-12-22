@@ -1,5 +1,5 @@
 use crate::nav::{Grid, Nav};
-use crate::sim::{Body, Ent, Obs, Sim, Track, Tunable};
+use crate::sim::{Body, Ent, LoadOpts, Loader, Obs, Sim, Track, Tunable};
 use glam::Vec3;
 use playset_physics::ControllerDesc;
 use serde::{Deserialize, Serialize};
@@ -196,6 +196,7 @@ pub struct World {
     pub race_laps: Option<u32>,
     pub nonflat: Vec<u32>,
     pub tiles: Vec<Tile>,
+    pub movers: Vec<Mover>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -277,6 +278,119 @@ pub fn sample_static(sim: &dyn Sim, lo: Vec3, hi: Vec3, id: u32) -> Option<(bool
         }
     }
     Some((false, tiles, false))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mover {
+    pub ent: u32,
+    pub half: Vec3,
+    pub dt: f32,
+    pub track: Vec<Vec3>,
+    pub period: Option<f32>,
+}
+
+pub const SURVEY_SECONDS: f32 = 12.0;
+const SURVEY_EVERY: usize = 6;
+
+impl Mover {
+    pub fn span(&self) -> f32 {
+        self.dt * (self.track.len().max(1) - 1) as f32
+    }
+    pub fn cycle(&self) -> f32 {
+        self.period.unwrap_or_else(|| self.span()).max(self.dt)
+    }
+    pub fn pos_at(&self, t: f32) -> Vec3 {
+        let span = self.span();
+        let t = match self.period {
+            Some(p) if t > span => span - p + (t - span).rem_euclid(p),
+            _ => t.clamp(0.0, span),
+        };
+        let f = t / self.dt;
+        let i = (f.floor() as usize).min(self.track.len() - 1);
+        let j = (i + 1).min(self.track.len() - 1);
+        self.track[i].lerp(self.track[j], f - i as f32)
+    }
+}
+
+fn period_of(track: &[Vec3], dt: f32) -> Option<f32> {
+    let amp = track.iter().map(|p| (*p - track[0]).length()).fold(0.0f32, f32::max);
+    let n = track.len();
+    let err = |p: usize| -> f32 { (0..n - p).map(|i| (track[i] - track[i + p]).length()).sum::<f32>() / (n - p) as f32 };
+    let tol = 0.03 * amp + 0.02;
+    let mut p = 4;
+    while p < n / 2 {
+        let e = err(p);
+        if e < tol && e <= err(p + 1) {
+            return Some(p as f32 * dt);
+        }
+        p += 1;
+    }
+    None
+}
+
+pub fn mover_candidates(obs: &Obs, genre: Genre, player_half: Vec3) -> Vec<u32> {
+    let support = min_support(genre, player_half);
+    obs.entities
+        .iter()
+        .filter(|e| e.body == Body::Kinematic && Some(e.id) != obs.player && e.controller.is_none() && !e.has_any(ENEMY) && !e.has_any(HAZARD) && !e.has_any(PICKUP) && !e.has_any(GOAL))
+        .filter(|e| 2.0 * e.half.x.min(e.half.z) >= support && e.half.y < 3.0)
+        .map(|e| e.id)
+        .collect()
+}
+
+pub fn survey_movers(loader: &dyn Loader, opts: &LoadOpts, ids: &[u32]) -> Vec<Mover> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let Ok(mut sim) = loader.load(opts) else { return Vec::new() };
+    let first = sim.observe();
+    let mut tracks: Vec<(u32, Vec3, Vec<Vec3>)> = ids.iter().filter_map(|id| first.ent(*id).map(|e| (*id, e.half, vec![e.pos]))).collect();
+    let dt = SURVEY_EVERY as f32 / 60.0;
+    'run: for _ in 0..(SURVEY_SECONDS / dt) as usize {
+        for _ in 0..SURVEY_EVERY {
+            if sim.step(&playset_scene::Input::default()).is_err() {
+                break 'run;
+            }
+        }
+        let o = sim.observe();
+        for t in tracks.iter_mut() {
+            let p = o.ent(t.0).map(|e| e.pos).unwrap_or(*t.2.last().unwrap_or(&Vec3::ZERO));
+            t.2.push(p);
+        }
+    }
+    tracks
+        .into_iter()
+        .filter(|t| t.2.len() > 8 && t.2.iter().any(|p| (*p - t.2[0]).length() > 0.3))
+        .map(|(ent, half, track)| {
+            let period = period_of(&track, dt);
+            Mover { ent, half, dt, track, period }
+        })
+        .collect()
+}
+
+impl World {
+    pub fn add_movers(&mut self, loader: &dyn Loader, opts: &LoadOpts, obs: &Obs) {
+        let ids = mover_candidates(obs, self.genre, self.player_half);
+        let movers = survey_movers(loader, opts, &ids);
+        if movers.is_empty() {
+            return;
+        }
+        self.nav.add_movers(&movers, self.caps.as_ref(), self.player_half);
+        self.movers = movers;
+    }
+
+    pub fn mover_top_now(&self, obs: &Obs, m: usize) -> Option<Vec3> {
+        let mv = self.movers.get(m)?;
+        obs.ent(mv.ent).map(|e| e.pos + Vec3::Y * mv.half.y)
+    }
+
+    pub fn standing_on(&self, obs: &Obs, feet: Vec3) -> Option<usize> {
+        if self.movers.is_empty() {
+            return self.nav.surface_at(feet);
+        }
+        let top = |m: usize| self.mover_top_now(obs, m);
+        self.nav.mover_at(feet, 0.45, 0.45, &top).or_else(|| self.nav.surface_at(feet)).or_else(|| self.nav.mover_at(feet, 0.3, 1.5, &top))
+    }
 }
 
 pub fn fmt_v(v: Vec3) -> String {
@@ -399,6 +513,7 @@ impl World {
             race_laps: obs.race.as_ref().map(|r| r.laps),
             nonflat,
             tiles,
+            movers: Vec::new(),
         }
     }
 
