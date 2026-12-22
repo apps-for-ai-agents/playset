@@ -3,8 +3,6 @@
 version = 4
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "ab_glyph"
 version = "0.2.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -21,15 +19,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
->>>>>>> agentx
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "ahash"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -44,7 +39,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -57,11 +51,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
 dependencies = [
  "alsa-sys",
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "cfg-if",
  "libc",
 ]
@@ -77,8 +67,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "android-activity"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -98,7 +86,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -117,30 +104,24 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb"
 
 [[package]]
->>>>>>> agentx
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "as-raw-xcb-connection"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "175571dd1d178ced59193a6fc02dde1b972eb0bc56c892cde9beeceac5bf0f6b"
 
 [[package]]
->>>>>>> agentx
 name = "ash"
 version = "0.38.0+1.3.281"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -150,15 +131,12 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
->>>>>>> agentx
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -181,23 +159,18 @@ checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
 
 [[package]]
 name = "bitflags"
-<<<<<<< HEAD
-=======
 version = "1.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
 
 [[package]]
 name = "bitflags"
->>>>>>> agentx
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "block2"
-<<<<<<< HEAD
-=======
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2c132eebf10f5cad5289222520a4a058514204aed6d791f1cf4fe8088b82d15f"
@@ -207,16 +180,11 @@ dependencies = [
 
 [[package]]
 name = "block2"
->>>>>>> agentx
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
 dependencies = [
-<<<<<<< HEAD
- "objc2",
-=======
  "objc2 0.6.5",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -252,8 +220,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "calloop"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -292,7 +258,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -325,8 +290,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -367,17 +330,12 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "coreaudio-rs"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d5d7dca3ebcf65a035582c9ad4385371a9d9ee6537474d2a278f4e1e475bb58"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "libc",
  "objc2-audio-toolbox",
  "objc2-core-audio",
@@ -392,11 +350,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6f02e8d0327b42d3e2e4ab2119af397344eb9fc54a34bf0ddeaa1277af8681f1"
 dependencies = [
  "alsa",
-<<<<<<< HEAD
- "block2",
-=======
  "block2 0.6.2",
->>>>>>> agentx
  "coreaudio-rs",
  "dasp_sample",
  "jni",
@@ -407,21 +361,13 @@ dependencies = [
  "ndk-context",
  "num-derive 0.4.2",
  "num-traits",
-<<<<<<< HEAD
- "objc2",
-=======
  "objc2 0.6.5",
->>>>>>> agentx
  "objc2-audio-toolbox",
  "objc2-avf-audio",
  "objc2-core-audio",
  "objc2-core-audio-types",
  "objc2-core-foundation",
-<<<<<<< HEAD
- "objc2-foundation",
-=======
  "objc2-foundation 0.3.2",
->>>>>>> agentx
  "web-sys",
  "windows",
  "windows-core",
@@ -449,42 +395,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "cursor-icon"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
->>>>>>> agentx
 name = "dasp_sample"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "dispatch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bd0c93bb4b0c6d9b77f4435b0ae98c24d17f1c45b2ff844c6151a07256ca923b"
 
 [[package]]
->>>>>>> agentx
 name = "dispatch2"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "objc2",
-=======
  "bitflags 2.13.2",
  "objc2 0.6.5",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -507,29 +442,23 @@ dependencies = [
 
 [[package]]
 name = "downcast-rs"
-<<<<<<< HEAD
-=======
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
 name = "downcast-rs"
->>>>>>> agentx
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "dpi"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
->>>>>>> agentx
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -551,8 +480,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "errno"
 version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -563,7 +490,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -573,15 +499,12 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
->>>>>>> agentx
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -599,8 +522,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "foreign-types"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -628,7 +549,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
->>>>>>> agentx
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -653,8 +573,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "gethostname"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -678,7 +596,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -813,11 +730,8 @@ version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
-<<<<<<< HEAD
-=======
  "allocator-api2",
  "equivalent",
->>>>>>> agentx
  "foldhash",
 ]
 
@@ -832,15 +746,12 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
->>>>>>> agentx
 name = "indexmap"
 version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -916,8 +827,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "jobserver"
 version = "0.1.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -928,7 +837,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -979,8 +887,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "libredox"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1005,7 +911,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
->>>>>>> agentx
 name = "litrs"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1065,8 +970,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "memmap2"
 version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1076,7 +979,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1104,11 +1006,7 @@ checksum = "17ba9a16a6cd50901d4f029de1ad351bd014bcc23d883c66f1911b0f27b7f508"
 dependencies = [
  "arrayvec",
  "bit-set",
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "cfg-if",
  "cfg_aliases",
  "codespan-reporting",
@@ -1175,19 +1073,12 @@ version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3f42e7bbe13d351b6bead8286a43aac9534b82bd3cc43e47037f012ebfd62d4"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "jni-sys 0.3.1",
  "log",
  "ndk-sys",
  "num_enum",
-<<<<<<< HEAD
-=======
  "raw-window-handle",
->>>>>>> agentx
  "thiserror 1.0.69",
 ]
 
@@ -1300,8 +1191,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "objc-sys"
 version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1318,7 +1207,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1328,8 +1216,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "objc2-app-kit"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1346,21 +1232,11 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "objc2-audio-toolbox"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6948501a91121d6399b79abaa33a8aa4ea7857fe019f341b8c23ad6e81b79b08"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "libc",
- "objc2",
- "objc2-core-audio",
- "objc2-core-audio-types",
- "objc2-core-foundation",
- "objc2-foundation",
-=======
  "bitflags 2.13.2",
  "libc",
  "objc2 0.6.5",
@@ -1368,7 +1244,6 @@ dependencies = [
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1377,11 +1252,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13a380031deed8e99db00065c45937da434ca987c034e13b87e4441f9e4090be"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "objc2",
- "objc2-foundation",
-=======
  "bitflags 2.13.2",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
@@ -1409,7 +1279,6 @@ dependencies = [
  "block2 0.5.1",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1419,17 +1288,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1eebcea8b0dbff5f7c8504f3107c68fc061a3eb44932051c8cf8a68d969c3b2"
 dependencies = [
  "dispatch2",
-<<<<<<< HEAD
- "objc2",
- "objc2-core-audio-types",
- "objc2-core-foundation",
- "objc2-foundation",
-=======
  "objc2 0.6.5",
  "objc2-core-audio-types",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1438,10 +1300,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a89f2ec274a0cf4a32642b2991e8b351a404d290da87bb6a9a9d8632490bd1c"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "objc2",
-=======
  "bitflags 2.13.2",
  "objc2 0.6.5",
 ]
@@ -1456,7 +1314,6 @@ dependencies = [
  "block2 0.5.1",
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1465,19 +1322,11 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "block2",
- "dispatch2",
- "libc",
- "objc2",
-=======
  "bitflags 2.13.2",
  "block2 0.6.2",
  "dispatch2",
  "libc",
  "objc2 0.6.5",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1487,18 +1336,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
 dependencies = [
  "dispatch2",
-<<<<<<< HEAD
- "objc2",
-=======
  "objc2 0.6.5",
->>>>>>> agentx
  "objc2-core-foundation",
  "objc2-io-surface",
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "objc2-core-image"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1523,7 +1366,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "objc2-encode"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1531,8 +1373,6 @@ checksum = "ef25abbcd74fb2609453eb695bd2f860d389e457f67dc17cafc8b8cbc89d0c33"
 
 [[package]]
 name = "objc2-foundation"
-<<<<<<< HEAD
-=======
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ee638a5da3799329310ad4cfa62fbf045d5f56e3ef5ba4149e7452dcf89d5a8"
@@ -1546,22 +1386,14 @@ dependencies = [
 
 [[package]]
 name = "objc2-foundation"
->>>>>>> agentx
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "block2",
- "libc",
- "objc2",
-=======
  "bitflags 2.13.2",
  "block2 0.6.2",
  "libc",
  "objc2 0.6.5",
->>>>>>> agentx
  "objc2-core-foundation",
 ]
 
@@ -1571,19 +1403,12 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "180788110936d59bab6bd83b6060ffdfffb3b922ba1396b312ae795e1de9d81d"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "objc2",
-=======
  "bitflags 2.13.2",
  "objc2 0.6.5",
->>>>>>> agentx
  "objc2-core-foundation",
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "objc2-link-presentation"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1608,18 +1433,11 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "objc2-metal"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a0125f776a10d00af4152d74616409f0d4a2053a6f57fa5b7d6aa2854ac04794"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "block2",
- "objc2",
- "objc2-foundation",
-=======
  "bitflags 2.13.2",
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -1637,7 +1455,6 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-foundation 0.2.2",
  "objc2-metal 0.2.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1646,14 +1463,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
- "objc2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-metal",
-=======
  "bitflags 2.13.2",
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -1715,7 +1524,6 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-core-location",
  "objc2-foundation 0.2.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1725,8 +1533,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1737,7 +1543,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "ordered-float"
 version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1747,8 +1552,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "owned_ttf_parser"
 version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1758,7 +1561,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1776,11 +1578,7 @@ checksum = "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
 dependencies = [
  "cfg-if",
  "libc",
-<<<<<<< HEAD
- "redox_syscall",
-=======
  "redox_syscall 0.5.18",
->>>>>>> agentx
  "smallvec",
  "windows-link 0.2.1",
 ]
@@ -1793,13 +1591,8 @@ checksum = "7b626edc0b497dba4bdf6e1e0797895294ed9f61dac2bd28cb5d34d37ad2ca7e"
 dependencies = [
  "approx",
  "arrayvec",
-<<<<<<< HEAD
- "bitflags",
- "downcast-rs",
-=======
  "bitflags 2.13.2",
  "downcast-rs 2.0.2",
->>>>>>> agentx
  "either",
  "ena",
  "foldhash",
@@ -1826,8 +1619,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1854,7 +1645,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1867,11 +1657,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
-<<<<<<< HEAD
-name = "playset"
-version = "0.1.0"
-dependencies = [
-=======
 name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1882,21 +1667,16 @@ name = "playset"
 version = "0.1.0"
 dependencies = [
  "glam 0.34.4",
->>>>>>> agentx
  "playset-audio",
  "playset-core",
  "playset-playtest",
  "playset-render",
  "playset-scene",
  "playset-script",
-<<<<<<< HEAD
- "serde_json",
-=======
  "png",
  "pollster",
  "serde_json",
  "winit",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -1905,6 +1685,7 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "playset-scene",
+ "png",
 ]
 
 [[package]]
@@ -1912,10 +1693,7 @@ name = "playset-core"
 version = "0.1.0"
 dependencies = [
  "glam 0.34.4",
-<<<<<<< HEAD
-=======
  "playset-audio",
->>>>>>> agentx
  "playset-fx",
  "playset-mesh",
  "playset-physics",
@@ -1938,13 +1716,9 @@ name = "playset-mesh"
 version = "0.1.0"
 dependencies = [
  "glam 0.34.4",
-<<<<<<< HEAD
- "playset-scene",
-=======
  "playset-render",
  "playset-scene",
  "png",
->>>>>>> agentx
  "serde",
  "serde_json",
 ]
@@ -1963,9 +1737,6 @@ dependencies = [
 name = "playset-playtest"
 version = "0.1.0"
 dependencies = [
-<<<<<<< HEAD
- "playset-core",
-=======
  "glam 0.34.4",
  "miniz_oxide 0.8.9",
  "playset-audio",
@@ -1973,7 +1744,6 @@ dependencies = [
  "playset-fx",
  "playset-mesh",
  "playset-physics",
->>>>>>> agentx
  "playset-scene",
  "playset-script",
  "serde",
@@ -1986,14 +1756,14 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "glam 0.34.4",
-<<<<<<< HEAD
-=======
  "naga",
->>>>>>> agentx
  "playset-fx",
+ "playset-mesh",
  "playset-scene",
  "png",
  "pollster",
+ "serde_json",
+ "ttf-parser",
  "web-sys",
  "wgpu",
 ]
@@ -2012,11 +1782,8 @@ version = "0.1.0"
 dependencies = [
  "playset-core",
  "playset-scene",
-<<<<<<< HEAD
-=======
  "rquickjs",
  "serde",
->>>>>>> agentx
  "serde_json",
 ]
 
@@ -2034,11 +1801,7 @@ version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "crc32fast",
  "fdeflate",
  "flate2",
@@ -2046,8 +1809,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "polling"
 version = "3.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2062,7 +1823,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "pollster"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2127,8 +1887,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2138,7 +1896,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2148,15 +1905,12 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
->>>>>>> agentx
 name = "range-alloc"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2170,11 +1924,7 @@ checksum = "033e2edc815d61ab97bd74ed5d1cbea5ebe575218774a7cfedbd3551f0033317"
 dependencies = [
  "approx",
  "arrayvec",
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "glamx",
  "log",
  "nalgebra",
@@ -2200,17 +1950,10 @@ version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40d213455a5f1dc59214213c7330e074ddf8114c9a42411eb890c767357ce135"
 dependencies = [
-<<<<<<< HEAD
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
- "objc2-quartz-core",
-=======
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -2221,8 +1964,6 @@ checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
 
 [[package]]
 name = "redox_syscall"
-<<<<<<< HEAD
-=======
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4722d768eff46b75989dd134e5c353f0d6296e5aaa3132e776cbdb56be7731aa"
@@ -2232,14 +1973,10 @@ dependencies = [
 
 [[package]]
 name = "redox_syscall"
->>>>>>> agentx
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
 ]
 
@@ -2259,7 +1996,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "efd67dfe9799ae99114bb9b722150079d2b907a178d66492f4402df6b84f4d68"
 dependencies = [
  "serde_core",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -2275,8 +2011,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "rquickjs"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2306,7 +2040,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "rstar"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2333,8 +2066,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "rustix"
 version = "0.38.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2357,34 +2088,28 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
->>>>>>> agentx
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
 
 [[package]]
->>>>>>> agentx
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "sctk-adwaita"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2398,7 +2123,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2448,15 +2172,12 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
->>>>>>> agentx
 name = "simba"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2512,8 +2233,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "smithay-client-toolkit"
 version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2548,7 +2267,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "spade"
 version = "2.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2566,11 +2284,7 @@ version = "0.4.0+sdk-1.4.341.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9571ea910ebd84c86af4b3ed27f9dbdc6ad06f17c5f96146b2b671e2976744f"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -2586,15 +2300,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 
 [[package]]
->>>>>>> agentx
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2666,8 +2377,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "tiny-skia"
 version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2693,7 +2402,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "tokio"
 version = "1.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2733,8 +2441,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "tracing"
 version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2757,7 +2463,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
->>>>>>> agentx
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2770,15 +2475,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "unicode-segmentation"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
->>>>>>> agentx
 name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2846,8 +2548,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "wayland-backend"
 version = "0.3.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2945,7 +2645,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "wayland-sys"
 version = "0.31.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2968,8 +2667,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "web-time"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2980,18 +2677,13 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "wgpu"
 version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "317ad7329421c30fe5a69a906f730dc07af8a20df6341d9289fcff9af7a9b4cf"
 dependencies = [
  "arrayvec",
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
@@ -3023,11 +2715,7 @@ dependencies = [
  "arrayvec",
  "bit-set",
  "bit-vec",
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "bytemuck",
  "cfg_aliases",
  "document-features",
@@ -3109,13 +2797,8 @@ dependencies = [
  "arrayvec",
  "ash",
  "bit-set",
-<<<<<<< HEAD
- "bitflags",
- "block2",
-=======
  "bitflags 2.13.2",
  "block2 0.6.2",
->>>>>>> agentx
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
@@ -3131,21 +2814,12 @@ dependencies = [
  "naga",
  "naga-types",
  "ndk-sys",
-<<<<<<< HEAD
- "objc2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-metal",
- "objc2-quartz-core",
-=======
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
->>>>>>> agentx
  "ordered-float",
  "profiling",
  "range-alloc",
@@ -3197,11 +2871,7 @@ version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0862eb6089dfbf04cf0a669346e700bd80299dba6c523c648b0d3fa57b155878"
 dependencies = [
-<<<<<<< HEAD
- "bitflags",
-=======
  "bitflags 2.13.2",
->>>>>>> agentx
  "bytemuck",
  "js-sys",
  "log",
@@ -3227,11 +2897,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
-<<<<<<< HEAD
- "windows-sys",
-=======
  "windows-sys 0.61.2",
->>>>>>> agentx
 ]
 
 [[package]]
@@ -3314,15 +2980,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b39de7c7fe78858b0144c50c3fc000bab3be17d5e9b85b1053871693c7f7415"
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "windows-link"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
 
 [[package]]
->>>>>>> agentx
 name = "windows-numerics"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3352,8 +3015,6 @@ dependencies = [
 
 [[package]]
 name = "windows-sys"
-<<<<<<< HEAD
-=======
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
@@ -3372,7 +3033,6 @@ dependencies = [
 
 [[package]]
 name = "windows-sys"
->>>>>>> agentx
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
@@ -3381,8 +3041,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "windows-sys"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3408,7 +3066,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "windows-threading"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3418,8 +3075,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "windows_aarch64_gnullvm"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3520,7 +3175,6 @@ dependencies = [
 ]
 
 [[package]]
->>>>>>> agentx
 name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3530,8 +3184,6 @@ dependencies = [
 ]
 
 [[package]]
-<<<<<<< HEAD
-=======
 name = "x11-dl"
 version = "2.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3589,7 +3241,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
->>>>>>> agentx
 name = "xml-rs"
 version = "0.8.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
