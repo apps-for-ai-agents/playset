@@ -178,10 +178,16 @@ fn amb_hue(c: vec3<f32>, tgt: f32) -> vec3<f32> {
     return min(mix(gray, n, 0.7), vec3<f32>(tgt * 3.0));
 }
 
+fn sky_blue(c: vec3<f32>) -> vec3<f32> {
+    let gg = max(c.g, c.b * 0.55);
+    let r = min(c.r, gg * 0.7);
+    return vec3<f32>(r, gg, c.b);
+}
+
 fn hemi_ambient(n: vec3<f32>) -> vec3<f32> {
-    let zen = amb_hue(g.sky_zenith.rgb, 0.42);
+    let zen = mix(vec3<f32>(0.42), amb_hue(sky_blue(g.sky_zenith.rgb), 0.42), 0.8);
     let hor = amb_hue(g.sky_horizon.rgb, 0.42);
-    let sky_up = mix(zen, hor, 0.22);
+    let sky_up = mix(zen, hor, 0.3);
     let side = mix(zen, hor, 0.5) * 0.85;
     let grd = amb_hue(g.ground.rgb, 0.22) * 0.6 + hor * 0.06;
     let up = n.y * 0.5 + 0.5;

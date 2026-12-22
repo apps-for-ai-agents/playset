@@ -746,6 +746,57 @@ fn hud_scene() -> Scene {
     sc
 }
 
+fn kart_scene(boost: bool) -> Scene {
+    use playset_fx::{EmitOpts, Fx};
+    let mut sc = track_scene();
+    let a = 46.0;
+    let b = 24.0;
+    let pt = |t: f32| Vec3::new(a * t.cos(), 0.0, b * t.sin() + 6.0 * (2.0 * t).sin());
+    let mut t = 0.5f32;
+    let speed = if boost { 27.0 } else { 21.0 };
+    let dt = 1.0 / 60.0;
+    let mut fx = Fx::new(21);
+    let mut pos = pt(t);
+    let mut fwd = Vec3::Z;
+    let mut eye = Vec3::ZERO;
+    let mut cam_f = Vec3::Z;
+    for step in 0..50 {
+        let d = (pt(t + 0.001) - pt(t)).length() / 0.001;
+        t += speed * dt / d.max(1.0);
+        pos = pt(t);
+        fwd = (pt(t + 0.01) - pos).normalize();
+        let right = fwd.cross(Vec3::Y).normalize();
+        let drift_yaw = if boost { 0.0 } else { 0.32 };
+        let body_f = (Quat::from_rotation_y(drift_yaw) * fwd).normalize();
+        let rear = pos - body_f * 0.9 + Vec3::Y * 0.15;
+        eye = pos - fwd * 5.2 + Vec3::Y * 2.0;
+        cam_f = (pos + fwd * 4.0 + Vec3::Y * 0.6 - eye).normalize();
+        if boost {
+            for s in [-0.16f32, 0.16] {
+                fx.emit("boost_flame", pos - body_f * 1.05 + Vec3::Y * 0.42 + right * s, &EmitOpts { dir: Some(-body_f), ..Default::default() });
+            }
+            fx.emit("speed_lines", eye, &EmitOpts { dir: Some(cam_f), ..Default::default() });
+        } else {
+            for s in [-0.6f32, 0.6] {
+                fx.emit("drift_sparks", rear + right * s, &EmitOpts { color: Some([1.0, 0.6, 0.15]), dir: Some(-body_f + Vec3::Y * 0.45 + right * s * 0.4), ..Default::default() });
+            }
+            if step % 3 == 0 {
+                fx.emit("skid", rear, &EmitOpts { scale: 0.6, ..Default::default() });
+            }
+        }
+        fx.update(dt);
+    }
+    let yaw_off = if boost { 0.0 } else { 0.32 };
+    let yaw = fwd.x.atan2(fwd.z) + yaw_off;
+    sc.frame.instances[2] = inst(3, pos, yaw, 1.0, flags::DEFAULT);
+    let p2 = pt(t + 0.13);
+    let f2 = (pt(t + 0.14) - p2).normalize();
+    sc.frame.instances[3] = inst(4, p2 + f2.cross(Vec3::Y).normalize() * 1.5, f2.x.atan2(f2.z), 1.0, flags::DEFAULT);
+    fx.particles(&mut sc.frame.particles);
+    sc.frame.camera = Camera { eye: eye.to_array(), target: (eye + cam_f * 10.0).to_array(), up: [0.0, 1.0, 0.0], fov_y: if boost { 68f32 } else { 60f32 }.to_radians(), near: 0.2, far: 600.0, ortho_height: 0.0 };
+    sc
+}
+
 fn bench_scene() -> Scene {
     use playset_fx::{EmitOpts, Fx};
     let mut meshes = Vec::new();
@@ -846,6 +897,8 @@ fn main() {
             "fx" => fx_scene(),
             "hud" => hud_scene(),
             "bench" => bench_scene(),
+            "drift" => kart_scene(false),
+            "boost" => kart_scene(true),
             _ => {
                 eprintln!("unknown scene {name}");
                 continue;
