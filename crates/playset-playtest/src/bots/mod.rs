@@ -130,6 +130,21 @@ pub fn enemies<'a>(obs: &'a Obs) -> impl Iterator<Item = &'a Ent> + 'a {
     obs.entities.iter().filter(move |e| Some(e.id) != pid && e.has_any(ENEMY))
 }
 
+pub fn in_view(cam: &playset_scene::Camera, p: Vec3, margin: f32) -> bool {
+    let eye = Vec3::from(cam.eye);
+    let fwd = (Vec3::from(cam.target) - eye).normalize_or(Vec3::Z);
+    let right = fwd.cross(Vec3::from(cam.up)).normalize_or(Vec3::X);
+    let up = right.cross(fwd);
+    let d = p - eye;
+    let z = d.dot(fwd);
+    if z < 0.5 {
+        return false;
+    }
+    let th = (cam.fov_y * 0.5).tan();
+    let tw = th * 16.0 / 9.0;
+    (d.dot(right) / z).abs() <= tw * (1.0 - margin) && (d.dot(up) / z).abs() <= th * (1.0 - margin)
+}
+
 pub fn rotate_y(v: Vec3, ang: f32) -> Vec3 {
     let (s, c) = ang.sin_cos();
     Vec3::new(v.x * c - v.z * s, v.y, v.x * s + v.z * c)

@@ -1,7 +1,8 @@
 use playset_playtest::bots::{self, Bot, BotKind, Ctx};
 use playset_playtest::media::Image;
 use playset_playtest::sim::{GameLoader, GameSim, LoadOpts, Sim};
-use playset_playtest::skill::{Rng, Skill};
+use playset_playtest::run::{bot_rng, Pilot};
+use playset_playtest::skill::Skill;
 use playset_playtest::world::World;
 use playset_render::{RenderOptions, Renderer};
 use playset_scene::{AudioCmd, Camera, Frame, Input};
@@ -9,6 +10,7 @@ use std::collections::BTreeMap;
 
 pub struct DriveOpts {
     pub seed: u64,
+    pub skill: Skill,
     pub bot: Option<String>,
     pub tunables: BTreeMap<String, f64>,
     pub overrides: BTreeMap<String, f64>,
@@ -16,7 +18,7 @@ pub struct DriveOpts {
 
 impl Default for DriveOpts {
     fn default() -> Self {
-        DriveOpts { seed: 1, bot: None, tunables: BTreeMap::new(), overrides: BTreeMap::new() }
+        DriveOpts { seed: 1, skill: Skill::Expert, bot: None, tunables: BTreeMap::new(), overrides: BTreeMap::new() }
     }
 }
 
@@ -27,6 +29,7 @@ pub struct Driver {
     bot: Option<Box<dyn Bot>>,
     script: bool,
     ctx: Ctx,
+    pilot: Pilot,
     pub error: Option<String>,
     pub audio: Vec<(f32, AudioCmd)>,
     pub loader: GameLoader,
@@ -58,14 +61,15 @@ impl Driver {
             Some(k) => k.name().to_string(),
             None => "none".into(),
         };
-        let skill = Skill::Expert.params();
-        let ctx = Ctx { rng: Rng::new(o.seed ^ 0x5eed), skill, dt: sim.dt(), gave_up: Vec::new(), jumps: 0 };
+        let skill = o.skill.params();
+        let ctx = Ctx { rng: bot_rng(o.seed, o.skill, kind.unwrap_or(BotKind::Idle)), skill, dt: sim.dt(), gave_up: Vec::new(), jumps: 0 };
+        let pilot = Pilot::new(&skill);
         let script = kind == Some(BotKind::Script);
         let bot = match kind {
             Some(BotKind::Script) | None => None,
             Some(k) => Some(bots::make(k)),
         };
-        Ok(Driver { sim, world, bot_name, bot, script, ctx, error: None, audio: Vec::new(), loader })
+        Ok(Driver { sim, world, bot_name, bot, script, ctx, pilot, error: None, audio: Vec::new(), loader })
     }
 
     pub fn time(&self) -> f32 {
@@ -89,7 +93,13 @@ impl Driver {
                 None => Input::default(),
             }
         } else if let Some(b) = self.bot.as_mut() {
-            b.act(&obs, &self.world, &mut self.ctx)
+            let seen = self.pilot.see(&obs);
+            let raw = b.act(&seen, &self.world, &mut self.ctx);
+            if self.bot_name == "pointer" {
+                raw
+            } else {
+                self.pilot.press(raw)
+            }
         } else {
             Input::default()
         };

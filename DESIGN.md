@@ -1122,8 +1122,51 @@ it does: aim error (novice 10 degrees, good 4, expert 1), racing line wander (an
 offset of 1.2 m, 0.5 m, 0.1 m), jump timing error (novice up to 6 frames early or late), and
 hesitation (novice sometimes lets go of the stick for a moment). The seed drives the noise.
 
+Novice means a first-time human, so on top of that:
+
+- Motor lag: what the bot decides reaches the game later (novice 133 ms, good 83 ms, expert
+  33 ms), through the same `Pilot` that `playset clip --skill` uses, so a clip shows the run the
+  report describes. Pointer bots skip it. Races keep a 150 ms tracking lag for novice: the racing
+  line already encodes the turns, and steering along a visible line is faster than reacting to a
+  surprise.
+- Steering wobble and overshoot: an Ornstein-Uhlenbeck heading error (novice 9 degrees, good 3,
+  expert 0.5) and a higher controller gain (1.6, 1.2, 1.0), so corrections overshoot.
+- Look-ahead limited to the game camera: a novice only brakes for a turn or sets up a jump after
+  that point has been inside the camera frustum for its reaction time. Good and expert players
+  know the course.
+- Late braking: the novice plans braking with 1.8 times the deceleration the controller has, so it
+  enters turns too fast.
+- Learning: after a fall a platformer novice jumps 0.3 m earlier, up to 0.9 m; jumps also lead by
+  the motor lag (fully for good and expert, half for novice).
+
+Every death after more than 0.35 s in the air is an edge fall: where the player left the ground,
+its speed and heading, whether it was hit in the second before, and how long that edge point had
+been in the camera view. `falls_here` clusters the novice edge falls (6 m), compares them with good
+and expert, measures the turn of the winning paths through that point (9 m before and after) and
+the drop before it, and says "bend", "edge" or, when a jump or drop link leaves there and no
+walking route connects the two sides, "misses the jump" with the gap. The fix follows: widen the
+bend or add a rail on its outside, flatten the drop, raise the follow camera when the edge shows
+less than 0.8 s ahead, or shorten the gap.
+
 #### Bots
 
+- Surfaces come from the real colliders, not their boxes. After load each static is sampled with a
+  grid of downward rays (about a sixteenth of its longest side, 0.5-4 m, finer for thin bodies, for
+  scenes up to 600 statics); a ray counts only when the
+  first world-group hit is that body. A level top that fills its box stays one box surface; a
+  level top that fills at least 75 % but misses all four corners is round (an ellipse in the box,
+  used for gaps, clamps and contact points); anything else becomes tiles, one per walkable sample
+  (normal y at least 0.57, about 55 degrees) with its height, gradient and uphill direction. A
+  static whose top is hidden under other bodies gets no surface. Tiles of one body link only by
+  walking; walking allows a rise of 0.4 m plus the slope times each tile's half diagonal, and
+  stepping down onto or off a slope by up to 0.6 m more. Tiles near an edge cost more (4x, 2x,
+  1.3x for the three outer rings), and jump and drop links pay for take-off or landing away from
+  the body's centre line, so paths keep to the middle of a track and leave a kicker straight.
+  Nobody jumps up onto a slope from its side. A jump off a tile that rises toward the target adds
+  the ramp's launch (v sin a up, v cos a forward at the run speed) to the ballistic reach, which is
+  how kickers work. A target resting on a higher surface is not touchable from the floor under it.
+  The obstacle grid uses the same tiles. Bodies count only after the first step in the physics
+  query pipeline, so sampling uses the pending-aware filtered ray cast.
 - Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come
   from the player's measured capabilities (jump height, run speed, gravity): a link exists when the
   height difference is under the jump height and the horizontal gap is under the ballistic reach
@@ -1135,7 +1178,11 @@ hesitation (novice sometimes lets go of the stick for a moment). The seed drives
   turning radius, so it brakes before a corner it cannot take flat out, and drifts when the
   corner radius is under 1.5 times that radius.
 - Marble: waypoints from the surface path, steered with a velocity controller (desired velocity
-  toward the waypoint, capped by the distance to the next edge, minus current velocity).
+  toward the waypoint, capped by the distance to the next edge, minus current velocity). It aims at
+  the farthest path point it can reach in a straight line (within 0.8 m of every point between),
+  plans the speed for the turn after it from the turn angle, goes full speed into a jump link,
+  takes the speed a drop needs, and presses jump when it reaches the take-off line of a jump link.
+  The platformer walks the same straight runs of walk links.
 - Twin-stick: moves by weighted repulsion from enemies and walls (kiting) and attraction to
   pickups when nothing is close, aims at the nearest enemy with lead, fires when the aim error is
   small.
@@ -1154,7 +1201,7 @@ The main bot is chosen from the player's controller; `--bot` overrides it.
 Each finding has a severity (error, warning, info), a code, a message with coordinates and
 numbers, the evidence (which runs, seeds, skills) and a fix. Codes: `script_error`, `nan`,
 `no_player`, `no_goal`, `unbeatable`, `too_hard`, `too_easy`, `unreachable`, `never_taken`,
-`stuck`, `fell_out`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
+`stuck`, `fell_out`, `falls_here`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
 `impossible_corner`, `entity_leak`, `slow_step`, plus the static `check` codes.
 
 Fixes are computed where possible. A tunable declared with `g.tune` is swept over its range

@@ -216,6 +216,164 @@ fn race_falls(world: &World, runs: &[&RunResult]) -> Option<Finding> {
     )
 }
 
+fn path_turn(paths: &[&[(f32, Vec3)]], at: Vec3) -> Option<(f32, f32)> {
+    let mut best: Option<(f32, f32, f32)> = None;
+    let mut pieces: Vec<&[(f32, Vec3)]> = Vec::new();
+    for path in paths {
+        let mut s = 0;
+        for k in 1..path.len() {
+            if (path[k].1 - path[k - 1].1).length() > 8.0 {
+                pieces.push(&path[s..k]);
+                s = k;
+            }
+        }
+        pieces.push(&path[s..]);
+    }
+    for path in &pieces {
+        let Some((i, d)) = path.iter().enumerate().map(|(i, p)| (i, xz_len(p.1 - at))).min_by(|a, b| a.1.total_cmp(&b.1)) else { continue };
+        if d > 4.0 {
+            continue;
+        }
+        let walk = |dir: isize| -> Option<Vec3> {
+            let mut k = i as isize;
+            let mut acc = 0.0;
+            while k + dir >= 0 && ((k + dir) as usize) < path.len() {
+                acc += xz_len(path[(k + dir) as usize].1 - path[k as usize].1);
+                k += dir;
+                if acc >= 9.0 {
+                    return Some(path[k as usize].1);
+                }
+            }
+            None
+        };
+        let (Some(a), Some(b)) = (walk(-1), walk(1)) else { continue };
+        let p = path[i].1;
+        let d1 = Vec3::new(p.x - a.x, 0.0, p.z - a.z).normalize_or_zero();
+        let d2 = Vec3::new(b.x - p.x, 0.0, b.z - p.z).normalize_or_zero();
+        let turn = d1.dot(d2).clamp(-1.0, 1.0).acos().to_degrees();
+        let drop = a.y - p.y;
+        if best.is_none_or(|x| d < x.0) {
+            best = Some((d, turn, drop));
+        }
+    }
+    best.map(|b| (b.1, b.2))
+}
+
+fn xz_len(v: Vec3) -> f32 {
+    Vec3::new(v.x, 0.0, v.z).length()
+}
+
+fn edge_falls(world: &World, runs: &[&RunResult], source: Option<&str>) -> Option<Finding> {
+    if world.race_laps.is_some() {
+        return None;
+    }
+    let mut pts: Vec<(Vec3, usize)> = Vec::new();
+    for (i, r) in runs.iter().enumerate() {
+        for f in r.edge_falls.iter().filter(|f| !f.knocked) {
+            pts.push((f.from, i));
+        }
+    }
+    let all_clusters = cluster(&pts, 6.0);
+    let others: Vec<String> = all_clusters
+        .iter()
+        .skip(1)
+        .filter(|o| {
+            let ids: Vec<usize> = o.1.iter().copied().filter(|i| runs[*i].spec.skill == Skill::Novice).collect();
+            distinct(&ids) >= 2
+        })
+        .take(3)
+        .map(|o| {
+            let ids: Vec<usize> = o.1.iter().copied().filter(|i| runs[*i].spec.skill == Skill::Novice).collect();
+            format!("{} ({} novice runs)", fmt_v(o.0), distinct(&ids))
+        })
+        .collect();
+    let c = all_clusters.into_iter().next()?;
+    let count = |sk: Skill| -> (usize, usize) {
+        let ids: Vec<usize> = c.1.iter().copied().filter(|i| runs[*i].spec.skill == sk).collect();
+        (distinct(&ids), runs.iter().filter(|r| r.spec.skill == sk).count())
+    };
+    let (nk, nn) = count(Skill::Novice);
+    let (gk, gn) = count(Skill::Good);
+    let (ek, en) = count(Skill::Expert);
+    if nk < 2 || nk * 4 < nn {
+        return None;
+    }
+    let here: Vec<&crate::run::EdgeFall> = runs.iter().flat_map(|r| r.edge_falls.iter()).filter(|f| !f.knocked && (f.from - c.0).length() < 6.0).collect();
+    let speed = here.iter().map(|f| f.speed).sum::<f32>() / here.len().max(1) as f32;
+    let mut seen: Vec<f32> = here.iter().map(|f| f.seen.unwrap_or(0.0)).collect();
+    seen.sort_by(|a, b| a.total_cmp(b));
+    let seen_med = seen.get(seen.len() / 2).copied().unwrap_or(0.0);
+    let wins: Vec<&[(f32, Vec3)]> = runs.iter().filter(|r| r.outcome == Outcome::Won).map(|r| r.path.as_slice()).collect();
+    let all: Vec<&[(f32, Vec3)]> = runs.iter().map(|r| r.path.as_slice()).collect();
+    let turn = path_turn(&wins, c.0).or_else(|| path_turn(&all, c.0));
+    let bend = turn.is_some_and(|t| t.0 >= 25.0);
+    let feet = c.0 - Vec3::Y * 0.6;
+    let ent = world.nav.surface_at(feet).map(|i| world.nav.surfaces[i].ent);
+    let line = ent.and_then(|e| world.lines.get(&e).copied());
+    let fdir = here.iter().fold(Vec3::ZERO, |a, f| a + f.dir).normalize_or_zero();
+    let jump = world
+        .nav
+        .edges
+        .iter()
+        .flatten()
+        .filter(|e| e.kind != crate::nav::Link::Walk && e.gap >= 2.0 && xz_len(e.from_pt - c.0) < 3.0)
+        .filter(|e| {
+            let d = e.to_pt - e.from_pt;
+            Vec3::new(d.x, 0.0, d.z).normalize_or_zero().dot(fdir) > 0.8
+        })
+        .filter(|e| world.nav.surfaces[e.to].ent != world.nav.surfaces[e.from].ent)
+        .filter(|e| world.nav.walk_dist(e.from, e.to, e.gap * 3.0 + 10.0).is_none())
+        .map(|e| e.gap)
+        .fold(None, |m: Option<f32>, g| Some(m.map_or(g, |m| m.min(g))));
+    if let Some(gap) = jump {
+        let mut f = Finding::warning(
+            "falls_here",
+            format!("a first-timer misses the jump near {}: {nk} of {nn} novice runs (good {gk}/{gn}, expert {ek}/{en}) leave the lip at {speed:.0} m/s and drop into the {gap:.1} m gap", fmt_v(c.0)),
+        )
+        .at(c.0)
+        .line(line);
+        if let (Some(l), Some(t)) = (line, src_line(source, line)) {
+            f = f.why(format!("line {l}: {t}"));
+        }
+        return Some(f.fix("shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster"));
+    }
+    let what = if bend { "bend" } else { "edge" };
+    let mut f = Finding::warning(
+        "falls_here",
+        format!("a first-timer falls off at the {what} near {}: {nk} of {nn} novice runs (good {gk}/{gn}, expert {ek}/{en}), leaving the track at {speed:.0} m/s", fmt_v(c.0)),
+    )
+    .at(c.0);
+    if let Some((t, drop)) = turn {
+        let mut w = format!("the course turns {t:.0} deg here");
+        if drop > 1.5 {
+            w.push_str(&format!(" right after a {drop:.1} m drop"));
+        }
+        f = f.why(w);
+    }
+    f = f.why(if seen_med < 0.05 {
+        "the game camera does not show the edge before the marble leaves it".to_string()
+    } else if seen_med < 1.5 {
+        format!("the edge is on screen only {seen_med:.1} s before the marble leaves it; a first-time player needs about 0.25 s to react and more to brake")
+    } else {
+        format!("the edge is on screen {seen_med:.1} s before the marble leaves it, but a first-timer arrives too fast to turn")
+    });
+    if !others.is_empty() {
+        f = f.why(format!("first-timers also fall near {}", others.join(", ")));
+    }
+    if let (Some(l), Some(t)) = (line, src_line(source, line)) {
+        f = f.why(format!("line {l}: {t}"));
+    }
+    let mut fix = if bend { "widen this bend or add a rail on its outside".to_string() } else { "add a rail or a lip on this edge, or widen the track".to_string() };
+    if turn.is_some_and(|t| t.1 > 1.5) {
+        fix.push_str(", or flatten the drop before it so players arrive slower");
+    }
+    if seen_med < 0.8 {
+        fix.push_str("; raise the follow camera (g.camera.follow(player, { height })) so the turn shows earlier");
+    }
+    f = f.line(line).fix(fix);
+    Some(f)
+}
+
 fn who(r: &RunResult) -> String {
     format!("{} {}, seed {}", r.spec.skill.name(), r.spec.bot.name(), r.spec.seed)
 }
@@ -437,7 +595,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
                 };
                 out.push(Finding::warning("too_hard", format!("novice wins {nw}/{nr} while expert wins {ew}/{er}: a first-time player will not finish")).fix(fix));
             }
-            let damage_any = main_runs.iter().any(|r| !r.damage.is_empty() || r.outcome == Outcome::Lost);
+            let damage_any = main_runs.iter().any(|r| !r.damage.is_empty() || !r.edge_falls.is_empty() || r.outcome == Outcome::Lost);
             let gw = good.map(|g| g.0 == g.1).unwrap_or(true);
             if nw == nr && ew == er && gw && !damage_any {
                 let med = stats.iter().find(|s| s.skill == "novice").and_then(|s| s.median_win_s).unwrap_or(0.0);
@@ -540,6 +698,9 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         if let Some(f) = race_falls(world, &main_runs) {
             out.push(f);
         }
+    }
+    if let Some(f) = edge_falls(world, &main_runs, inp.source) {
+        out.push(f);
     }
     let fell: Vec<&RunResult> = runs.iter().filter(|r| r.fell.is_some()).collect();
     if !fell.is_empty() {

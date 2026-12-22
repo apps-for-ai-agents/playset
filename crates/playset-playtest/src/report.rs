@@ -156,6 +156,8 @@ pub struct RunLine {
     pub laps: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub falls: Option<usize>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub fell_at: Vec<[f32; 3]>,
 }
 
 impl Report {

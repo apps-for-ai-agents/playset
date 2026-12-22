@@ -281,6 +281,12 @@ pub trait Sim {
     fn camera_probe(&self) -> Option<CamProbe> {
         None
     }
+    fn sample_tops(&self, _id: u32, _lo: Vec3, _hi: Vec3, _nx: usize, _nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
+        None
+    }
+    fn static_overlap(&self, _center: Vec3, _half: Vec3) -> Vec<u32> {
+        Vec::new()
+    }
     fn capabilities(&self, ctrl: &ControllerDesc, body_height: f32) -> crate::world::Caps {
         crate::world::measured_caps(ctrl, self.gravity(), body_height)
     }
@@ -393,6 +399,20 @@ pub fn obs_of(o: &playset_core::Observation, camera: Camera, input_map: Option<[
     }
 }
 
+pub fn sample_tops(c: &playset_core::Core, id: u32, lo: Vec3, hi: Vec3, nx: usize, nz: usize) -> Vec<Option<(Vec3, Vec3)>> {
+    let mut v = Vec::with_capacity(nx * nz);
+    let len = hi.y - lo.y + 1.0;
+    for j in 0..nz {
+        for i in 0..nx {
+            let x = lo.x + (i as f32 + 0.5) * (hi.x - lo.x) / nx as f32;
+            let z = lo.z + (j as f32 + 0.5) * (hi.z - lo.z) / nz as f32;
+            let first = c.physics.raycast_filtered(Vec3::new(x, hi.y + 0.5, z), -Vec3::Y, len, None, playset_physics::Group::World.bit(), false);
+            v.push(first.filter(|h| c.physics.user(h.body) == Some(id as u64)).map(|h| (h.point, h.normal)));
+        }
+    }
+    v
+}
+
 pub fn camera_probe(c: &playset_core::Core) -> CamProbe {
     let cam = c.last_camera;
     let eye = Vec3::from(cam.eye);
@@ -487,6 +507,20 @@ impl Sim for GameSim {
     }
     fn camera_probe(&self) -> Option<CamProbe> {
         Some(self.game.with_core(camera_probe))
+    }
+    fn sample_tops(&self, id: u32, lo: Vec3, hi: Vec3, nx: usize, nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
+        Some(self.game.with_core(|c| sample_tops(c, id, lo, hi, nx, nz)))
+    }
+    fn static_overlap(&self, center: Vec3, half: Vec3) -> Vec<u32> {
+        self.game.with_core(|c| {
+            let shape = playset_physics::Shape::Box { half: half.max(Vec3::splat(0.05)) };
+            c.physics
+                .overlap_shape(&shape, center, glam::Quat::IDENTITY, u32::MAX, false)
+                .into_iter()
+                .filter(|b| c.physics.kind(*b) == Some(playset_physics::BodyKind::Static))
+                .filter_map(|b| c.physics.user(b).map(|u| u as u32))
+                .collect()
+        })
     }
 }
 

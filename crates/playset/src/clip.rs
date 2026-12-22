@@ -255,6 +255,9 @@ pub fn opts_from(a: &Args) -> Result<ClipOpts, String> {
     }
     o.drive.bot = a.get("bot").map(|s| s.to_string());
     o.drive.seed = a.num("seed", 1.0)? as u64;
+    if let Some(s) = a.get("skill") {
+        o.drive.skill = playset_playtest::skill::Skill::parse(s).ok_or_else(|| format!("unknown skill \"{s}\"; skills: novice, good, expert"))?;
+    }
     for s in a.all("set") {
         parse_set(&s, &mut o.drive.tunables, &mut o.drive.overrides)?;
     }
@@ -264,7 +267,7 @@ pub fn opts_from(a: &Args) -> Result<ClipOpts, String> {
 pub fn main(args: &[String]) -> i32 {
     let a = Args::parse(args, &[]);
     let Some(path) = a.pos.first() else {
-        eprintln!("usage: playset clip game.js -o clip.gif|clip.mp4 [--seconds 6] [--start 0] [--fps 15] [--size 640x360] [--angle game|overview|top|side|front|player] [--bot NAME|none] [--seed N] [--set name=value]");
+        eprintln!("usage: playset clip game.js -o clip.gif|clip.mp4 [--seconds 6] [--start 0] [--fps 15] [--size 640x360] [--angle game|overview|top|side|front|player] [--bot NAME|none] [--skill novice|good|expert] [--seed N] [--set name=value]");
         return 2;
     };
     let o = match opts_from(&a) {

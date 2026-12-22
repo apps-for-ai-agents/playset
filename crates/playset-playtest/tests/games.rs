@@ -54,6 +54,22 @@ fn camera_in_wall_is_reported() {
 }
 
 #[test]
+fn kicker_over_gap_is_beatable() {
+    let r = race("kicker_gap.js");
+    assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}
+
+#[test]
+fn ramp_to_ledge_is_beatable() {
+    let r = race("ramp_ledge.js");
+    assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}
+
+#[test]
 fn steps_is_beatable() {
     let r = run("steps.js");
     assert!(r.beatable, "{}", r.to_text());
