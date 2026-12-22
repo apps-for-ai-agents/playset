@@ -754,5 +754,7 @@ pub fn floating_island(cx: &mut Ctx) -> Prefab {
         }
     }
     m.ground_ao = false;
-    m.finish(Rig::None, ColliderHint::Convex, 0, size)
+    let rr = rad * stretch.min(1.0 / stretch) * 0.95;
+    let hh = (depth * 0.3).max(0.3);
+    m.finish(Rig::None, ColliderHint::Cylinder { half_height: hh, radius: rr, center: v3(0.0, 0.07 - hh, 0.0) }, 0, size)
 }
