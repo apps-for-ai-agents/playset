@@ -1,0 +1,99 @@
+use glam::{Mat4, Quat, Vec3};
+use playset_mesh::{AnimState, Rig};
+use playset_scene::{Frame, Instance, PointLight};
+
+use crate::world::{Entity, EntityId};
+use crate::Core;
+
+impl Core {
+    pub fn local_matrix(&self, e: &Entity) -> Mat4 {
+        let mut pos = e.pos;
+        let mut rot = e.rot;
+        if e.bob != 0.0 {
+            pos.y += (self.time * 2.4 + e.bob_phase).sin() * e.bob;
+        }
+        if e.spin != Vec3::ZERO {
+            let a = e.spin * self.time;
+            rot *= Quat::from_euler(glam::EulerRot::YXZ, a.y.to_radians(), a.x.to_radians(), a.z.to_radians());
+        }
+        let s = e.squash;
+        let sq = Vec3::new(1.0 + s * 0.5, 1.0 - s, 1.0 + s * 0.5);
+        Mat4::from_scale_rotation_translation(e.scale * sq, rot, pos)
+    }
+
+    pub fn world_matrix(&self, id: EntityId) -> Mat4 {
+        let mut m = Mat4::IDENTITY;
+        let mut cur = Some(id);
+        let mut depth = 0;
+        while let Some(c) = cur {
+            let Some(e) = self.store.get(c) else { break };
+            m = self.local_matrix(e) * m;
+            cur = e.parent;
+            depth += 1;
+            if depth > 16 {
+                break;
+            }
+        }
+        m
+    }
+
+    pub fn world_pos(&self, id: EntityId) -> Vec3 {
+        match self.store.get(id) {
+            Some(e) if e.parent.is_some() => self.world_matrix(id).transform_point3(Vec3::ZERO),
+            Some(e) => e.pos,
+            None => Vec3::ZERO,
+        }
+    }
+
+    pub fn build_frame(&self, camera: playset_scene::Camera) -> Frame {
+        let mut f = Frame { camera, env: self.env.clone(), time: self.real_time, ..Frame::default() };
+        f.instances.reserve(self.store.count * 2);
+        for e in self.store.iter() {
+            if !e.visible {
+                continue;
+            }
+            if e.invuln > 0.0 && ((e.invuln * 14.0) as i32) % 2 == 1 {
+                continue;
+            }
+            let world = self.world_matrix(e.id);
+            let flash = (e.flash / 0.18).clamp(0.0, 1.0);
+            let mut tint = e.tint;
+            if flash > 0.0 {
+                for i in 0..3 {
+                    tint[i] += (e.flash_color[i] * 2.5 - tint[i]) * flash;
+                }
+            }
+            let emissive = e.emissive + flash * 1.5;
+            let anim = AnimState {
+                time: e.anim_time,
+                speed: if e.ctrl.is_some() { e.ctrl_state.speed } else { Vec3::new(e.vel.x, 0.0, e.vel.z).length() },
+                vertical_speed: e.vel.y,
+                grounded: e.ctrl_state.grounded || e.ctrl.is_none(),
+                turn: e.turn,
+                action: 0.0,
+            };
+            for p in &e.visual {
+                let mut m = world * p.local;
+                if p.rig != Rig::None {
+                    let a = playset_mesh::animate(p.rig, &p.name, &anim);
+                    if a != Mat4::IDENTITY {
+                        m = m * Mat4::from_translation(p.pivot) * a * Mat4::from_translation(-p.pivot);
+                    }
+                }
+                let t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
+                f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: e.flags | p.flags });
+            }
+            if let Some((c, i, r)) = e.light {
+                let p = world.transform_point3(Vec3::new(0.0, e.center.y + e.half.y * 0.6, 0.0));
+                f.lights.push(PointLight { pos: p.into(), color: c, intensity: i, range: r });
+            }
+        }
+        self.fx.particles(&mut f.particles);
+        f.fade = [self.juice.flash[0], self.juice.flash[1], self.juice.flash[2], self.juice.flash_a];
+        if self.fade_a > 0.0 {
+            f.fade = [0.02, 0.02, 0.05, self.fade_a.max(f.fade[3])];
+        }
+        self.build_hud(&mut f.hud, 0.0);
+        f
+    }
+}

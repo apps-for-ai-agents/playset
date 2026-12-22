@@ -1,0 +1,301 @@
+use glam::{Mat4, Quat, Vec3};
+use playset_mesh::Rig;
+use playset_physics::{BodyId, ControllerDesc, ControllerState};
+use playset_scene::MeshId;
+use serde::{Deserialize, Serialize};
+
+use crate::ai::Ai;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct EntityId(pub u32);
+
+pub const INDEX_BITS: u32 = 20;
+pub const INDEX_MASK: u32 = (1 << INDEX_BITS) - 1;
+
+impl EntityId {
+    pub fn new(index: u32, gen: u32) -> EntityId {
+        EntityId((index & INDEX_MASK) | ((gen & 0xfff) << INDEX_BITS))
+    }
+    pub fn index(self) -> usize {
+        (self.0 & INDEX_MASK) as usize
+    }
+    pub fn gen(self) -> u32 {
+        self.0 >> INDEX_BITS
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BodyMode {
+    None,
+    Static,
+    Dynamic,
+    Kinematic,
+    Sensor,
+}
+
+impl BodyMode {
+    pub fn name(self) -> &'static str {
+        match self {
+            BodyMode::None => "none",
+            BodyMode::Static => "static",
+            BodyMode::Dynamic => "dynamic",
+            BodyMode::Kinematic => "kinematic",
+            BodyMode::Sensor => "sensor",
+        }
+    }
+    pub fn parse(s: &str) -> Option<BodyMode> {
+        Some(match s {
+            "none" | "ghost" | "decor" | "decoration" => BodyMode::None,
+            "static" | "solid" | "fixed" | "wall" => BodyMode::Static,
+            "dynamic" | "physics" | "rigid" | "prop" => BodyMode::Dynamic,
+            "kinematic" | "moving" | "platform" => BodyMode::Kinematic,
+            "sensor" | "trigger" | "area" | "zone" => BodyMode::Sensor,
+            _ => return None,
+        })
+    }
+    pub const NAMES: &'static [&'static str] = &["static", "dynamic", "kinematic", "sensor", "none"];
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CtrlKind {
+    Platformer,
+    Kart,
+    Marble,
+    TwinStick,
+    TopDown,
+    Flyer,
+}
+
+impl CtrlKind {
+    pub const NAMES: &'static [&'static str] = &["platformer", "kart", "marble", "twinstick", "topdown", "flyer"];
+    pub fn parse(s: &str) -> Option<CtrlKind> {
+        Some(match s.to_lowercase().replace(['-', '_', ' '], "").as_str() {
+            "platformer" | "platform" | "character" | "player" | "thirdperson" | "walker" => CtrlKind::Platformer,
+            "kart" | "car" | "racer" | "vehicle" | "racing" => CtrlKind::Kart,
+            "marble" | "ball" | "roll" | "roller" => CtrlKind::Marble,
+            "twinstick" | "shooter" | "twin" => CtrlKind::TwinStick,
+            "topdown" | "top" | "rpg" => CtrlKind::TopDown,
+            "flyer" | "fly" | "plane" | "flight" | "ship" | "bird" => CtrlKind::Flyer,
+            _ => return None,
+        })
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            CtrlKind::Platformer => "platformer",
+            CtrlKind::Kart => "kart",
+            CtrlKind::Marble => "marble",
+            CtrlKind::TwinStick => "twinstick",
+            CtrlKind::TopDown => "topdown",
+            CtrlKind::Flyer => "flyer",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct VisualPart {
+    pub mesh: MeshId,
+    pub local: Mat4,
+    pub pivot: Vec3,
+    pub name: String,
+    pub rig: Rig,
+    pub flags: u32,
+    pub tint: [f32; 4],
+}
+
+#[derive(Clone, Debug)]
+pub struct Projectile {
+    pub vel: Vec3,
+    pub damage: f32,
+    pub owner: Option<EntityId>,
+    pub gravity: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Entity {
+    pub id: EntityId,
+    pub prefab: String,
+    pub tags: Vec<u16>,
+    pub pos: Vec3,
+    pub rot: Quat,
+    pub scale: Vec3,
+    pub parent: Option<EntityId>,
+    pub visual: Vec<VisualPart>,
+    pub visible: bool,
+    pub tint: [f32; 4],
+    pub emissive: f32,
+    pub flash: f32,
+    pub flash_color: [f32; 3],
+    pub flags: u32,
+    pub body: BodyMode,
+    pub body_id: Option<BodyId>,
+    pub center: Vec3,
+    pub half: Vec3,
+    pub radius: f32,
+    pub control: Option<ControllerDesc>,
+    pub ctrl: Option<CtrlKind>,
+    pub ctrl_state: ControllerState,
+    pub ai: Option<Ai>,
+    pub vel: Vec3,
+    pub prev_pos: Vec3,
+    pub health: Option<f32>,
+    pub max_health: f32,
+    pub invuln: f32,
+    pub squash: f32,
+    pub squash_v: f32,
+    pub spin: Vec3,
+    pub bob: f32,
+    pub bob_phase: f32,
+    pub bob_offset: f32,
+    pub light: Option<([f32; 3], f32, f32)>,
+    pub label: Option<String>,
+    pub show_bar: bool,
+    pub life: Option<f32>,
+    pub line: Option<u32>,
+    pub anim_time: f32,
+    pub turn: f32,
+    pub home: Vec3,
+    pub projectile: Option<Projectile>,
+    pub pickup_value: f32,
+    pub taken: bool,
+    pub driven: bool,
+    pub dead: bool,
+}
+
+impl Entity {
+    pub fn new(id: EntityId, prefab: &str, pos: Vec3) -> Entity {
+        Entity {
+            id,
+            prefab: prefab.to_string(),
+            tags: Vec::new(),
+            pos,
+            rot: Quat::IDENTITY,
+            scale: Vec3::ONE,
+            parent: None,
+            visual: Vec::new(),
+            visible: true,
+            tint: [1.0; 4],
+            emissive: 0.0,
+            flash: 0.0,
+            flash_color: [1.0; 3],
+            flags: playset_scene::flags::DEFAULT,
+            body: BodyMode::None,
+            body_id: None,
+            center: Vec3::ZERO,
+            half: Vec3::splat(0.5),
+            radius: 0.5,
+            control: None,
+            ctrl: None,
+            ctrl_state: ControllerState::default(),
+            ai: None,
+            vel: Vec3::ZERO,
+            prev_pos: pos,
+            health: None,
+            max_health: 0.0,
+            invuln: 0.0,
+            squash: 0.0,
+            squash_v: 0.0,
+            spin: Vec3::ZERO,
+            bob: 0.0,
+            bob_phase: 0.0,
+            bob_offset: 0.0,
+            light: None,
+            label: None,
+            show_bar: false,
+            life: None,
+            line: None,
+            anim_time: 0.0,
+            turn: 0.0,
+            home: pos,
+            projectile: None,
+            pickup_value: 1.0,
+            taken: false,
+            driven: false,
+            dead: false,
+        }
+    }
+    pub fn yaw(&self) -> f32 {
+        let f = self.rot * Vec3::NEG_Z;
+        (-f.x).atan2(-f.z)
+    }
+    pub fn forward(&self) -> Vec3 {
+        self.rot * Vec3::NEG_Z
+    }
+    pub fn world_half(&self) -> Vec3 {
+        let h = self.half * self.scale.abs();
+        let m = glam::Mat3::from_quat(self.rot);
+        let ax = m.x_axis.abs() * h.x;
+        let ay = m.y_axis.abs() * h.y;
+        let az = m.z_axis.abs() * h.z;
+        ax + ay + az
+    }
+    pub fn world_center(&self) -> Vec3 {
+        self.pos + self.rot * (self.center * self.scale)
+    }
+}
+
+pub struct Slot {
+    pub gen: u32,
+    pub ent: Option<Entity>,
+}
+
+#[derive(Default)]
+pub struct Store {
+    pub slots: Vec<Slot>,
+    pub free: std::collections::VecDeque<u32>,
+    pub count: usize,
+}
+
+impl Store {
+    pub fn alloc(&mut self) -> EntityId {
+        if self.free.len() > 64 {
+            let idx = self.free.pop_front().unwrap();
+            let slot = &mut self.slots[idx as usize];
+            slot.gen = (slot.gen + 1) & 0xfff;
+            EntityId::new(idx, slot.gen)
+        } else {
+            let idx = self.slots.len() as u32;
+            self.slots.push(Slot { gen: 0, ent: None });
+            EntityId::new(idx, 0)
+        }
+    }
+    pub fn insert(&mut self, e: Entity) {
+        let i = e.id.index();
+        self.slots[i].ent = Some(e);
+        self.count += 1;
+    }
+    pub fn get(&self, id: EntityId) -> Option<&Entity> {
+        let s = self.slots.get(id.index())?;
+        if s.gen != id.gen() {
+            return None;
+        }
+        s.ent.as_ref()
+    }
+    pub fn get_mut(&mut self, id: EntityId) -> Option<&mut Entity> {
+        let s = self.slots.get_mut(id.index())?;
+        if s.gen != id.gen() {
+            return None;
+        }
+        s.ent.as_mut()
+    }
+    pub fn remove(&mut self, id: EntityId) -> Option<Entity> {
+        let s = self.slots.get_mut(id.index())?;
+        if s.gen != id.gen() {
+            return None;
+        }
+        let e = s.ent.take();
+        if e.is_some() {
+            self.count -= 1;
+            self.free.push_back(id.index() as u32);
+        }
+        e
+    }
+    pub fn ids(&self) -> Vec<EntityId> {
+        self.slots.iter().filter_map(|s| s.ent.as_ref().map(|e| e.id)).collect()
+    }
+    pub fn iter(&self) -> impl Iterator<Item = &Entity> {
+        self.slots.iter().filter_map(|s| s.ent.as_ref())
+    }
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Entity> {
+        self.slots.iter_mut().filter_map(|s| s.ent.as_mut())
+    }
+}
