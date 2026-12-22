@@ -294,6 +294,29 @@ back from the lagging eye each frame and drifted by up to 33 degrees while a twi
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
 
+**Spring arm.** Follow, chase and topdown cameras keep the eye out of geometry in four steps
+(`camera.rs`). The arm runs from a head point (target centre plus 1.5 times the half height,
+0.4 to 1.6 m) to the eye. A cone of five rays (centre and 0.4 m / 0.35 m offsets at the far end,
+all hits per ray) finds the first static, non-see-through collider wider than 0.9 m; lamp posts
+and fences are thinner and stay in view. When the free length is under 80 percent of the arm,
+the arm tries pitches 10 to 80 degrees higher and lifts to the first one that is clear (up at
+damp 9, back down at damp 2), so a wall behind the player makes the camera rise over the head
+instead of creeping into it. The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
+(three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
+collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
+stays and the collider fades. Entities on the line from the eye to the head and to the body
+centre (except those over 30 m, ground and track) and any visual whose box comes within 0.35 m of
+the eye get `cam_fade`, which multiplies their alpha by 0.3 in `frame.rs` (fades in at damp 10,
+out at 4). While the arm is squeezed, the look point slides toward the player's head, so the
+player stays centred under a lifted camera. Follow cameras on a `topdown` or `twinstick` player
+default to `turn: false` with the topdown rig's rigid pan and a 0.12 s look-ahead: walking
+backwards toward the camera no longer swings it around into the wall behind. `turn: true`
+brings the turning back. Measured on the lantern-village gallery game (`headless` with
+`CAMCHECK=1`, 11 walks of 40 s): before, 4 walks put the eye inside a barn or a market stall (10 to
+295 frames, the dark-brown screen) and 5 walks came within 0.25 m of the head; after, 0 frames
+inside and the closest is 1.70 m. `crates/playset-script/tests/camera.rs` walks a topdown hero
+around a stall, barn, house, lamps and a pine and asserts the same plus a yaw drift under 5 degrees.
+
 **Melee.** `weapon` on a spawn gives an entity a `Weapon` (core `melee.rs`); a `topdown` player
 swings on Space or click (topdown has no jump, so Space was free; E stays the script action key),
 and any armed entity swings from `e.swing()`. A swing lasts 0.3 s and sets `e.action` 0 to 1,

@@ -48,6 +48,7 @@ fn main() {
     let t1 = Instant::now();
     let mut last_err = None;
     let mut events = std::collections::BTreeMap::<String, u32>::new();
+    let (mut cam_min, mut cam_close, mut cam_inside) = (f32::MAX, 0u32, 0u32);
     for f in 0..steps {
         let inp = if script == "BOT" { game.bot_input().and_then(|r| r.ok()).unwrap_or_default() } else { input_at(&script, f) };
         if let Err(e) = game.step(&inp) {
@@ -56,6 +57,20 @@ fn main() {
         }
         for ev in game.events() {
             *events.entry(ev.kind.clone()).or_default() += 1;
+        }
+        if std::env::var("CAMCHECK").is_ok() {
+            if let Some((d, inside)) = game.with_core(|c| c.camera_clearance()) {
+                cam_min = cam_min.min(d);
+                if d < 1.6 {
+                    cam_close += 1;
+                }
+                if !inside.is_empty() {
+                    cam_inside += 1;
+                    if cam_inside <= 5 {
+                        println!("inside t={:.2} {:?} head {:.2}", (f + 1) as f32 / 60.0, inside, d);
+                    }
+                }
+            }
         }
         if f % std::env::var("EVERY").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(60) == 0 && std::env::var("TRACE").is_ok() {
             let p = game.player();
@@ -84,6 +99,9 @@ fn main() {
     println!("{} steps in {:.3} s = {:.0} steps/s", st.frame, secs, st.frame as f64 / secs.max(1e-9));
     println!("status {:?} score {} lives {} health {:?} time {:.2} msg {:?}", st.state, st.score, st.lives, st.health, st.time, st.message);
     println!("events {:?}", events);
+    if std::env::var("CAMCHECK").is_ok() {
+        println!("camcheck inside {} frames, closer than 1.6 m to the head {} frames, closest {:.2} m", cam_inside, cam_close, cam_min);
+    }
     if let Some(p) = game.player() {
         println!("player pos {:?} vel {:?} grounded {}", p.pos, p.vel, p.grounded);
     }

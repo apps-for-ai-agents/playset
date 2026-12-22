@@ -318,10 +318,11 @@ g.camera.yaw; g.camera.mode
 You usually need no camera line at all: the player's controller picks the rig and framing. Omit
 `distance` and `height` unless you need them; the defaults are tuned per controller and far
 values make the player tiny. Options: `distance`, `height`, `fov`, `smooth`, `lookAhead`, `turn`
-(auto turn behind movement), `yaw`. The camera works like a spring arm: it pulls in in front of
-level geometry (it sees through trees, plants, pickups and small props), never drops below the
-player's feet, and holds still and looks down when the player falls off the world; the player
-respawns behind a short fade.
+(auto turn behind movement; off by default when following a `topdown` or `twinstick` walker), `yaw`.
+The camera works like a spring arm: in front of a wall it rises over the player rather than
+closing in, stays at least 1.7 m from the head, fades whatever still blocks the view (it sees
+through trees, plants, pickups and small props), never drops below the player's feet, and holds
+still and looks down when the player falls off the world; the player respawns behind a short fade.
 
 ## Juice, effects and sound
 
