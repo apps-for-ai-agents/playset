@@ -201,7 +201,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
         if let Some(t) = src_line(inp.source, *line) {
             f = f.why(format!("line {}: {}", line.unwrap_or(0), t));
         }
-        let h = hint_for_error(msg);
+        let h = if e.hint.is_empty() { hint_for_error(msg) } else { e.hint.clone() };
         if !h.is_empty() {
             f = f.fix(h);
         }

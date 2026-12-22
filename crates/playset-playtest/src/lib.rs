@@ -174,7 +174,7 @@ pub fn load_failure(label: &str, source: Option<&str>, e: &SimError) -> Report {
             f = f.why(format!("line {l}: {}", t.trim()));
         }
     }
-    let h = analyse::hint_for_error(&e.message);
+    let h = if e.hint.is_empty() { analyse::hint_for_error(&e.message) } else { e.hint.clone() };
     if !h.is_empty() {
         f = f.fix(h);
     }

@@ -99,8 +99,9 @@ pub struct Names<'a> {
 
 impl Names<'static> {
     pub fn engine() -> Names<'static> {
+        let prefabs: Vec<&'static str> = playset_core::spawn::prefab_names().into_iter().map(|s| &*Box::leak(s.into_boxed_str())).collect();
         Names {
-            prefabs: playset_mesh::prefab_names(),
+            prefabs,
             sfx: playset_audio::Mixer::sfx_names().to_vec(),
             music: playset_audio::Mixer::music_styles().to_vec(),
             fx: playset_fx::Fx::preset_names().to_vec(),

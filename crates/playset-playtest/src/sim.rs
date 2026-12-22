@@ -106,20 +106,24 @@ pub struct Obs {
     pub player: Option<u32>,
     pub camera_follow: Option<u32>,
     pub camera: Option<Camera>,
-    pub input_yaw: Option<f32>,
+    pub input_map: Option<[[f32; 2]; 2]>,
     pub entities: Vec<Ent>,
     pub events: Vec<Event>,
 }
 
 impl Obs {
     pub fn to_input(&self, dir: Vec3) -> [f32; 2] {
-        match self.input_yaw {
-            Some(yaw) => {
-                let fwd = Vec3::new(-yaw.sin(), 0.0, -yaw.cos());
-                let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+        match self.input_map {
+            Some([cx, cz]) => {
                 let d = Vec3::new(dir.x, 0.0, dir.z);
                 let d = if d.length() > 1.0 { d.normalize() } else { d };
-                [d.dot(right), d.dot(fwd)]
+                let v = [d.x * cx[0] + d.z * cz[0], d.x * cx[1] + d.z * cz[1]];
+                let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
+                if l > 1.0 {
+                    [v[0] / l, v[1] / l]
+                } else {
+                    v
+                }
             }
             None => move_input(dir, self.camera.as_ref()),
         }
@@ -141,6 +145,10 @@ pub struct SimError {
     pub line: Option<u32>,
     pub column: Option<u32>,
     pub stack: String,
+    #[serde(default)]
+    pub hint: String,
+    #[serde(default)]
+    pub source_line: String,
 }
 
 impl SimError {
@@ -169,7 +177,7 @@ impl SimError {
             }
         }
         let message = text.lines().next().unwrap_or("").trim().to_string();
-        SimError { message, line, column, stack: text.to_string() }
+        SimError { message, line, column, stack: text.to_string(), hint: String::new(), source_line: String::new() }
     }
     pub fn at(&self) -> String {
         match (self.line, self.column) {
@@ -278,7 +286,7 @@ pub fn ent_of(e: &playset_core::EntityObs) -> Ent {
         tags: e.tags.clone(),
         pos: Vec3::from(e.pos),
         vel: Vec3::from(e.vel),
-        fwd: Vec3::new(-yaw.sin(), 0.0, -yaw.cos()),
+        fwd: Vec3::new(yaw.sin(), 0.0, yaw.cos()),
         half: Vec3::from(e.half_extents),
         body: body_of(&e.body),
         controller: e.controller.clone(),
@@ -311,7 +319,18 @@ pub fn event_of(ev: &playset_core::GameEvent, score: f64) -> Option<Event> {
     })
 }
 
-pub fn obs_of(o: &playset_core::Observation, camera: Camera) -> Obs {
+pub fn sim_error(e: &playset_script::ScriptError) -> SimError {
+    SimError {
+        message: e.message.clone(),
+        line: e.line,
+        column: e.column,
+        stack: e.stack.clone(),
+        hint: e.hint.clone().unwrap_or_default(),
+        source_line: e.source_line.clone().unwrap_or_default(),
+    }
+}
+
+pub fn obs_of(o: &playset_core::Observation, camera: Camera, input_map: Option<[[f32; 2]; 2]>) -> Obs {
     let s = &o.status;
     Obs {
         frame: s.frame,
@@ -326,30 +345,37 @@ pub fn obs_of(o: &playset_core::Observation, camera: Camera) -> Obs {
         player: o.player,
         camera_follow: o.camera_follow,
         camera: Some(camera),
-        input_yaw: Some(o.camera_yaw),
+        input_map,
         entities: o.entities.iter().map(ent_of).collect(),
         events: o.events.iter().filter_map(|e| event_of(e, s.score)).collect(),
     }
 }
 
+pub fn observe_game(game: &playset_script::Game) -> Obs {
+    let cam = game.with_core(|c| c.last_camera);
+    let map = [game.input_for_world_dir([1.0, 0.0, 0.0]), game.input_for_world_dir([0.0, 0.0, 1.0])];
+    obs_of(&game.observe(), cam, Some(map))
+}
+
 impl Sim for GameSim {
     fn step(&mut self, input: &Input) -> Result<(), SimError> {
-        self.game.step(input).map_err(|e| SimError::parse(&e.to_string()))
+        self.game.step(input).map_err(|e| sim_error(&e))
     }
     fn observe(&self) -> Obs {
-        let core = &self.game.core;
-        obs_of(&core.observe(), core.last_camera)
+        observe_game(&self.game)
+    }
+    fn bot_input(&mut self) -> Option<Result<Input, SimError>> {
+        self.game.bot_input().map(|r| r.map_err(|e| sim_error(&e)))
     }
     fn tunables(&self) -> Vec<Tunable> {
         self.game
-            .core
-            .tunables
+            .tunables()
             .iter()
             .map(|t| Tunable { name: t.name.clone(), value: t.value, min: t.min.unwrap_or(t.default * 0.25), max: t.max.unwrap_or(t.default * 2.0), line: t.line })
             .collect()
     }
     fn track(&self) -> Option<Track> {
-        self.game.core.track.as_ref().map(|t| Track {
+        self.game.track().map(|t| Track {
             centre: t.centreline.iter().map(|p| Vec3::from(*p)).collect(),
             width: t.width,
             closed: t.closed,
@@ -357,15 +383,17 @@ impl Sim for GameSim {
         })
     }
     fn goal_text(&self) -> Option<String> {
-        self.game.core.goal.clone()
+        self.game.goal_text()
     }
     fn warnings(&self) -> Vec<Warning> {
-        self.game.core.warnings.iter().map(|w| Warning { line: w.line, message: w.message.clone() }).collect()
+        self.game.warnings().iter().map(|w| Warning { line: w.line, message: w.message.clone() }).collect()
     }
     fn gravity(&self) -> f32 {
-        self.game.core.gravity
+        self.game.with_core(|c| c.gravity)
     }
 }
+
+pub const OVERRIDES: &[&str] = &["speed", "jump_height", "top_speed", "turn", "accel", "torque", "max_speed", "dash", "air_control"];
 
 pub struct GameLoader {
     pub path: String,
@@ -377,9 +405,21 @@ impl GameLoader {
         let source = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         Ok(GameLoader { path: path.to_string(), source })
     }
+    pub fn file_name(&self) -> String {
+        std::path::Path::new(&self.path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| "game.js".into())
+    }
     pub fn load_game(&self, opts: &LoadOpts) -> Result<playset_script::Game, SimError> {
-        let _ = (&opts.tunables, &opts.overrides);
-        playset_script::Game::load(&self.source, opts.seed).map_err(|e| SimError::parse(&e.to_string()))
+        let lo = playset_script::LoadOptions {
+            seed: opts.seed,
+            tunables: opts.tunables.clone(),
+            overrides: opts.overrides.clone(),
+            skip_title: true,
+            file_name: self.file_name(),
+            ..playset_script::LoadOptions::default()
+        };
+        let mut g = playset_script::Game::load_with(&self.source, &lo).map_err(|e| sim_error(&e))?;
+        g.set_viewport(1280.0, 720.0);
+        Ok(g)
     }
 }
 
@@ -388,10 +428,13 @@ impl Loader for GameLoader {
         Ok(Box::new(GameSim { game: self.load_game(opts)? }))
     }
     fn label(&self) -> String {
-        std::path::Path::new(&self.path).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| self.path.clone())
+        self.file_name()
     }
     fn source(&self) -> Option<&str> {
         Some(&self.source)
+    }
+    fn supports(&self, key: &str) -> bool {
+        OVERRIDES.contains(&key)
     }
 }
 

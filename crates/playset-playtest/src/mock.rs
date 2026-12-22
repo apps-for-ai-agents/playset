@@ -436,7 +436,7 @@ impl Sim for MockSim {
             player: Some(1),
             camera_follow: Some(1),
             camera: Some(self.camera()),
-            input_yaw: None,
+            input_map: None,
             entities: ents,
             events: self.events.clone(),
         }
