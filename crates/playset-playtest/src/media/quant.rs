@@ -160,12 +160,16 @@ impl Palette {
     }
 
     pub fn map(&self, img: &Image, dither: bool) -> Vec<u8> {
+        self.map_scaled(img, if dither { 1.0 } else { 0.0 })
+    }
+
+    pub fn map_scaled(&self, img: &Image, strength: f32) -> Vec<u8> {
         let mut out = vec![0u8; img.w as usize * img.h as usize];
         let exact = self.dither == 0.0;
         let mut offs = [0i16; 64];
-        if dither && !exact {
+        if strength > 0.0 && !exact {
             for (o, &b) in offs.iter_mut().zip(BAYER8.iter()) {
-                *o = (((b as f32 + 0.5) / 64.0 - 0.5) * self.dither).round() as i16;
+                *o = (((b as f32 + 0.5) / 64.0 - 0.5) * self.dither * strength).round() as i16;
             }
         }
         let shift = 8 - CACHE_BITS;

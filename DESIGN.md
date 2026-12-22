@@ -1484,13 +1484,20 @@ under 1/14), playset check gives the camera fix`.
 
 Shots render one `Frame` offscreen after N steps driven by a bot or given inputs; `--angle`
 replaces the game camera by a framing computed from the scene bounds (top, side, front, three
-quarter, or several at once). Clips capture every few steps; the GIF encoder builds one global
-palette for the whole clip (median cut over pixels sampled from all frames, then a few k-means
-passes in a perceptual colour space), maps pixels through a 32x32x32 cache with ordered
-dithering (stable between frames, unlike error diffusion), and writes only the changed rectangle
-of each frame, with unchanged pixels transparent. MP4 goes through `ffmpeg` when it exists, with
-the game's audio rendered offline by `playset-audio` into a WAV. Every clip also writes a contact
-sheet PNG (3x2 frames with timestamps), because agents see images, not video.
+quarter, or several at once). Clips capture every few steps. The GIF gives every frame its own
+255-colour palette, built only from the pixels that frame changes (median cut, then a few k-means
+passes in a perceptual colour space), and maps them through a 64x64x64 cache with half-strength
+ordered dithering (stable between frames, unlike error diffusion). A pixel is rewritten when a channel moved more than 3 levels from the
+value last written; otherwise it stays transparent and the frame only covers the changed
+rectangle. Small drifts left faint copies of faded banners, so each frame also rewrites one band
+of 8-pixel rows exactly, and every pixel is refreshed once every 15 frames. Above 3 MB the
+encoder raises the threshold to 8 and 14 levels, then keeps every second frame, then scales the
+frames down, and the clip summary says which. Canyon-flyer at 640x360 and 15 fps: 9.1 MB for
+8 s before, 2.9 MB now, 3.6 levels mean difference from an MP4 of the same frames. The contact
+sheet is cut from the raw frames, never from the GIF, so colours on it are what `shot` shows. MP4
+goes through `ffmpeg` when it exists, with the game's audio rendered offline by `playset-audio`
+into a WAV. Every clip also writes a contact sheet PNG (3x2 frames with timestamps), because
+agents see images, not video.
 
 #### MCP
 
