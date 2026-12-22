@@ -124,9 +124,10 @@ fn fs_post(in: FullOut) -> @location(0) vec4<f32> {
     } else {
         c = aces(c * 0.8);
     }
-    let lc = max(c, vec3<f32>(0.0));
-    c = pow(lc / 0.18, vec3<f32>(contrast)) * 0.18;
-    c = min(c, vec3<f32>(1.0));
+    c = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    var pc = pow(c, vec3<f32>(1.0 / 2.2));
+    pc = pc + (contrast - 1.0) * (pc - 0.5) * 4.0 * pc * (1.0 - pc);
+    c = pow(clamp(pc, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
     let asp = pp.extra.w;
     let q = (in.uv - 0.5) * vec2<f32>(asp, 1.0);
     let r = length(q) / length(vec2<f32>(asp, 1.0) * 0.5);

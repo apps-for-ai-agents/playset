@@ -7,4 +7,6 @@ license.workspace = true
 [dependencies]
 playset-scene = { workspace = true }
 playset-core = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
+rquickjs = { workspace = true }
