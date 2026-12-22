@@ -24,18 +24,17 @@ fn vehicle_finish(mut m: Model, wheel_r: f32, size: Vec3) -> Prefab {
 
 fn helmet_driver(m: &mut Model, at: Vec3, suit: Vec3, helmet: Vec3) {
     m.part("driver", at);
-    let skin = c(pal::SKIN);
     m.add(lathe(&[(0.0, 0.0), (0.2, 0.02), (0.22, 0.15), (0.17, 0.32), (0.08, 0.4), (0.0, 0.41)], 10, false, false), Xf::atv(at), Look::smooth(suit));
     let head = at + v3(0.0, 0.6, 0.02);
-    let hr = 0.24;
-    let _ = skin;
-    let shell = hr * 1.12;
+    let shell = 0.24 * 1.12;
     m.add(uv_sphere(shell, 14, 10), Xf::atv(head).s(1.0, 0.98, 1.06), Look::smooth(helmet).rough(0.22).metal(0.15));
-    m.add(uv_sphere(shell, 14, 8), Xf::atv(head + v3(0.0, -0.005, 0.05)).s(0.86, 0.4, 0.96), Look::smooth(c(0x18222e)).rough(0.08).metal(0.4));
-    let band = |w: f32, r: f32| vec![(r - 0.006, -w), (r + 0.006, 0.0), (r - 0.006, w)];
-    m.add(lathe(&band(0.035, shell * 1.015), 16, false, false), Xf::atv(head).rz(90.0).s(1.0, 1.0, 1.06), Look::smooth(c(pal::WHITE)).rough(0.3));
+    m.add(uv_sphere(shell, 12, 6), Xf::atv(head + v3(0.0, -0.01, 0.07)).s(0.86, 0.5, 0.95), Look::smooth(c(0x18222e)).rough(0.08).metal(0.4));
+    let crown = head + v3(0.0, 0.01, -0.012);
+    let ridge = |w: f32, r: f32| vec![(r - 0.03, -w), (r + 0.006, -w * 0.5), (r + 0.006, w * 0.5), (r - 0.03, w)];
+    m.add(lathe(&ridge(0.04, shell * 1.01), 16, false, false), Xf::atv(crown).rz(90.0).s(1.0, 1.0, 1.06), Look::smooth(c(pal::WHITE)).rough(0.3));
     for side in [-1.0f32, 1.0] {
-        m.add(lathe(&band(0.012, shell * 1.01), 16, false, false), Xf::atv(head + v3(0.075 * side, 0.0, 0.0)).rz(90.0).s(1.0, 0.97, 1.05), Look::smooth(c(pal::WHITE)).rough(0.3));
+        let pin = vec![(0.232, -0.012), (0.268, 0.0), (0.232, 0.012)];
+        m.add(lathe(&pin, 16, false, false), Xf::atv(crown + v3(0.085 * side, 0.0, 0.0)).rz(90.0).s(1.0, 1.0, 1.06), Look::smooth(c(pal::WHITE)).rough(0.3));
     }
     m.add(lathe(&[(shell * 0.86, -0.03), (shell * 0.9, 0.0), (shell * 0.86, 0.03)], 14, false, false), Xf::atv(head + v3(0.0, -shell * 0.52, 0.0)), Look::smooth(c(0x2a2f38)).rough(0.6));
     for side in [-1.0f32, 1.0] {
