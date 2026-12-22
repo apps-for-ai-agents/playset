@@ -1669,6 +1669,7 @@ dependencies = [
  "glam 0.34.4",
  "playset-audio",
  "playset-core",
+ "playset-mesh",
  "playset-playtest",
  "playset-render",
  "playset-scene",

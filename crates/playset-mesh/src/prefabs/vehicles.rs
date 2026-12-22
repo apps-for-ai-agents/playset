@@ -1,4 +1,3 @@
-use super::characters::{eyes, face_point};
 use super::*;
 use glam::Quat;
 

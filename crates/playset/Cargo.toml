@@ -17,6 +17,7 @@ playset-script = { workspace = true }
 playset-render = { workspace = true }
 playset-audio = { workspace = true }
 playset-playtest = { workspace = true }
+playset-mesh = { workspace = true }
 serde_json = { workspace = true }
 glam = { workspace = true }
 png = "0.18"
