@@ -189,7 +189,7 @@ fn op_goal(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 
 pub const WORLD_OPTS: &[&str] = &[
     "sky", "fog", "ground", "groundSize", "water", "gravity", "killY", "bloom", "outline", "toon", "exposure", "saturation", "contrast", "sun", "ambient", "clouds",
-    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance", "backdrop", "terrain",
+    "stars", "vignette", "ao", "sunColor", "sunIntensity", "skyColor", "horizon", "fogColor", "waterColor", "shadowDistance", "backdrop", "terrain", "decor",
 ];
 
 fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
@@ -201,11 +201,10 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
         false
     };
     if !sky_given {
-        let a0 = arg(a, 0);
-        let land = a0.get("terrain").map(|v| !matches!(v, Val::Bool(false) | Val::Nil)).unwrap_or(false) || a0.get("ground").and_then(Val::str).map(|s| s == "island" || s == "hills").unwrap_or(false);
-        if land {
-            c.env = crate::env_preset("golden").unwrap();
-        }
+        c.env = crate::env_preset("golden").unwrap();
+    }
+    if let Some(d) = o.bool(&["decor", "decoration", "dress"]) {
+        c.auto_decor = d;
     }
     if let Some(f) = o.num(&["fog"])? {
         let base = c.env.fog_density.max(0.002);
@@ -343,6 +342,13 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     };
     if let Some(gid) = c.ground.take() {
         c.destroy(gid);
+    }
+    if gcolor.is_none() {
+        let h = c.env.sky_horizon;
+        let z = c.env.sky_zenith;
+        c.env.ground = [h[0] * 0.8 + z[0] * 0.2, h[1] * 0.8 + z[1] * 0.2, h[2] * 0.8 + z[2] * 0.2];
+        c.env.fog_color = [h[0] * 0.9 + z[0] * 0.1, h[1] * 0.9 + z[1] * 0.1, h[2] * 0.9 + z[2] * 0.1];
+        c.env.fog_density *= 0.55;
     }
     if let Some(col) = gcolor {
         let mesh = meshgen::ground_mesh(col, gsize, c.seed);

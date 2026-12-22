@@ -5,7 +5,9 @@ use crate::val::{Opts, Val};
 use crate::world::{CtrlKind, EntityId};
 use crate::{Core, GameState};
 
-pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music"];
+pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music", "scrape"];
+
+pub const SCRAPE_DRAG: f32 = 0.28;
 
 #[derive(Clone, Debug, Default)]
 pub struct Racer {
@@ -40,6 +42,7 @@ pub struct Race {
     pub start_time: f32,
     pub engine: Option<u32>,
     pub skid: Option<u32>,
+    pub scrape: f32,
 }
 
 const COLORS: &[&str] = &["#2f7de1", "#f2c230", "#33b35a", "#9b5de5", "#ff8c42", "#20c4c4", "#ef5da8"];
@@ -61,6 +64,7 @@ impl Core {
         let skill = o.take(&["skill"]).cloned();
         let grid_slot = o.num(&["grid"])?;
         let music = o.take(&["music"]).cloned();
+        let scrape = o.num_or(&["scrape"], SCRAPE_DRAG)?.max(0.0);
         o.finish(RACE_OPTS)?;
         if self.track.is_none() {
             self.build_track(&Val::Nil)?;
@@ -71,7 +75,7 @@ impl Core {
         let (smin, smax) = match &skill {
             Some(Val::Num(n)) => (*n as f32, *n as f32),
             Some(Val::List(l)) if l.len() == 2 => (l[0].f32().unwrap_or(0.85), l[1].f32().unwrap_or(0.95)),
-            _ => (0.84, 0.95),
+            _ => (0.8, 0.94),
         };
         for i in 0..rivals {
             let at = grid.get(i).copied().unwrap_or(Vec3::ZERO);
@@ -117,7 +121,7 @@ impl Core {
         self.hud.lives = Some(false);
         self.hud.health = Some(false);
         self.rules.fall = false;
-        self.race = Some(Race { laps, racers, go_at: countdown, started: countdown <= 0.0, count_shown: -1, win_place, ..Race::default() });
+        self.race = Some(Race { laps, racers, go_at: countdown, started: countdown <= 0.0, count_shown: -1, win_place, scrape, ..Race::default() });
         if let Some(Val::Str(m)) = &music {
             self.audio.push(AudioCmd::Music { style: m.clone(), bpm: 0.0, key: String::new(), seed: self.seed });
             self.music_on = true;
@@ -163,6 +167,7 @@ impl Core {
         let ky = self.kill_y.unwrap_or(-30.0);
         let mut events: Vec<(EntityId, u32, f32, bool)> = Vec::new();
         let mut respawn: Vec<(EntityId, usize)> = Vec::new();
+        let mut scrape: Vec<(EntityId, Vec3)> = Vec::new();
         for r in race.racers.iter_mut() {
             let Some(e) = self.store.get(r.id) else { continue };
             let pos = e.pos;
@@ -183,6 +188,9 @@ impl Core {
             };
             let off = Vec3::new(track.center[best].x - pos.x, 0.0, track.center[best].z - pos.z).length();
             let drowned = water.is_some_and(|w| pos.y < w - 0.6);
+            if race.started && off > track.width * 0.5 + 0.55 && off < track.width * 0.5 + 3.0 && e.vel.length() > 6.0 {
+                scrape.push((r.id, e.vel));
+            }
             if drowned || pos.y < ky || off > track.width * 3.0 {
                 respawn.push((r.id, r.last_good));
             } else if off < track.width * 0.6 {
@@ -225,6 +233,11 @@ impl Core {
             }
             let extra = if r.finished.is_some() { 1000.0 - r.finished.unwrap().0 as f32 } else { 0.0 };
             r.progress = extra + r.laps as f32 + best as f32 / n as f32;
+        }
+        let race_scrape = race.scrape;
+        for (id, v) in scrape {
+            let k = 1.0 - race_scrape * dt;
+            self.set_velocity(id, Vec3::new(v.x * k, v.y, v.z * k));
         }
         for (id, idx) in respawn {
             let i = idx % n;

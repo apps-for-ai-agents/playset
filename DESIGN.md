@@ -209,9 +209,15 @@ water, paths flattened into it) is meant to map onto it.
 **Tracks and races.** `g.track()` on an island rings the island at about 0.78 of its radius
 (wobbled by two sines, pulled in or out to stay 1.3-7 m above water), smooths the height along the
 centreline (moving average over 21 points, at least 0.9 m above water) and flattens the terrain
-under a corridor half a road wide plus 2.4 m, with a 9 m falloff. Road, curbs, 0.42 m barriers
-(tag `wall`, the chase camera rises over them instead of pulling in), checkered start line, a
-grid of 8 slots and the centreline are kept for the race. `g.race({laps, rivals, kart, colors,
+under a corridor half a road wide plus 2.4 m, with a 9 m falloff. Road (9.5 m by default, colour
+#6b6966), curbs, 0.42 m visual barriers with an invisible 1.3 m collider tagged `wall` (the kart is
+a 0.5 m sphere and rolls over anything lower than its centre; the camera ignores the invisible
+collider), a 3.4 m dirt verge, checkered start line, a grid of 8 slots and the centreline are kept
+for the race. `decor` (default 1) walks the centreline every 2.4 m / density and puts small props
+(bush, grass, flowers, rocks, tyres, cones, signs) 0.4-9 m past the barriers and tall ones
+(palms or trees, the odd house or hut facing the road) further out, skipping water and other parts
+of the track, so near objects stream past at speed. Land worlds default to the `golden` sky (low
+warm sun, cool ambient, warm fog, saturation 1.0), which core defines on top of the scene presets. `g.race({laps, rivals, kart, colors,
 skill, countdown, win, grid, music})` spawns AI karts and the player kart on the grid, freezes
 driving until GO (3-2-1 banners and sfx), tracks every racer by the nearest centreline point in a
 window around the last one, counts laps by sectors (all sectors must be visited), keeps places,
@@ -220,8 +226,13 @@ widths off the road at their last good point, and ends the game with win or lose
 AI drives with look-ahead on the centreline, a lane offset per kart, overtaking (lane shift when a
 kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a mild
 rubber band (0.9..1.1 by progress gap). `Game::bot_input()` falls back to the same driver for the
-player's kart, so the playtester can race without a `g.bot`. Kart juice: drift sparks coloured by
-drift level, boost burst with shake and sfx, skid marks, engine loop pitched by speed, skid loop.
+player's kart, so the playtester can race without a `g.bot`. Kart juice uses render's presets every step: `drift_sparks`
+from both rear wheels in the drift tier colour, `boost_flame` from two exhausts while boosting,
+`speed_lines` at the camera for the player above 85% of top speed or while boosting, `dirt` past
+the curb, `exhaust` puffs at idle; plus a boost burst with shake and sfx, skid marks, an engine
+loop pitched by speed and a skid loop. The kart chase camera sits 3.6 m back and 1.6 m up, FOV 58
+plus up to 9 with speed and a 9 degree boost kick (in 0.15 s, out 0.5 s); the eye and look goals
+are led by velocity times the filter lag, so the camera does not drift back at speed.
 
 **Sizes and spin.** `size` is the size in metres for every prefab (per axis divided by the
 model's rest bounds; one number sets the longest side). The ramp primitive from assets rises
