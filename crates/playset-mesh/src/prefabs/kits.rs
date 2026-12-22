@@ -352,23 +352,27 @@ pub fn creep(cx: &mut Ctx) -> Prefab {
     let mut m = cx.model();
     match v {
         0 => {
-            quad_legs(&mut m, 0.2, 0.18, -0.18, 0.28, 0.04, c(0x2b2d33), c(0x2b2d33));
-            m.part("body", v3(0.0, 0.35, 0.0));
-            m.add(hemisphere(0.38, 14, 5), Xf::at(0.0, 0.28, -0.02).s(1.0, 0.9, 1.15), Look::smooth(col).rough(0.25));
-            m.add(cube(v3(0.02, 0.05, 0.8)), Xf::at(0.0, 0.62, -0.02), Look::flat(shade(col, 0.6)).no_occ());
-            for (x, z) in [(-0.18f32, -0.1f32), (0.16, 0.05), (0.08, -0.25)] {
-                m.add(uv_sphere(0.05, 8, 5), Xf::at(x, 0.55, z).s(1.0, 0.4, 1.0), Look::smooth(c(pal::BLACK)).no_occ());
+            quad_legs(&mut m, 0.2, 0.16, -0.18, 0.2, 0.05, c(0x2b2d33), c(0x2b2d33));
+            m.part("body", v3(0.0, 0.25, 0.0));
+            m.add(hemisphere(0.38, 12, 4), Xf::at(0.0, 0.16, -0.04).s(1.0, 0.85, 1.15), Look::smooth(col).rough(0.25));
+            let seam: Vec<Vec3> = (0..7).map(|i| {
+                let a = (i as f32 / 6.0) * std::f32::consts::PI;
+                v3(0.0, 0.16 + a.sin() * 0.38 * 0.85 + 0.005, -0.04 + a.cos() * 0.38 * 1.15)
+            }).collect();
+            m.add(tube(&seam, &[0.012], 4), Xf::id(), Look::flat(shade(col, 0.55)).no_occ());
+            for (x, y, z) in [(-0.17f32, 0.4f32, -0.12f32), (0.16, 0.42, 0.04), (0.1, 0.37, -0.28), (-0.12, 0.38, 0.14)] {
+                m.add(uv_sphere(0.055, 7, 4), Xf::at(x, y, z).s(1.0, 0.45, 1.0), Look::smooth(c(pal::BLACK)).no_occ());
             }
-            m.part("head", v3(0.0, 0.35, 0.35));
-            let head = v3(0.0, 0.38, 0.42);
-            m.add(uv_sphere(0.17, 12, 8), Xf::atv(head), Look::smooth(c(0x2b2d33)).rough(0.4));
+            m.part("head", v3(0.0, 0.25, 0.32));
+            let head = v3(0.0, 0.27, 0.4);
+            m.add(uv_sphere(0.17, 11, 8), Xf::atv(head), Look::smooth(c(0x2b2d33)).rough(0.4));
             eyes(&mut m, head, 0.17, 0.07, 0.03, 0.045, c(0xffffff));
             for side in [-1.0f32, 1.0] {
                 m.add(cylinder(0.012, 0.2, 4), Xf::atv(head + v3(0.05 * side, 0.12, 0.0)).rz(-side * 25.0).rx(-20.0), Look::flat(c(0x2b2d33)).no_occ());
                 m.add(ico(0.03, 0), Xf::atv(head + v3(0.14 * side, 0.29, 0.06)), Look::flat(c(0x2b2d33)).no_occ());
             }
             m.anim.stride = 0.35;
-            m.finish(Rig::Quadruped, ColliderHint::Sphere { radius: 0.4, center: v3(0.0, 0.4, 0.0) }, 0, size)
+            m.finish(Rig::Quadruped, ColliderHint::Sphere { radius: 0.35, center: v3(0.0, 0.32, 0.0) }, 0, size)
         }
         1 => {
             m.part("body", Vec3::ZERO);

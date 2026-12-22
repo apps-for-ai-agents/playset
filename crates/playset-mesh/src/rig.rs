@@ -73,6 +73,11 @@ pub fn animate_with(rig: Rig, part: &str, s: &AnimState, a: &AnimParams) -> Mat4
         "cap" => return tr(Vec3::new(0.0, -s.action.clamp(0.0, 1.0) * 0.07 * sc, 0.0), Quat::IDENTITY),
         "top" => return tr(Vec3::new(0.0, s.action.clamp(0.0, 1.0) * 0.35 * sc, 0.0), Quat::IDENTITY),
         "recoil" => return tr(Vec3::new(0.0, 0.0, -s.action.clamp(0.0, 1.0) * 0.25 * sc), Quat::IDENTITY),
+        "flame" => {
+            let f = 1.0 + 0.12 * (t * 17.0).sin() * (t * 7.3 + 1.0).sin() + 0.06 * (t * 29.0).sin();
+            let w = 1.0 - 0.06 * (t * 13.0 + 0.5).sin();
+            return Mat4::from_scale_rotation_translation(Vec3::new(w, f, w), Quat::from_rotation_y(t * 2.0) * Quat::from_rotation_z(0.06 * (t * 5.0).sin()), Vec3::ZERO);
+        }
         _ => {}
     }
     match rig {
