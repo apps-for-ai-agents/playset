@@ -11,5 +11,5 @@ target_dir="${PLAYSET_TARGET_DIR:-${CARGO_TARGET_DIR:-$root/target}}"
 
 bash web/build.sh
 "${cargo_cmd[@]}" build --release -p playset
-rm -rf "$out"
+rm -rf "${out:?}"
 "$target_dir/release/playset" site gallery -o "$out"

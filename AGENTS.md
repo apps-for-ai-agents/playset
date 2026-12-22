@@ -81,16 +81,31 @@ g.spawn("ramp", { at: [0, 0, 6], size: [4, 2, 6] })              // base at y 0,
 g.spawn("ramp", { at: [0, 0.5, 7], size: [4, 5, 8], rot: 180 })  // drops 5 m along +Z: from a platform edge at z 3 down to z 11
 ```
 
-Prefabs (`g.names("prefabs")` lists all 100+): primitives `block`/`box`, `rounded_block`,
-`sphere`, `cylinder`, `cone`, `capsule`, `torus`, `ramp` (rises along +Z, the way a player at `rot: 0` faces), `prism`, `plane`; nature `tree`, `pine`,
-`palm`, `birch`, `dead_tree`, `bush`, `rock`, `boulder`, `cliff`, `grass`, `flowers`, `mushroom`,
-`log`, `stump`, `cloud`, `mountain`, `cactus`; props `crate`, `barrel`, `coin`, `gem`, `heart`,
-`key`, `star`, `chest`, `flag`, `checkpoint`, `sign`, `fence`, `lamp`, `torch`, `cannon`, `bomb`,
-`spring`, `spikes`, `button`, `door`, `portal`, `target`, `traffic_cone`, `tyres`, `platform`,
-`marble`; buildings `house`, `tower`, `windmill`, `castle_wall`, `bridge`, `barn`; characters
-`hero`, `knight`, `robot`, `wizard`, `slime`, `bat`, `chicken`, `cow`, `sheep`, `ghost`, `golem`;
-vehicles `kart`, `car`, `truck`, `boat`, `plane_vehicle`, `spaceship`, `tank`; and farm, tower
-defence and sports sets. Characters and vehicles animate by themselves (walk, wheels, wings).
+Prefabs (`g.names("prefabs")` lists all 128; `api_search` finds them by word). Reach for a themed
+prefab before building one from blocks:
+- primitives `block`/`box`, `rounded_block`, `sphere`, `cylinder`, `cone`, `capsule`, `torus`, `ramp`
+  (rises along +Z, the way a player at `rot: 0` faces), `prism`, `plane`, `water`
+- nature `tree`, `pine`, `palm`, `birch`, `dead_tree`, `bush`, `rock`, `rock_flat`, `rock_tall`,
+  `boulder`, `cliff`, `grass`, `flowers`, `mushroom`, `log`, `stump`, `cloud`, `mountain`, `cactus`
+- sky islands `floating_island` (`at` is the grass top; `params: { radius: 3, depth }`, flat walkable top)
+- desert and canyon `mesa`, `arch_rock`, `cactus`
+- props `crate`, `barrel`, `chest`, `flag`, `checkpoint`, `sign`, `fence`, `lamp`, `torch`, `bench`,
+  `well`, `cannon`, `bomb`, `spring`, `button`, `door`, `portal`, `target`, `traffic_cone`, `tyres`,
+  `platform`, `marble`; pickups `coin`, `gem`, `heart`, `key`, `star`; hazard `spikes`
+- buildings `house`, `house_tall`, `hut`, `tower`, `windmill`, `castle_wall`, `castle_tower`,
+  `bridge`, `barn`, `market_stall`
+- characters `hero`, `knight`, `robot`, `wizard`, `skeleton`, `slime`, `bat`, `ghost`, `golem`
+- animals `fox`, `cat`, `dog`, `bunny`, `frog`, `bear`, `penguin`, `duck`, `pig`, `panda`,
+  `chicken`, `cow`, `sheep`, `fish`
+- space `asteroid`, `planet`, `satellite`, `space_station`, `spaceship`
+- dungeon `pillar`, `dungeon_floor`, `skeleton`, `torch`, `chest`, `key`, `door`
+- winter `snowman`, `ice_block`, `pine`; sea `coral`, `fish`, `boat`
+- vehicles `kart`, `car`, `truck`, `boat`, `plane_vehicle`, `spaceship`, `tank`
+- farm `wheat`, `carrot`, `pumpkin`, `soil`, `watering_can`, `scarecrow`; tower defence
+  `tower_arrow`, `tower_cannon`, `tower_magic`, `creep`; sports `ball`, `goal`, `bowling_pin`,
+  `golf_flag`, `golf_hole`, `domino`, `plank`
+
+Characters, animals and vehicles animate by themselves (walk, swim, wheels, wings).
 
 | option | meaning |
 |---|---|

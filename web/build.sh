@@ -16,7 +16,7 @@ read -r -a cargo_cmd <<< "${PLAYSET_CARGO:-cargo $tc}"
 CARGO_PROFILE_WASM_STRIP=false "${cargo_cmd[@]}" build --profile "$profile" --target wasm32-unknown-unknown -p playset-web
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+trap 'rm -rf "${tmp:?}"' EXIT
 mkdir -p "$tmp/in"
 built="$target_dir/wasm32-unknown-unknown/$profile/playset_web.wasm"
 if [ -n "${PLAYSET_BUILD_LOCK:-}" ]; then flock "$PLAYSET_BUILD_LOCK" cp "$built" "$tmp/in/playset_web.wasm"; else cp "$built" "$tmp/in/playset_web.wasm"; fi

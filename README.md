@@ -1,0 +1,92 @@
+# Playset
+
+**Unity for AI agents.** A tiny 3D game engine that your coding agent drives to build
+complete, good-looking games that play in any browser.
+
+![Games made by Claude Code with Playset, each from one sentence](docs/hero.gif)
+
+**One 17.8 MB binary. Unity's editor is 9.3 GB.**
+Engine, physics, scripting, audio, headless playtester, MCP server and web exporter, all in it.
+
+[**Play the gallery in your browser**](https://mikamika06.github.io/playset/): every game on it
+was made by Claude Code from a one-sentence prompt.
+
+```sh
+# macOS (Apple silicon)
+curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz && xattr -d com.apple.quarantine playset-macos-arm64/playset
+# Linux x86_64
+curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz
+# Windows x86_64: download playset-windows-x86_64.zip from the latest release
+# From source (Rust, wasm-bindgen and wasm-opt for the web exporter)
+git clone https://github.com/mikamika06/playset && cd playset && bash web/build.sh && cargo build --release -p playset
+```
+
+Then give your agent the tools:
+
+```sh
+claude mcp add playset -- /path/to/playset mcp
+```
+
+and ask for a game: *"Use playset to make a kart racing game on a tropical island where I race
+five rivals over three laps, then export it as a web page."*
+
+## What the agent gets
+
+A game is one JavaScript file. The agent writes it, and Playset tells it the truth about it.
+
+| MCP tool | What it does |
+|---|---|
+| `guide` | The whole API in one read: prefabs, controllers, camera, rules, tuning |
+| `new_game` | A small, beatable starter for a genre |
+| `check` | Script errors with line numbers, unknown names with "did you mean", things inside each other or under the ground, a camera that shows only sky |
+| `playtest` | Bots at novice, good and expert skill play the real physics hundreds of times faster than real time, then report win rates, where and why runs fail, boredom, difficulty, and fixes measured by re-running with changed values |
+| `screenshot` | The rendered frame, from the game camera or other angles |
+| `clip` | A GIF or MP4 of a bot playing, plus a contact sheet the agent can look at |
+| `export_web` | One self-contained HTML file: WebGPU with a WebGL2 fallback, sound, keyboard, gamepad and touch |
+
+The novice bot plays like a first-time human: a quarter second to react, a wobbly hand, and only
+what the camera shows. When a first-timer can't make a bend, the report says where, how fast, and
+what to change:
+
+```
+falls_here: a first-timer falls off at the bend near (1.5, 36.4, 22.7): 7 of 8 novice runs,
+leaving the track at 11 m/s; the course turns 25 deg here right after a 2.3 m drop
+fix: widen this bend or add a rail on its outside, or flatten the drop before it
+```
+
+## The gallery
+
+<!-- gallery table -->
+
+Each game folder in [`gallery/`](gallery) holds the game, the exact prompt, the time, the number
+of agent turns, the cost, and the full transcript of the Claude Code session. The runs used only
+the Playset MCP server and file tools, from a clean folder with no user settings.
+
+## Numbers
+
+Measured on 22 December 2026.
+
+| | Playset 0.1 | Unity 6.7 LTS |
+|---|---|---|
+| Install size, Linux | 17.8 MB, one binary | 9.26 GB editor, 16.87 GB with Web Build Support |
+| Install size, macOS | | 10.64 GB editor |
+| Exported web game | 3.0 MB, one HTML file | |
+| First frame in the browser, M4 Max | 220 ms WebGPU, 310 ms WebGL2 | |
+| Frame rate in the browser | 60 fps, p95 16.8 ms, on both backends | |
+| Headless playtest speed | 1,000 to 7,800 times real time | |
+
+## What's inside
+
+Rust, in eleven small crates: a wgpu renderer (PBR and toon lighting, shadows, sky and fog, bloom,
+AO, water, particles, a HUD), Rapier physics with tuned controllers (platformer, kart, marble,
+twin-stick, top-down, flyer), QuickJS for scripts natively and the browser's own JavaScript on the
+web, a synth for sound effects and music, 128 procedural low-poly prefabs, and the playtester.
+[DESIGN.md](DESIGN.md) explains how it fits together; [AGENTS.md](AGENTS.md) is the guide agents
+read.
+
+Playset runs natively on macOS and Linux (Windows builds come from the release workflow) and in any browser with WebGPU or WebGL2.
+
+## Licence
+
+MIT. Playset is not affiliated with or endorsed by Unity Technologies. Unity is a trademark of
+Unity Technologies.
