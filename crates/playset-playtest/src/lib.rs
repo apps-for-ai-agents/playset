@@ -175,7 +175,8 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
             message: r.message.clone(),
             place: r.race_end.as_ref().map(|e| e.place),
             laps: r.race_end.as_ref().map(|e| e.laps_done),
-            falls: r.race_end.as_ref().map(|_| r.falls.len()),
+            falls: if r.race_end.is_some() { Some(r.falls.len()) } else { (!r.edge_falls.is_empty()).then_some(r.edge_falls.len()) },
+            fell_at: r.edge_falls.iter().take(4).map(|f| [(f.from.x * 10.0).round() / 10.0, (f.from.y * 10.0).round() / 10.0, (f.from.z * 10.0).round() / 10.0]).collect(),
         })
         .collect();
     report.sort();

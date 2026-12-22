@@ -101,6 +101,18 @@ pub struct RunResult {
     pub camera: Vec<CamIssue>,
     #[serde(default)]
     pub launch: Option<(f32, Vec3, f32, Option<f32>)>,
+    #[serde(default)]
+    pub edge_falls: Vec<EdgeFall>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EdgeFall {
+    pub t: f32,
+    pub from: Vec3,
+    pub speed: f32,
+    pub dir: Vec3,
+    pub seen: Option<f32>,
+    pub knocked: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -111,6 +123,44 @@ pub struct CamIssue {
     pub eye: Vec3,
     pub player: Vec3,
     pub what: String,
+}
+
+pub fn bot_rng(seed: u64, skill: Skill, bot: BotKind) -> Rng {
+    Rng::new(seed ^ ((skill as u64 + 1) << 32) ^ ((bot as u64 + 7) << 40))
+}
+
+pub struct Pilot {
+    eyes: Eyes,
+    motor: std::collections::VecDeque<Input>,
+    frames: usize,
+}
+
+impl Pilot {
+    pub fn new(skill: &crate::skill::SkillParams) -> Pilot {
+        Pilot { eyes: Eyes::new(skill.reaction_frames), motor: std::collections::VecDeque::new(), frames: skill.motor_frames }
+    }
+    pub fn see(&mut self, obs: &Obs) -> Obs {
+        let mut delayed = self.eyes.see(obs.clone()).clone();
+        if let (Some(pid), Some(me)) = (obs.player, obs.player_ent()) {
+            if let Some(slot) = delayed.entities.iter_mut().find(|e| e.id == pid) {
+                *slot = me.clone();
+            } else {
+                delayed.entities.push(me.clone());
+            }
+            delayed.player = Some(pid);
+        }
+        delayed.camera = obs.camera;
+        delayed.time = obs.time;
+        delayed
+    }
+    pub fn press(&mut self, raw: Input) -> Input {
+        self.motor.push_back(raw);
+        if self.motor.len() > self.frames {
+            self.motor.pop_front().unwrap_or_default()
+        } else {
+            Input::default()
+        }
+    }
 }
 
 pub const CAM_MIN_S: f32 = 0.3;
@@ -184,6 +234,7 @@ impl RunResult {
             place_changes: 0,
             frozen_time: 0.0,
             falls: Vec::new(),
+            edge_falls: Vec::new(),
             boosts: 0,
             camera: Vec::new(),
             launch: None,
@@ -358,9 +409,9 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     res.warnings = sim.warnings();
     let dt = sim.dt();
     let skill = spec.skill.params();
-    let mut ctx = Ctx { rng: Rng::new(spec.seed ^ ((spec.skill as u64 + 1) << 32) ^ ((spec.bot as u64 + 7) << 40)), skill, dt, gave_up: Vec::new(), jumps: 0 };
+    let mut ctx = Ctx { rng: bot_rng(spec.seed, spec.skill, spec.bot), skill, dt, gave_up: Vec::new(), jumps: 0 };
     let mut bot = bots::make(spec.bot);
-    let mut eyes = Eyes::new(skill.reaction_frames);
+    let mut pilot = Pilot::new(&skill);
     let mut script_queue: std::collections::VecDeque<Input> = std::collections::VecDeque::new();
     let mut meter = ProgressMeter::new(world);
     let pickup_ids: HashSet<u32> = world.pickups.iter().map(|p| p.id).collect();
@@ -376,6 +427,11 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut window: Vec<(f32, Vec3, f32)> = Vec::new();
     let mut stuck_open: Option<Spell> = None;
     let mut last_ground = world.start;
+    let mut ground_t = 0.0f32;
+    let mut ground_vel = Vec3::ZERO;
+    let mut cam_hist: std::collections::VecDeque<(f32, playset_scene::Camera)> = std::collections::VecDeque::new();
+    let mut edge_open = false;
+    let mut last_pid: Option<u32> = None;
     let mut fell_since: Option<(f32, Vec3, Vec3)> = None;
     let mut enemies_ids: HashSet<u32> = HashSet::new();
     let mut input = Input::default();
@@ -388,22 +444,8 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let track_len = world.track_length().max(1.0);
     let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
     for step in 0..max_steps {
-        let seen_owned;
-        let seen: &Obs = {
-            let mut delayed = eyes.see(obs.clone()).clone();
-            if let (Some(pid), Some(me)) = (obs.player, obs.player_ent()) {
-                if let Some(slot) = delayed.entities.iter_mut().find(|e| e.id == pid) {
-                    *slot = me.clone();
-                } else {
-                    delayed.entities.push(me.clone());
-                }
-                delayed.player = Some(pid);
-            }
-            delayed.camera = obs.camera;
-            delayed.time = obs.time;
-            seen_owned = delayed;
-            &seen_owned
-        };
+        let seen_owned = pilot.see(&obs);
+        let seen: &Obs = &seen_owned;
         if spec.bot == BotKind::Script {
             match sim.bot_input() {
                 Some(Ok(i)) if world.race_laps.is_some() => {
@@ -427,7 +469,8 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 None => input = Input::default(),
             }
         } else {
-            input = bot.act(seen, world, &mut ctx);
+            let raw = bot.act(seen, world, &mut ctx);
+            input = if spec.bot == BotKind::Pointer { raw } else { pilot.press(raw) };
         }
         let t0 = Instant::now();
         let r = sim.step(&input);
@@ -443,6 +486,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             break;
         }
         let before = obs.player_ent().map(|p| p.pos);
+        last_pid = obs.player.or(last_pid);
         obs = sim.observe();
         let now = obs.time;
         let frozen = obs.frozen;
@@ -457,6 +501,16 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
                 res.place_changes += 1;
             }
             last_place = Some(r.place);
+        }
+        for ev in &obs.events {
+            if let Event::Died { id } = ev {
+                if Some(*id) == obs.player.or(last_pid) && now - ground_t > 0.35 && !edge_open && res.edge_falls.len() < 32 {
+                    edge_open = true;
+                    let seen = cam_hist.iter().filter(|c| c.0 <= ground_t && ground_t - c.0 < 4.0).find(|c| crate::bots::in_view(&c.1, last_ground, 0.0)).map(|c| ground_t - c.0);
+                    let h = Vec3::new(ground_vel.x, 0.0, ground_vel.z);
+                    res.edge_falls.push(EdgeFall { t: ground_t, from: last_ground, speed: h.length(), dir: h.normalize_or_zero(), seen, knocked: last_hit.is_some_and(|t| ground_t - t < 1.0) });
+                }
+            }
         }
         for ev in &obs.events {
             if let Event::Hit { target, .. } = ev {
@@ -532,7 +586,18 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             }
             if me.grounded {
                 last_ground = me.pos;
+                ground_t = now;
+                ground_vel = me.vel;
                 fell_since = None;
+                edge_open = false;
+            }
+            if step % 3 == 0 {
+                if let Some(c) = obs.camera.clone() {
+                    cam_hist.push_back((now, c));
+                    while cam_hist.front().is_some_and(|c| now - c.0 > 5.0) {
+                        cam_hist.pop_front();
+                    }
+                }
             }
             if me.pos.y < fall_y && fell_since.is_none() && res.fell.is_none() {
                 fell_since = Some((now, last_ground, me.pos));

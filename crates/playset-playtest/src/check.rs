@@ -347,12 +347,12 @@ pub fn check_verdict(r: &Report) -> String {
     }
 }
 
-pub fn spawn_checks(obs: &Obs, _world: &World, ground: &dyn Fn(f32, f32, f32) -> Option<f32>) -> Vec<Finding> {
+pub fn spawn_checks(obs: &Obs, world: &World, ground: &dyn Fn(f32, f32, f32) -> Option<f32>, inside: &dyn Fn(Vec3, Vec3) -> Vec<u32>) -> Vec<Finding> {
     let mut out = Vec::new();
     let terrain = obs.entities.iter().any(|e| crate::world::mesh_only(&e.prefab));
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
     let movers: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| solid(e)).collect();
-    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::mesh_only(&e.prefab)).collect();
+    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::mesh_only(&e.prefab) && !world.nonflat.contains(&e.id)).collect();
     let mut n = 0;
     for (i, a) in movers.iter().enumerate() {
         for b in movers.iter().skip(i + 1) {
@@ -381,6 +381,18 @@ pub fn spawn_checks(obs: &Obs, _world: &World, ground: &dyn Fn(f32, f32, f32) ->
                         .fix(format!("move it out by at least {:.1} m", o + 0.1))
                 };
                 out.push(f.at(a.pos).line(a.line));
+            }
+        }
+        if !world.nonflat.is_empty() && n < 6 {
+            let shrink = (a.half - Vec3::splat(0.15)).max(Vec3::splat(0.05));
+            if let Some(s) = inside(a.pos, shrink).into_iter().find(|id| world.nonflat.contains(id)).and_then(|id| obs.entities.iter().find(|e| e.id == id)) {
+                n += 1;
+                out.push(
+                    Finding::warning("spawn_overlap", format!("{} at {}{} spawns inside {} at {}{}", a.label(), fmt_v(a.pos), line_of(a), s.label(), fmt_v(s.pos), line_of(s)))
+                        .at(a.pos)
+                        .line(a.line)
+                        .fix("move it so it rests on top of the surface instead of inside it"),
+                );
             }
         }
         if terrain && n < 6 {
@@ -446,7 +458,7 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let mut sim = sim;
     let obs = sim.observe();
     let world = World::read(sim.as_ref(), &obs);
-    findings.extend(spawn_checks(&obs, &world, &|x, z, from| sim.ground_height(x, z, from)));
+    findings.extend(spawn_checks(&obs, &world, &|x, z, from| sim.ground_height(x, z, from), &|c, h| sim.static_overlap(c, h)));
     let mut later = obs.clone();
     for _ in 0..75 {
         if sim.step(&Input::default()).is_err() {

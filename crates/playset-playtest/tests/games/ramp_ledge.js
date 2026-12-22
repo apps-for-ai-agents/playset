@@ -1,0 +1,7 @@
+g.title("Ramp Ledge", { goal: "Walk up the ramp to the flag on the ledge" })
+g.world({ sky: "day" })
+const hero = g.spawn("hero", { at: [-3, 0, 0], control: "platformer", tag: "player" })
+g.camera.follow(hero)
+g.spawn("ramp", { at: [6, 0, 7], scale: [3, 3.2, 6], color: "slate" })
+g.spawn("block", { at: [3, 0, 13], scale: [16, 3.2, 6], color: "stone" })
+g.spawn("flag", { at: [-3, 3.2, 14], tag: "goal" })

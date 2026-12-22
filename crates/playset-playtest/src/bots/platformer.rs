@@ -19,6 +19,8 @@ pub struct Platformer {
     goal_wait: f32,
     last_ground: Vec3,
     no_path: f32,
+    learned: f32,
+    falling: bool,
 }
 
 impl Platformer {
@@ -37,6 +39,8 @@ impl Platformer {
             goal_wait: 0.0,
             last_ground: Vec3::ZERO,
             no_path: 0.0,
+            learned: 0.0,
+            falling: false,
         }
     }
 
@@ -82,6 +86,10 @@ impl Bot for Platformer {
         let caps = world.caps.clone();
         if me.grounded {
             self.last_ground = pos;
+            self.falling = false;
+        } else if !self.falling && pos.y < self.last_ground.y - 5.0 {
+            self.falling = true;
+            self.learned = (self.learned + 0.3).min(0.9);
         }
         if self.hesitate > 0.0 {
             self.hesitate -= ctx.dt;
@@ -123,13 +131,21 @@ impl Bot for Platformer {
                     dist_metric = path.iter().map(|e| e.cost).sum::<f32>() + (path.last().map(|e| e.to_pt).unwrap_or(pos) - tpos).length();
                     if let Some(e) = path.first() {
                         match e.kind {
-                            Link::Walk => aim_point = e.to_pt,
+                            Link::Walk => {
+                                let pts: Vec<Vec3> = path.iter().take_while(|e| e.kind == Link::Walk).take(60).map(|e| e.to_pt).collect();
+                                let k = super::marble::straight_end(pos, &pts, 0.5);
+                                aim_point = pts[k];
+                                if k + 1 < pts.len() || path.len() > pts.len() {
+                                    aim_point = pos + (aim_point - pos).normalize_or_zero() * (aim_point - pos).length().max(2.0);
+                                }
+                            }
                             Link::Jump | Link::Drop => {
                                 let dir = xz(e.to_pt - e.from_pt).normalize_or_zero();
                                 let to_take = xz(e.from_pt - pos);
                                 let along = to_take.dot(dir);
                                 let lateral = (to_take - dir * along).length();
-                                let trigger = 0.35 + self.jump_offset.clamp(-0.3, 0.9);
+                                let lag = ctx.skill.motor_frames as f32 * ctx.dt * if ctx.skill.sees_course { 1.0 } else { 0.5 };
+                                let trigger = 0.35 + self.learned + self.jump_offset.clamp(-0.3, 0.9) + xz(me.vel).dot(dir).max(0.0) * lag;
                                 if lateral > 0.5 || along > 2.5 {
                                     let runup = if e.kind == Link::Jump && e.gap > 1.0 { e.from_pt - dir * 1.5 } else { e.from_pt };
                                     aim_point = if xz(runup - pos).length() < 0.5 || along < 1.6 { e.from_pt } else { runup };

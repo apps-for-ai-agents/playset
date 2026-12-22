@@ -28,9 +28,9 @@ impl Skill {
     }
     pub fn params(self) -> SkillParams {
         match self {
-            Skill::Novice => SkillParams { reaction_frames: 15, aim_noise_deg: 10.0, line_noise: 1.2, jump_error: 0.45, hesitate_per_s: 0.35, click_error: 0.035, decide_frames: 20 },
-            Skill::Good => SkillParams { reaction_frames: 8, aim_noise_deg: 4.0, line_noise: 0.5, jump_error: 0.2, hesitate_per_s: 0.08, click_error: 0.015, decide_frames: 10 },
-            Skill::Expert => SkillParams { reaction_frames: 3, aim_noise_deg: 1.0, line_noise: 0.1, jump_error: 0.05, hesitate_per_s: 0.0, click_error: 0.004, decide_frames: 4 },
+            Skill::Novice => SkillParams { reaction_frames: 15, aim_noise_deg: 10.0, line_noise: 1.2, jump_error: 0.45, hesitate_per_s: 0.35, click_error: 0.035, decide_frames: 20, motor_frames: 8, sees_course: false, brake_late: 1.8, steer_sigma_deg: 9.0, gain: 1.6 },
+            Skill::Good => SkillParams { reaction_frames: 8, aim_noise_deg: 4.0, line_noise: 0.5, jump_error: 0.2, hesitate_per_s: 0.08, click_error: 0.015, decide_frames: 10, motor_frames: 5, sees_course: true, brake_late: 1.2, steer_sigma_deg: 3.0, gain: 1.2 },
+            Skill::Expert => SkillParams { reaction_frames: 3, aim_noise_deg: 1.0, line_noise: 0.1, jump_error: 0.05, hesitate_per_s: 0.0, click_error: 0.004, decide_frames: 4, motor_frames: 2, sees_course: true, brake_late: 1.0, steer_sigma_deg: 0.5, gain: 1.0 },
         }
     }
 }
@@ -44,6 +44,11 @@ pub struct SkillParams {
     pub hesitate_per_s: f32,
     pub click_error: f32,
     pub decide_frames: u32,
+    pub motor_frames: usize,
+    pub sees_course: bool,
+    pub brake_late: f32,
+    pub steer_sigma_deg: f32,
+    pub gain: f32,
 }
 
 #[derive(Clone, Debug)]

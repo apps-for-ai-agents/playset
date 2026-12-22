@@ -194,6 +194,67 @@ pub struct World {
     pub entity_count: usize,
     pub lines: std::collections::HashMap<u32, u32>,
     pub race_laps: Option<u32>,
+    pub nonflat: Vec<u32>,
+    pub tiles: Vec<Tile>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tile {
+    pub lo: glam::Vec2,
+    pub hi: glam::Vec2,
+    pub top: f32,
+    pub slope: f32,
+    pub up: glam::Vec2,
+    pub ent: u32,
+}
+
+pub const WALKABLE_NY: f32 = 0.57;
+
+pub fn sample_static(sim: &dyn Sim, lo: Vec3, hi: Vec3, id: u32) -> Option<(bool, Vec<Tile>, bool)> {
+    let ext = Vec3::new(hi.x - lo.x, 0.0, hi.z - lo.z);
+    if ext.x <= 0.0 || ext.z <= 0.0 {
+        return None;
+    }
+    let step = (ext.x.max(ext.z) / 16.0).clamp(0.5, 4.0).min(ext.x.min(ext.z) / 3.0).max(0.08);
+    let nx = ((ext.x / step).ceil() as usize).clamp(1, 64);
+    let nz = ((ext.z / step).ceil() as usize).clamp(1, 64);
+    let samples = sim.sample_tops(id, lo, hi, nx, nz)?;
+    let hits: Vec<&(Vec3, Vec3)> = samples.iter().flatten().collect();
+    if hits.is_empty() {
+        return Some((false, Vec::new(), false));
+    }
+    let y0 = hits[0].0.y;
+    let level = hits.iter().all(|h| (h.0.y - y0).abs() < 0.03 && h.1.y > 0.995);
+    let coverage = hits.len() as f32 / samples.len() as f32;
+    if level && coverage >= 0.75 && (y0 - hi.y).abs() < 0.05 {
+        let corners = [0, nx - 1, (nz - 1) * nx, nz * nx - 1];
+        let round = nx >= 4 && nz >= 4 && corners.iter().all(|k| samples[*k].is_none());
+        return Some((true, Vec::new(), round));
+    }
+    let (sx, sz) = (ext.x / nx as f32, ext.z / nz as f32);
+    let at = |i: isize, j: isize| -> Option<&(Vec3, Vec3)> {
+        if i < 0 || j < 0 || i >= nx as isize || j >= nz as isize {
+            return None;
+        }
+        samples[j as usize * nx + i as usize].as_ref().filter(|h| h.1.y >= WALKABLE_NY)
+    };
+    let mut tiles = Vec::new();
+    for j in 0..nz as isize {
+        for i in 0..nx as isize {
+            let Some(h) = at(i, j) else { continue };
+            let wide = [(-1, -1), (0, -1), (-1, 0), (0, 0)].iter().any(|(a, b)| at(i + a, j + b).is_some() && at(i + a + 1, j + b).is_some() && at(i + a, j + b + 1).is_some() && at(i + a + 1, j + b + 1).is_some());
+            if !wide {
+                continue;
+            }
+            let ny = h.1.y.clamp(0.05, 1.0);
+            let slope = ((1.0 / (ny * ny)) - 1.0).max(0.0).sqrt();
+            let c = glam::Vec2::new(lo.x + (i as f32 + 0.5) * sx, lo.z + (j as f32 + 0.5) * sz);
+            let half = glam::Vec2::new(sx * 0.5, sz * 0.5);
+            let up = glam::Vec2::new(-h.1.x, -h.1.z).normalize_or_zero();
+            tiles.push(Tile { lo: c - half, hi: c + half, top: h.0.y, slope, up, ent: id });
+        }
+    }
+    Some((false, tiles, false))
 }
 
 pub fn fmt_v(v: Vec3) -> String {
@@ -259,10 +320,32 @@ impl World {
             lo = Vec3::splat(-10.0);
             hi = Vec3::splat(10.0);
         }
-        let floor_y = statics.iter().map(|s| s.1.y).fold(f32::MAX, f32::min);
+        let mut flat: Vec<(Vec3, Vec3, u32)> = Vec::new();
+        let mut tiles: Vec<Tile> = Vec::new();
+        let mut nonflat: Vec<u32> = Vec::new();
+        let sample = statics.len() <= 600;
+        let mut round: Vec<u32> = Vec::new();
+        for st in &statics {
+            match if sample { sample_static(sim, st.0, st.1, st.2) } else { None } {
+                Some((true, _, r)) => {
+                    flat.push(*st);
+                    if r {
+                        round.push(st.2);
+                    }
+                }
+                None => flat.push(*st),
+                Some((false, t, _)) => {
+                    nonflat.push(st.2);
+                    tiles.extend(t);
+                }
+            }
+        }
+        let floor_y = flat.iter().map(|s| s.1.y).chain(tiles.iter().map(|t| t.top)).fold(f32::MAX, f32::min);
         let floor_y = if floor_y == f32::MAX { 0.0 } else { floor_y };
-        let nav = Nav::build(&statics, caps.as_ref(), player_half);
-        let grid = Grid::build(&statics, (lo, hi), player_half, floor_y);
+        let nav = Nav::build(&flat, &tiles, &round, caps.as_ref(), player_half);
+        let mut solids = flat.clone();
+        solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
+        let grid = Grid::build(&solids, (lo, hi), player_half, floor_y);
         World {
             genre,
             caps,
@@ -289,6 +372,8 @@ impl World {
             entity_count: obs.entities.len(),
             lines: obs.entities.iter().filter_map(|e| e.line.map(|l| (e.id, l))).collect(),
             race_laps: obs.race.as_ref().map(|r| r.laps),
+            nonflat,
+            tiles,
         }
     }
 

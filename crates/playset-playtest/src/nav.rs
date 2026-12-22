@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 pub const STEP: f32 = 0.4;
+pub const MAX_SLOPE: f32 = 1.0;
 const MARGIN: f32 = 0.9;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -13,20 +14,56 @@ pub struct Surface {
     pub top: f32,
     pub bottom: f32,
     pub ent: u32,
+    pub slope: f32,
+    pub up: Vec2,
+    pub round: bool,
 }
 
 impl Surface {
+    fn c2(&self) -> Vec2 {
+        (self.lo + self.hi) * 0.5
+    }
+    fn half2(&self) -> Vec2 {
+        ((self.hi - self.lo) * 0.5).max(Vec2::splat(0.01))
+    }
     pub fn contains(&self, p: Vec2, pad: f32) -> bool {
+        if self.round {
+            let a = (self.half2() + Vec2::splat(pad)).max(Vec2::splat(0.01));
+            let d = (p - self.c2()) / a;
+            return d.length_squared() <= 1.0;
+        }
         p.x >= self.lo.x - pad && p.x <= self.hi.x + pad && p.y >= self.lo.y - pad && p.y <= self.hi.y + pad
     }
     pub fn clamp(&self, p: Vec2) -> Vec2 {
+        if self.round {
+            let c = self.c2();
+            let n = ((p - c) / self.half2()).length();
+            return if n <= 1.0 { p } else { c + (p - c) / n };
+        }
         p.clamp(self.lo, self.hi)
+    }
+    fn reach_along(&self, u: Vec2) -> f32 {
+        let h = self.half2();
+        if self.round {
+            1.0 / ((u.x / h.x).powi(2) + (u.y / h.y).powi(2)).sqrt().max(1e-4)
+        } else {
+            (h.x / u.x.abs().max(1e-4)).min(h.y / u.y.abs().max(1e-4))
+        }
     }
     pub fn centre(&self) -> Vec3 {
         let c = (self.lo + self.hi) * 0.5;
         Vec3::new(c.x, self.top, c.y)
     }
     pub fn gap_to(&self, o: &Surface) -> f32 {
+        if self.round || o.round {
+            let d = o.c2() - self.c2();
+            let l = d.length();
+            if l < 1e-4 {
+                return 0.0;
+            }
+            let u = d / l;
+            return (l - self.reach_along(u) - o.reach_along(-u)).max(0.0);
+        }
         let dx = (o.lo.x - self.hi.x).max(self.lo.x - o.hi.x).max(0.0);
         let dz = (o.lo.y - self.hi.y).max(self.lo.y - o.hi.y).max(0.0);
         (dx * dx + dz * dz).sqrt()
@@ -73,6 +110,13 @@ pub enum Why {
 }
 
 fn closest_pair(a: &Surface, b: &Surface) -> (Vec2, Vec2) {
+    if a.round || b.round {
+        let mut pa = a.clamp(b.c2());
+        let mut pb = b.clamp(pa);
+        pa = a.clamp(pb);
+        pb = b.clamp(pa);
+        return (pa, pb);
+    }
     let bx = |lo: f32, hi: f32, olo: f32, ohi: f32| -> (f32, f32) {
         if hi < olo {
             (hi, olo)
@@ -88,6 +132,27 @@ fn closest_pair(a: &Surface, b: &Surface) -> (Vec2, Vec2) {
     (Vec2::new(ax, az), Vec2::new(bxv, bz))
 }
 
+fn kick_reach(a: &Surface, b: &Surface, rise: f32, c: &Caps) -> Option<f32> {
+    if a.slope < 0.05 {
+        return None;
+    }
+    let dir = ((b.lo + b.hi) * 0.5 - (a.lo + a.hi) * 0.5).normalize_or_zero();
+    if dir.dot(a.up) < 0.7 {
+        return None;
+    }
+    let g = c.gravity.max(0.1);
+    let s = a.slope.min(MAX_SLOPE);
+    let k = (1.0 + s * s).sqrt();
+    let v = c.run_speed;
+    let vy = v * s / k + (2.0 * g * c.jump_height.max(0.0)).sqrt();
+    let vx = v / k;
+    let disc = vy * vy - 2.0 * g * rise;
+    if disc < 0.0 {
+        return None;
+    }
+    Some(vx * (vy + disc.sqrt()) / g)
+}
+
 fn inset(s: &Surface, p: Vec2, toward: Vec2, d: f32) -> Vec2 {
     let dir = (toward - p).normalize_or_zero();
     let q = p + dir * d;
@@ -95,14 +160,17 @@ fn inset(s: &Surface, p: Vec2, toward: Vec2, d: f32) -> Vec2 {
 }
 
 impl Nav {
-    pub fn build(statics: &[(Vec3, Vec3, u32)], caps: Option<&Caps>, player_half: Vec3) -> Nav {
+    pub fn build(statics: &[(Vec3, Vec3, u32)], tiles: &[crate::world::Tile], round: &[u32], caps: Option<&Caps>, player_half: Vec3) -> Nav {
         let body = player_half.y * 2.0;
         let mut surfaces: Vec<Surface> = Vec::new();
+        for t in tiles {
+            surfaces.push(Surface { lo: t.lo, hi: t.hi, top: t.top, bottom: t.top - 0.3, ent: t.ent, slope: t.slope, up: t.up, round: false });
+        }
         for (lo, hi, id) in statics {
             if (hi.x - lo.x) < 0.25 || (hi.z - lo.z) < 0.25 {
                 continue;
             }
-            let s = Surface { lo: Vec2::new(lo.x, lo.z), hi: Vec2::new(hi.x, hi.z), top: hi.y, bottom: lo.y, ent: *id };
+            let s = Surface { lo: Vec2::new(lo.x, lo.z), hi: Vec2::new(hi.x, hi.z), top: hi.y, bottom: lo.y, ent: *id, slope: 0.0, up: Vec2::ZERO, round: round.contains(id) };
             let covered = statics.iter().any(|(l2, h2, id2)| {
                 id2 != id && l2.y <= hi.y + 0.05 && h2.y > hi.y + 0.05 && l2.y < hi.y + body && l2.x <= lo.x && h2.x >= hi.x && l2.z <= lo.z && h2.z >= hi.z
             });
@@ -112,6 +180,7 @@ impl Nav {
         }
         let n = surfaces.len();
         let mut edges: Vec<Vec<Edge>> = vec![Vec::new(); n];
+        let reach_max = caps.map(|c| (c.run_speed * (100.0 / c.gravity.max(1.0)).sqrt()).max(c.reach(0.0))).unwrap_or(4.0) + 1.0;
         for i in 0..n {
             for j in 0..n {
                 if i == j {
@@ -119,20 +188,34 @@ impl Nav {
                 }
                 let (a, b) = (&surfaces[i], &surfaces[j]);
                 let gap = a.gap_to(b);
+                if gap > reach_max {
+                    continue;
+                }
                 let rise = b.top - a.top;
                 let (pa, pb) = closest_pair(a, b);
                 let overlap = gap == 0.0;
                 let mut kind = None;
-                if rise.abs() <= STEP && gap <= 0.15 {
+                let lean = |s: &Surface| if s.slope > 0.02 { s.slope.min(MAX_SLOPE) * (s.hi - s.lo).length() * 0.5 } else { 0.0 };
+                let allow = STEP + lean(a) + lean(b);
+                let sloped = a.slope > 0.02 || b.slope > 0.02;
+                if gap <= 0.15 && (rise.abs() <= allow || (sloped && rise < 0.0 && rise >= -(allow + 0.6))) {
                     kind = Some(Link::Walk);
+                } else if a.ent == b.ent {
+                    continue;
                 } else if let Some(c) = caps {
+                    let gap = if a.round || b.round { (gap - player_half.x.max(player_half.z)).max(0.0) } else { gap };
                     if rise <= -STEP {
                         let fall_reach = c.run_speed * (2.0 * (-rise) / c.gravity).sqrt();
                         if gap <= fall_reach.max(c.reach(rise) * MARGIN) {
                             kind = Some(Link::Drop);
                         }
+                    } else if b.slope > 0.05 {
                     } else if c.jump_height > 0.0 && rise <= c.jump_height * 0.97 && gap <= c.reach(rise) * MARGIN {
                         kind = Some(Link::Jump);
+                    } else if let Some(r) = kick_reach(a, b, rise, c) {
+                        if gap <= r * MARGIN {
+                            kind = Some(Link::Jump);
+                        }
                     }
                 } else if rise <= -STEP && gap <= 1.0 {
                     kind = Some(Link::Drop);
@@ -170,7 +253,84 @@ impl Nav {
                 edges[i].push(Edge { from: i, to: j, kind, from_pt, to_pt, cost, gap, rise });
             }
         }
+        let ntiles = tiles.len();
+        let mut ring: Vec<u32> = vec![u32::MAX; n];
+        let mut queue: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+        for (i, r) in ring.iter_mut().enumerate().take(ntiles) {
+            if edges[i].iter().filter(|e| e.kind == Link::Walk).count() < 8 {
+                *r = 0;
+                queue.push_back(i);
+            }
+        }
+        while let Some(i) = queue.pop_front() {
+            for e in &edges[i] {
+                if e.kind == Link::Walk && e.to < ntiles && ring[e.to] == u32::MAX {
+                    ring[e.to] = ring[i] + 1;
+                    queue.push_back(e.to);
+                }
+            }
+        }
+        let mut centre: std::collections::HashMap<u32, (Vec2, f32)> = std::collections::HashMap::new();
+        for t in tiles {
+            let c = centre.entry(t.ent).or_insert((Vec2::ZERO, 0.0));
+            c.0 += (t.lo + t.hi) * 0.5;
+            c.1 += 1.0;
+        }
+        for list in edges.iter_mut() {
+            for e in list.iter_mut() {
+                if e.kind == Link::Walk && e.to < ntiles && ring[e.to] < 3 {
+                    e.cost *= [4.0, 2.0, 1.3][ring[e.to] as usize];
+                }
+                if e.kind != Link::Walk && (e.from < ntiles || e.to < ntiles) {
+                    e.cost += 2.0;
+                }
+                if e.kind != Link::Walk {
+                    let dir = Vec2::new(e.to_pt.x - e.from_pt.x, e.to_pt.z - e.from_pt.z).normalize_or_zero();
+                    for (idx, pt) in [(e.from, e.from_pt), (e.to, e.to_pt)] {
+                        if idx >= ntiles {
+                            continue;
+                        }
+                        if let Some((sum, k)) = centre.get(&surfaces[idx].ent) {
+                            let off = Vec2::new(pt.x, pt.z) - *sum / *k;
+                            e.cost += (off - dir * off.dot(dir)).length() * 2.0;
+                        }
+                    }
+                }
+            }
+        }
+        for list in edges.iter_mut() {
+            let (mut walk, mut other): (Vec<Edge>, Vec<Edge>) = list.drain(..).partition(|e| e.kind == Link::Walk);
+            if other.len() > 48 {
+                other.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+                other.truncate(48);
+            }
+            walk.extend(other);
+            *list = walk;
+        }
         Nav { surfaces, edges, body_height: body }
+    }
+
+    pub fn walk_dist(&self, from: usize, to: usize, max: f32) -> Option<f32> {
+        let mut dist = vec![f32::MAX; self.surfaces.len()];
+        let mut heap = BinaryHeap::new();
+        dist[from] = 0.0;
+        heap.push(Node(0.0, from));
+        while let Some(Node(d, i)) = heap.pop() {
+            if i == to {
+                return Some(d);
+            }
+            if d > dist[i] || d > max {
+                continue;
+            }
+            for e in self.edges[i].iter().filter(|e| e.kind == Link::Walk) {
+                let nd = d + (e.to_pt - e.from_pt).length().max(0.1);
+                if nd < dist[e.to] {
+                    dist[e.to] = nd;
+                    heap.push(Node(nd, e.to));
+                }
+            }
+        }
+        None
     }
 
     pub fn surface_at(&self, feet: Vec3) -> Option<usize> {
@@ -234,7 +394,7 @@ impl Nav {
             return false;
         }
         let xz = Vec2::new(target.x, target.z);
-        !self.surfaces.iter().any(|o| o.bottom >= sf.top + 0.1 && bottom >= o.bottom - 0.05 && o.contains(xz, -0.05))
+        !self.surfaces.iter().any(|o| o.contains(xz, -0.05) && ((o.bottom >= sf.top + 0.1 && bottom >= o.bottom - 0.05) || (o.top >= sf.top + STEP && target.y >= o.top - 0.1)))
     }
 
     pub fn touch_set(&self, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> Vec<usize> {
