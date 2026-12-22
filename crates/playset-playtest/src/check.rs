@@ -268,11 +268,12 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
 
 pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
     let mut out = Vec::new();
-    for (key, name, dir) in [("S", "back toward the camera", [0.0, -1.0]), ("A", "left", [-1.0, 0.0]), ("D", "right", [1.0, 0.0]), ("W", "forward", [0.0, 1.0])] {
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    for (key, name, dir) in [("S", "back toward the camera", [0.0, -1.0]), ("A", "left", [-1.0, 0.0]), ("D", "right", [1.0, 0.0]), ("W", "forward", [0.0, 1.0]), ("S+A", "back and left", [-h, -h]), ("S+D", "back and right", [h, -h])] {
         let Ok(mut sim) = loader.load(&LoadOpts { seed: 1, ..LoadOpts::default() }) else { return out };
         let input = Input { move_dir: dir, ..Input::default() };
         let steps = (secs * 60.0) as u32;
-        let mut open: [Option<(f32, f32, Vec3, Vec3, String)>; 2] = [None, None];
+        let mut open: [Option<(f32, f32, Vec3, Vec3, String)>; 3] = [None, None, None];
         let mut found: Option<(usize, f32, f32, Vec3, Vec3, String)> = None;
         let mut launched: Option<(f32, Vec3, f32)> = None;
         for step in 0..steps {
@@ -289,10 +290,18 @@ pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
             if obs.player_ent().is_some_and(|e| e.vel.y > crate::run::LAUNCH_VY) && launched.is_none() {
                 launched = Some((now, pp, obs.player_ent().map(|e| e.vel.y).unwrap_or(0.0)));
             }
-            for (k, on) in [(0usize, p.inside.is_some()), (1, p.sky && p.inside.is_none())] {
+            for (k, on) in [(0usize, p.inside.is_some()), (1, p.sky && p.inside.is_none()), (2, p.close.is_some() && p.inside.is_none())] {
+                let what = if k == 2 { format!("{:.1}", p.close.unwrap_or(0.0)) } else { p.inside.clone().unwrap_or_default() };
                 match (on, &mut open[k]) {
-                    (true, None) => open[k] = Some((now, now, pp, p.eye, p.inside.clone().unwrap_or_default())),
-                    (true, Some(o)) => o.1 = now,
+                    (true, None) => open[k] = Some((now, now, pp, p.eye, what)),
+                    (true, Some(o)) => {
+                        o.1 = now;
+                        if k == 2 && what < o.4 {
+                            o.4 = what;
+                            o.2 = pp;
+                            o.3 = p.eye;
+                        }
+                    }
                     (false, Some(_)) => {
                         let o = open[k].take().unwrap();
                         if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
@@ -306,7 +315,7 @@ pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
                 break;
             }
         }
-        for k in 0..2 {
+        for k in 0..3 {
             if let Some(o) = open[k].take() {
                 if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
                     found = Some((k, o.0, o.1, o.2, o.3, o.4));
@@ -317,6 +326,9 @@ pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
             let f = if k == 0 {
                 Finding::warning("camera_inside", format!("holding {key} ({name}) from the start puts the camera inside the {what} for {:.1} s from {:.1} s, so the frame is black: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
                     .fix(format!("move the camera or the {what} so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player"))
+            } else if k == 2 {
+                Finding::warning("camera_inside", format!("holding {key} ({name}) from the start brings the camera within {what} m of the player's head for {:.1} s from {:.1} s, so the frame is filled by the player's own model: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
+                    .fix("keep tall solids at least the camera distance away from where the player walks, or follow with more height and a shorter distance (g.camera.follow(player, { distance, height })) so the camera looks over them")
             } else if let Some((lt, lp, vy)) = launched.filter(|l| l.0 <= a + 0.5) {
                 Finding::warning("launched", format!("holding {key} ({name}) from the start, the player shoots up at {vy:.0} m/s at {lt:.1} s near {} and the camera then shows only sky; no jump is that fast, so a body pushed it out", fmt_v(lp)))
                     .fix(format!("watch it with run_steps (inputs \"{key}180\"); this is usually an engine physics problem (an overlap pushed apart too hard), so report the game and the time"))
