@@ -277,6 +277,13 @@ down to 2.5 m below that footing. The player dies at `killY`, or 14 m below its 
 nothing within 200 m beneath; respawn waits 0.55 s, fades out over 0.3 s and in over 0.4 s, and
 the camera snaps to the new spot.
 
+**Topdown never turns.** The topdown rig keeps the yaw it starts with (the player's facing at
+load, or the previous camera's yaw) and moves the eye by the same offset as the look point, so
+it pans with the target and never rotates, whatever the player aims at. Before, the yaw was read
+back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
+strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
+controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+
 **Default look.** With no `sky`, worlds use `golden`: sun 16 degrees up, front-right of +Z, warm
 key, cool hemisphere fill. `day`, `overcast` and `dawn` are retuned in core (clear blue zenith,
 cream horizon, warm sun); other names fall back to the scene presets. `ground: false` sets the

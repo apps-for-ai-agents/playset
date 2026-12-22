@@ -1,8 +1,8 @@
 g.title("Lantern Garden", { goal: "Light all four lanterns" })
 g.world({ ground: "grass" })
 const player = g.spawn("hero", { at: [0, 0, 0], control: "topdown", tag: "player" })
-g.spawn("well", { at: [0, 0, 5] })
-for (const x of [-3, 3]) g.spawn("bench", { at: [x, 0, 5], rot: x < 0 ? 90 : -90 })
+g.spawn("well", { at: [0, 0, 3.5] })
+for (const x of [-3, 3]) g.spawn("bench", { at: [x, 0, 3.5], rot: x < 0 ? 90 : -90 })
 const spots = [[10, 10], [-10, 10], [10, -10], [-10, -10]]
 for (const [x, z] of spots) {
   g.spawn("block", { at: [x * 0.5, 0, z], scale: [6, 1.5, 1] })
