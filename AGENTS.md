@@ -364,6 +364,9 @@ const hit = g.ray(hero.pos, hero.forward, 20)   // { entity, point, normal, dist
 g.shoot(from, [0, 0, 20], { damage: 1, owner: hero, prefab: "sphere" })
 ```
 
+Shots hit what they visibly cross: against anything with health on the other side, a target
+counts as at least 2 m tall, so a shot fired over a small slime still hits it.
+
 ## Random and maths
 
 ```js
