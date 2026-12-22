@@ -49,7 +49,7 @@ fn main() {
     let mut last_err = None;
     let mut events = std::collections::BTreeMap::<String, u32>::new();
     for f in 0..steps {
-        let inp = input_at(&script, f);
+        let inp = if script == "BOT" { game.bot_input().and_then(|r| r.ok()).unwrap_or_default() } else { input_at(&script, f) };
         if let Err(e) = game.step(&inp) {
             last_err = Some(e);
             break;
@@ -57,9 +57,23 @@ fn main() {
         for ev in game.events() {
             *events.entry(ev.kind.clone()).or_default() += 1;
         }
-        if f % 60 == 59 && std::env::var("TRACE").is_ok() {
+        if f % std::env::var("EVERY").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(60) == 0 && std::env::var("TRACE").is_ok() {
             let p = game.player();
-            println!("t={:.1} player={:?}", (f + 1) as f32 / 60.0, p.map(|p| (p.pos, p.vel, p.grounded)));
+            println!("t={:.1} place={:?} player={:?}", (f + 1) as f32 / 60.0, game.status().place, p.as_ref().map(|p| (p.pos, p.vel, p.grounded)));
+            if std::env::var("CAM").is_ok() {
+                let c = game.frame().camera;
+                println!("   cam eye {:?} target {:?} fov {:.1}", c.eye, c.target, c.fov_y.to_degrees());
+            }
+            if std::env::var("TRACE").as_deref() == Ok("2") {
+                if let Some(p) = &p {
+                    for e in game.observe().entities {
+                        let d = ((e.center[0] - p.center[0]).powi(2) + (e.center[1] - p.center[1]).powi(2) + (e.center[2] - p.center[2]).powi(2)).sqrt();
+                        if d < 4.0 && e.id != p.id {
+                            println!("   near {} {} {:?} center {:?} half {:?} body {}", e.id, e.prefab, e.tags, e.center, e.half_extents, e.body);
+                        }
+                    }
+                }
+            }
         }
     }
     let secs = t1.elapsed().as_secs_f64();

@@ -41,7 +41,7 @@ pub fn sample_spline(pts: &[Vec3], closed: bool, spacing: f32) -> Vec<Vec3> {
     out
 }
 
-pub const TRACK_SHAPES: &[&str] = &["oval", "circle", "figure8", "bean", "square"];
+pub const TRACK_SHAPES: &[&str] = &["oval", "circle", "figure8", "bean", "square", "island"];
 
 fn shape_points(name: &str, size: f32) -> Option<Vec<Vec3>> {
     let mut v = Vec::new();
@@ -114,16 +114,26 @@ impl Core {
 
     pub fn build_track(&mut self, opts: &Val) -> Result<Val, String> {
         let mut o = Opts::new(opts, "g.track")?;
-        let width = o.num_or(&["width"], 11.0)?;
+        let width = o.num_or(&["width"], 9.5)?;
         let size = o.num_or(&["size", "radius"], 40.0)?;
         let closed = o.bool(&["closed", "loop"]).unwrap_or(true);
         let walls = o.bool(&["walls", "wall"]).unwrap_or(true);
         let y0 = o.num_or(&["y", "height"], 0.0)?;
-        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#4a4d57").unwrap());
+        let road = o.color(&["color", "road"])?.unwrap_or(playset_scene::parse_color("#6b6966").unwrap());
+        let decor = match o.take(&["decor", "decoration", "scenery"]) {
+            None | Some(Val::Nil) => 1.0,
+            Some(Val::Bool(b)) => if *b { 1.0 } else { 0.0 },
+            Some(Val::Num(n)) => n.max(0.0) as f32,
+            Some(v) => return Err(format!("g.track: 'decor' is true, false or a density like 0.5 or 2, got {}.", v.describe())),
+        };
+        let verge = o.bool(&["verge"]).unwrap_or(true);
+        let verge_c = o.color(&["vergeColor"])?.unwrap_or(playset_scene::parse_color("#c7a26c").unwrap());
         let wall_c = o.color(&["wallColor"])?.unwrap_or(playset_scene::parse_color("#f4f4f2").unwrap());
+        let _ = &wall_c;
         let curb_a = playset_scene::parse_color("#e5484d").unwrap();
         let curb_b = playset_scene::parse_color("#f4f4f2").unwrap();
         let ctrl: Vec<Vec3> = match o.take(&["points", "path", "shape"]) {
+            Some(Val::Str(s)) if s == "island" && self.terrain.is_some() => self.island_ring(14),
             Some(Val::Str(s)) => shape_points(s, size).ok_or_else(|| format!("g.track: unknown shape \"{s}\".{} Shapes: {}, or give points: [[x, z], ...].", did_you_mean(s, TRACK_SHAPES.iter().copied()), TRACK_SHAPES.join(", ")))?,
             Some(Val::List(l)) => {
                 let mut v = Vec::new();
@@ -133,15 +143,36 @@ impl Core {
                 v
             }
             Some(other) => return Err(format!("g.track: 'points' must be a shape name or a list of [x, z] points, got {}.", other.describe())),
+            None if self.terrain.as_ref().is_some_and(|t| t.style == "island") => self.island_ring(14),
             None => shape_points("oval", size).unwrap(),
         };
-        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points"])?;
+        o.finish(&["width", "size", "closed", "walls", "y", "color", "wallColor", "points", "decor", "verge", "vergeColor"])?;
         if ctrl.len() < 3 {
             return Err("g.track: needs at least 3 points.".into());
         }
         let ctrl: Vec<Vec3> = ctrl.iter().map(|p| Vec3::new(p.x, p.y + y0, p.z)).collect();
-        let c = sample_spline(&ctrl, closed, 2.0);
+        let mut c = sample_spline(&ctrl, closed, 2.0);
         let n = c.len();
+        if let Some(t) = &self.terrain {
+            let raw: Vec<f32> = c.iter().map(|p| t.height(p.x, p.z)).collect();
+            let floor = t.water.map(|w| w + 0.9).unwrap_or(f32::NEG_INFINITY);
+            let win = 10i32;
+            for i in 0..n {
+                let mut s = 0.0;
+                let mut k = 0.0;
+                for d in -win..=win {
+                    let j = if closed { (i as i32 + d).rem_euclid(n as i32) as usize } else { (i as i32 + d).clamp(0, n as i32 - 1) as usize };
+                    s += raw[j];
+                    k += 1.0;
+                }
+                c[i].y = (s / k).max(floor) + y0 + 0.05;
+            }
+            let path: Vec<Vec3> = if closed { c.iter().copied().chain(std::iter::once(c[0])).collect() } else { c.clone() };
+            if let Some(tm) = self.terrain.as_mut() {
+                tm.flatten_path(&path, width * 0.5 + 5.6, 9.0);
+            }
+            self.build_terrain();
+        }
         let tangent = |i: usize| -> Vec3 {
             let a = if closed { c[(i + n - 1) % n] } else { c[i.saturating_sub(1)] };
             let b = if closed { c[(i + 1) % n] } else { c[(i + 1).min(n - 1)] };
@@ -153,6 +184,8 @@ impl Core {
         rb.mat = [0.85, 0.0, 0.0, 1.0];
         let mut kb = Builder::new(curb_a);
         let mut wb = Builder::new(wall_c);
+        let mut vb = Builder::new(verge_c);
+        let mut cb = Builder::new(wall_c);
         let segs = if closed { n } else { n - 1 };
         let lift = 0.03;
         for i in 0..segs {
@@ -168,8 +201,20 @@ impl Core {
             let ch = Vec3::Y * 0.06;
             kb.quad_flat(a + li * (hw + cw) + ch, b + lj * (hw + cw) + ch, b + lj * hw + ch, a + li * hw + ch);
             kb.quad_flat(a - li * hw + ch, b - lj * hw + ch, b - lj * (hw + cw) + ch, a - li * (hw + cw) + ch);
+            if verge {
+                let o1 = if walls { hw + cw + 0.9 } else { hw + cw };
+                let o2 = o1 + 3.4;
+                let h = ((i as u32).wrapping_mul(2654435761) >> 24) as f32 / 255.0;
+                let k = 0.92 + 0.1 * h;
+                vb.color = [verge_c[0] * k, verge_c[1] * k, verge_c[2] * k, 1.0];
+                let dv = Vec3::Y * (if self.terrain.is_some() { -0.07 } else { 0.015 });
+                vb.quad_flat(a + li * o2 + dv, b + lj * o2 + dv, b + lj * o1 + dv, a + li * o1 + dv);
+                vb.quad_flat(a - li * o1 + dv, b - lj * o1 + dv, b - lj * o2 + dv, a - li * o2 + dv);
+            }
             if walls {
-                let wh = Vec3::Y * 1.1;
+                let wc = if (i / 3) % 2 == 0 { wall_c } else { curb_a };
+                wb.color = [wc[0], wc[1], wc[2], 1.0];
+                let wh = Vec3::Y * 0.42;
                 let off = hw + cw + 0.4;
                 for side in [1.0f32, -1.0] {
                     let pa = a + li * off * side;
@@ -187,6 +232,16 @@ impl Core {
                     } else {
                         wb.quad_flat(pb2, pa2, pa2 + wh, pb2 + wh);
                     }
+                    let ch2 = Vec3::Y * 1.3;
+                    let low = Vec3::Y * -0.3;
+                    if side > 0.0 {
+                        cb.quad_flat(pb + low, pa + low, pa + ch2, pb + ch2);
+                        cb.quad_flat(pa2 + low, pb2 + low, pb2 + ch2, pa2 + ch2);
+                    } else {
+                        cb.quad_flat(pa + low, pb + low, pb + ch2, pa + ch2);
+                        cb.quad_flat(pb2 + low, pa2 + low, pa2 + ch2, pb2 + ch2);
+                    }
+                    cb.quad_flat(pa + ch2, pb + ch2, pb2 + ch2, pa2 + ch2);
                 }
             }
         }
@@ -210,11 +265,19 @@ impl Core {
         self.spawn_mesh_entity("curb", kb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         self.spawn_mesh_entity("start_line", sb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         if walls {
-            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            self.spawn_mesh_entity("track_wall", wb.finish(), BodyMode::None, &[], flags::DEFAULT);
+            let wid = self.spawn_mesh_entity("track_wall_body", cb.finish(), BodyMode::Static, &["wall"], flags::DEFAULT);
+            if let Some(e) = self.store.get_mut(wid) {
+                e.visible = false;
+            }
+        }
+        if verge {
+            self.spawn_mesh_entity("verge", vb.finish(), BodyMode::None, &[], flags::RECEIVE_SHADOW);
         }
         let ncp = 8.min(n);
         let cps: Vec<Vec3> = (0..ncp).map(|k| c[k * n / ncp]).collect();
         let start_yaw = t0.x.atan2(t0.z);
+        self.track_yaw = start_yaw;
         self.track = Some(TrackInfo {
             centreline: c.iter().map(|p| (*p).into()).collect(),
             width,
@@ -224,11 +287,18 @@ impl Core {
         });
         self.lap_state = crate::track::LapState::default();
         let mut grid = Vec::new();
+        let mut grid_v = Vec::new();
         for k in 0..8 {
             let row = (k / 2) as f32;
             let side = if k % 2 == 0 { -1.0 } else { 1.0 };
             let p = c[0] - t0 * (4.0 + row * 4.5) + l0 * side * hw * 0.42 + Vec3::Y * 0.6;
+            grid_v.push(p);
             grid.push(Val::from(p));
+        }
+        self.track_grid = grid_v;
+        if decor > 0.0 {
+            let edge = if walls { hw + 1.8 } else { hw + 0.9 };
+            self.trackside(decor, edge)?;
         }
         let _ = Quat::IDENTITY;
         Ok(Val::map(vec![
@@ -286,7 +356,7 @@ impl Core {
             for h in &hs {
                 self.emit(*h, lap as f64, lap_t as f64, 0.0);
             }
-            self.sfx("lap", 0.8, 1.0, 0.0);
+            self.sfx("checkpoint", 0.8, 1.0, 0.0);
             if let Some(total) = self.laps_to_win {
                 if lap >= total {
                     if hs.is_empty() {

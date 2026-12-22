@@ -135,8 +135,8 @@ impl KartTuning {
             boost_pad_time: 0.9,
             offroad_speed: 0.5,
             offroad_drag: 14.0,
-            wall_bounce: 0.45,
-            wall_speed_keep: 0.75,
+            wall_bounce: 0.35,
+            wall_speed_keep: 0.7,
             gravity_scale: 2.0,
             tilt_rate: 12.0,
         }

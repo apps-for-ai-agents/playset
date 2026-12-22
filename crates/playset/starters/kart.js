@@ -1,0 +1,7 @@
+g.title("Pocket Circuit", { goal: "Finish two laps" })
+g.world({ sky: "sunset", ground: "grass" })
+const t = g.track({ size: 45, width: 11 })
+g.laps(2)
+const kart = g.spawn("box", { at: t.start, yaw: t.yaw, scale: [1.3, 0.6, 2.1], color: "red", control: "kart", tag: "player" })
+g.camera.chase(kart)
+for (let i = 1; i < 4; i++) g.spawn("box", { at: t.grid[i], yaw: t.yaw, scale: [1.3, 0.6, 2.1], color: ["blue", "orange", "teal"][i - 1], control: "kart", ai: "racer", tag: "rival" })

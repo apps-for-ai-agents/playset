@@ -95,7 +95,8 @@ impl Marble {
         let vh = horizontal(v);
         let Some(rb) = w.rw.bodies.get_mut(handle) else { return };
         if d.length() > 0.01 {
-            let along = vh.dot(d.normalize());
+            let spin = gv(rb.angvel()).cross(self.ground_normal * r).dot(d.normalize());
+            let along = vh.dot(d.normalize()).max(if self.grounded { spin } else { f32::MIN });
             let room = ((self.t.max_speed - along) / (0.15 * self.t.max_speed)).clamp(0.0, 1.0);
             if self.grounded {
                 let n = self.ground_normal;

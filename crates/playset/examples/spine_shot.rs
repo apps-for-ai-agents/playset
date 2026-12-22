@@ -46,7 +46,7 @@ fn main() {
     let frames: Vec<u64> = args.get(3).map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or(vec![90]);
     let script = args.get(4).cloned().unwrap_or_default();
     let title = args.get(5).map(|s| s == "title").unwrap_or(false);
-    let (w, h) = (1280u32, 720u32);
+    let (w, h) = std::env::var("SIZE").ok().and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or((1280u32, 720u32));
     std::fs::create_dir_all(out).ok();
     let mut game = Game::load_path(std::path::Path::new(path), &LoadOptions { skip_title: !title, ..LoadOptions::default() }).unwrap_or_else(|e| panic!("{e}"));
     game.set_viewport(w as f32, h as f32);
@@ -55,7 +55,8 @@ fn main() {
     let max = *frames.iter().max().unwrap_or(&0);
     for f in 0..=max {
         if f > 0 {
-            if let Err(e) = game.step(&input_at(&script, f)) {
+            let inp = if script == "BOT" { game.bot_input().and_then(|r| r.ok()).unwrap_or_default() } else { input_at(&script, f) };
+            if let Err(e) = game.step(&inp) {
                 println!("STEP ERROR {e}");
             }
         }

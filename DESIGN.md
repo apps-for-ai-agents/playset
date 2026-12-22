@@ -115,10 +115,380 @@ Pieces the API must cover, all with defaults that already look and feel good:
 ## Areas
 
 ### Spine: core, script, native player
-(owner writes)
+
+**Shape.** `playset-core` owns the game state (`Core`); it has no JS in it. `playset-script` runs
+`game.js` in QuickJS and talks to `Core` only through the op table. The web host does the same
+through wasm-bindgen. `crates/playset/src/run.rs` is the native player. Modules of `playset-core`:
+`world` (generational entity store: 20-bit index + 12-bit generation, FIFO reuse after 64 frees so
+stale ids fail loudly), `spawn` (prefabs, primitives, composite models, bodies, controllers),
+`control` (Input to controller intents), `ai`, `events` (touches, damage, death, tag rules),
+`tween`, `juice`, `camera`, `hud`, `frame`, `track`, `scatter`, `ops`, `val`, `rng`.
+
+**Step order** (one call of `__ps_tick` = one fixed 1/60 s step). The host sets `Input`, then the
+prelude calls op `begin`: title/end card handling, hitstop, slow motion, timers, key and click
+edges; `begin` returns the queued events as flat 4-tuples `[handler, a, b, x]` that the prelude
+dispatches to JS callbacks; then JS tweens and `g.onUpdate` callbacks run; then op `end`: player
+controllers from input, AI, projectiles, physics step, pose sync, lifetimes, touch enter/leave
+diff, tweens, laps, falls and respawn, particles, juice, squash springs, HUD popups, status,
+camera rig. Events found in `end` are delivered at the next `begin`, so a handler never runs in
+the middle of physics and there is no ordering trap between spawn and callbacks.
+
+**Op table.** `playset_core::ops::OPS` is a static list of `(name, fn(&mut Core, &[Val]) ->
+Result<Val, String>)`. `Val` is the only boundary type (nil, bool, number, string, list, map) and
+converts to and from JSON, so the web host can pass JSON strings. Native binding: one QuickJS
+function `__ps(id, ...args)` plus the array `__ps_ops` of names. Web binding:
+`globalThis.__ops.<name>(...args)`. The prelude accepts either. Errors from ops are thrown as JS
+`Error`s, so the stack points at the line of `game.js` that made the call; the native host turns
+that into `ScriptError { file, line, column, source_line, hint }` with a did-you-mean hint. The
+list of ops is `g.names("ops")`.
+
+**Host contract.** (1) Create `Core::with_options`. (2) Define `__ps`/`__ps_ops` (or `__ops`),
+`__ps_host` and `__ps_file`. (3) Evaluate `crates/playset-script/js/prelude.js`, then the game
+file. (4) Per fixed step: `core.set_input(&input)`, call `__ps_tick()` (alias
+`__playsetTick(dt)`; the dt is ignored, core owns time). Do not call `begin_step`/`end_step` from
+Rust as well. (5) Render `core.frame()`; upload `take_new_meshes()` first. (6) Feed
+`take_audio()` to the mixer. (7) After a tick, if `core.restart_requested()`, build a new `Core`
+with `skip_title`, move `meshes` over and run the prelude and game again in a fresh context.
+Restart is a reload, so no game state leaks between runs. Native: the QuickJS interrupt handler
+stops a step after 2 s and loading after 5 s ("infinite loop?" hint); memory limit 512 MB;
+`Math.random` is replaced by a seeded generator.
+
+**Conventions shared with physics and assets.** Y up, metres, seconds, angles in degrees at the
+JS surface. Models face +Z; yaw = atan2(x, z); `e.forward` = rot * +Z. For controlled walkers,
+karts and movers the physics pose is the feet point, so `e.pos` of a player is where it stands;
+marble and flyer report their centre. Each entity keeps `pose_off` (entity origin to physics pose)
+so `e.pos = pose - rot * pose_off`. Prefab parts are drawn as `entity_model * local *
+prefab.pose(anim)[i]`; core integrates `anim.distance` from speed so walk cycles and wheels do not
+slide. Sockets: `light` places the prefab's point light, `muzzle` is where `e.shoot` spawns.
+
+**Defaults that make a game work with no handlers.** Tags carry rules: `player` gets health 3,
+lives 3, respawn at the last checkpoint; `pickup`/`coin` are collected on touch (+1 score or
+`value`, sparkle, sfx); `goal` wins (or asks to collect all pickups first with
+`rules({collectAll})`); `checkpoint` saves the respawn point; `hazard`/`enemy`/`bullet` damage the
+player with knockback, hit flash, hitstop and shake; jumping on an enemy kills it (stomp); falling
+below `killY` (lowest static -12) costs a life. A game handler for the same tag pair replaces the
+built-in rule, and `g.rules({...: false})` turns any of them off. Bodies default sensibly: a
+`control` makes a controller, an `ai` makes a kinematic mover, sensor tags make sensors, a shaped
+prefab without either is static, decorations (`g.scatter`, the world backdrop) have no body.
+
+**Forgiving inputs.** Vectors accept `[x, y, z]`, `[x, z]`, `{x, y, z}`, a number or an entity;
+colours accept the engine names, all CSS names, `#hex`, `0xRRGGBB` numbers and 0..1 or 0..255
+triples; rotations accept a yaw in degrees, `[pitch, yaw, roll]` or a quaternion. Every options
+object is checked and unknown keys fail with "unknown option 'colr'. Did you mean 'color'?". `g`,
+entities, `g.ui` and `g.camera` are guarded by a Proxy on the prototype chain, so `g.spwan` throws
+with a did-you-mean instead of being `undefined`.
+
+**Game API (Rust, for CLI, playtester and MCP).** `Game::load(src, seed)`, `load_path(path,
+&LoadOptions)`, `load_with(src, &LoadOptions)`, `load_path_lenient` (always returns a game; a
+load error shows in the error overlay and hot reload fixes it). `LoadOptions { seed, tunables,
+overrides, skip_title, file_name, step_budget_ms, load_budget_ms }`. Per step: `step(&Input) ->
+Result<(), ScriptError>` (errors are sticky until reload). Reads: `frame()`, `status()`,
+`observe()` (`Observation { status, player, camera_follow, camera_yaw, camera_mode, entities:
+Vec<EntityObs>, events }`, `EntityObs` has `pos` (origin), `center` and `half_extents` (world
+collider box), `vel`, `yaw`, `tags`, `body`, `controller`, `ai`, `grounded`, `health`, `line`),
+`entities(tag)`, `player()`, `controller_state()`, `events()`, `metrics()`, `tunables()`,
+`goal_text()`, `title()`, `warnings()`, `logs()`/`take_logs()`, `bot_hints()`, `has_bot()`,
+`bot_input()`, `track()`, `input_for_world_dir(dir)`, `set_viewport(w, h)` (pointer is
+normalised 0..1 from the top left), `take_new_meshes()`, `all_meshes()`, `take_audio()`,
+`restart()`, `reload(src)`, `reload_from_disk()`, `eval(js)`.
+
+**Scene filling.** `g.world({ground})` adds a ring of distant mountains and clouds
+(`backdrop: "hills" | "desert" | "snow" | false`). `g.scatter(names, {count, area | radius,
+avoid, clear, scale, seed, tag})` places visual-only props, snapped to the ground, away from
+bodies, AI, the player, the spawn point and the track unless `avoid` says otherwise; returns the
+entities (tag `decor`, left out of observations). Scatter never puts props under water.
+
+**Terrain.** `g.world({terrain: "island" | "hills" | "flat"})` builds a heightfield (value-noise
+fBm; island: a shoreline at about 0.4 of the size with beaches, central hills and a sea floor,
+water level 0) as one flat-shaded mesh coloured by height (rock, wet sand, sand, grass) and a
+static heightfield collider tagged `ground`. Size is at least 480 m on an island, grid resolution
+size/3 clamped to 64..200. `terrain_height(x, z)` interpolates the triangles the collider uses.
+This is spine's stand-in until the assets terrain generator lands; the interface (style, size,
+water, paths flattened into it) is meant to map onto it.
+
+**Tracks and races.** `g.track()` on an island rings the island at about 0.78 of its radius
+(wobbled by two sines, pulled in or out to stay 1.3-7 m above water), smooths the height along the
+centreline (moving average over 21 points, at least 0.9 m above water) and flattens the terrain
+under a corridor half a road wide plus 2.4 m, with a 9 m falloff. Road (9.5 m by default, colour
+#6b6966), curbs, 0.42 m visual barriers with an invisible 1.3 m collider tagged `wall` (the kart is
+a 0.5 m sphere and rolls over anything lower than its centre; the camera ignores the invisible
+collider), a 3.4 m dirt verge, checkered start line, a grid of 8 slots and the centreline are kept
+for the race. `decor` (default 1) walks the centreline every 2.4 m / density and puts small props
+(bush, grass, flowers, rocks, tyres, cones, signs) 0.4-9 m past the barriers and tall ones
+(palms or trees, the odd house or hut facing the road) further out, skipping water and other parts
+of the track, so near objects stream past at speed. Land worlds default to the `golden` sky (low
+warm sun, cool ambient, warm fog, saturation 1.0), which core defines on top of the scene presets. `g.race({laps, rivals, kart, colors,
+skill, countdown, win, grid, music})` spawns AI karts and the player kart on the grid, freezes
+driving until GO (3-2-1 banners and sfx), tracks every racer by the nearest centreline point in a
+window around the last one, counts laps by sectors (all sectors must be visited), keeps places,
+lap and best times, respawns karts that fall into water, below killY or more than three road
+widths off the road at their last good point, and ends the game with win or lose by place.
+AI drives with look-ahead on the centreline, a lane offset per kart, overtaking (lane shift when a
+kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a mild
+rubber band (0.9..1.1 by progress gap). `Game::bot_input()` falls back to the same driver for the
+player's kart, so the playtester can race without a `g.bot`. Kart juice uses render's presets every step: `drift_sparks`
+from both rear wheels in the drift tier colour, `boost_flame` from two exhausts while boosting,
+`speed_lines` at the camera for the player above 85% of top speed or while boosting, `dirt` past
+the curb, `exhaust` puffs at idle; plus a boost burst with shake and sfx, skid marks, an engine
+loop pitched by speed and a skid loop. The kart chase camera sits 3.6 m back and 1.6 m up, FOV 58
+plus up to 9 with speed and a 9 degree boost kick (in 0.15 s, out 0.5 s); the eye and look goals
+are led by velocity times the filter lag, so the camera does not drift back at speed.
+
+**Sizes and spin.** `size` is the size in metres for every prefab (per axis divided by the
+model's rest bounds; one number sets the longest side). The ramp primitive from assets rises
+toward -Z; core turns it so it rises along +Z. `spin` and `bob` are visual for static and sensor
+entities; on kinematic bodies core moves the body to the same pose each step, so spinning bars
+push players.
+
+**Touch.** Touches are pairs where one side moves (controller, AI, dynamic or kinematic body,
+projectile) and the other is anything with a body that is a sensor or carries a tag; scenery
+(track, walls, terrain, scatter decor) is excluded. Physics contact starts and stops are merged
+with box overlap (OBB test, 0.06 m padding on movers, 0.1 m on tagged static bodies), so standing
+on or walking into a tagged static block fires `onTouch`.
+
+**HUD units.** Spine lays out HUD items in pixels at 720p and multiplies sizes and offsets by 1.5
+in the frame, because the renderer's reference height is 1080.
+
+**Camera arm and falls.** Follow, chase and topdown rigs cast five rays from a pivot on the
+target's upper body to the eye and four points 0.35 m around it, against static bodies only. Trees,
+plants, pickups, decor, the player and anything under 1.1 m half size are ignored. The arm snaps in
+to 0.4 m in front of the hit and eases out at rate 2.2/s. While the target stands on ground the
+eye stays at least 0.6 m above its feet. The follow rig looks 0.45 of its distance ahead of the
+player, so the horizon sits near the top quarter of the frame. When a controlled target falls
+faster than 3 m/s and is 1.5 m below its last footing, the eye holds still and the look follows
+down to 2.5 m below that footing. The player dies at `killY`, or 14 m below its last footing with
+nothing within 200 m beneath; respawn waits 0.55 s, fades out over 0.3 s and in over 0.4 s, and
+the camera snaps to the new spot.
+
+**Default look.** With no `sky`, worlds use `golden`: sun 16 degrees up, front-right of +Z, warm
+key, cool hemisphere fill. `day`, `overcast` and `dawn` are retuned in core (clear blue zenith,
+cream horizon, warm sun); other names fall back to the scene presets. `ground: false` sets the
+below-horizon colour to a sky blue scaled by the horizon's brightness, fog to the horizon colour
+at 0.45 of the preset density, and puts a layer of about 70 clouds 11 m under the lowest solid.
+The flat ground is a jittered triangle grid coloured by two noise layers and a per-facet jitter.
+At load, unless the game scattered decor itself or set `decor: false`, the play space (bounds of
+all bodies, controllers, AI and tagged entities) gets ground cover inside, bushes, rocks and stumps
+2.5 to 11 m out and trees 11 to 34 m out, with sets for grass, sand and snow. Colour names
+`stone`, `slate`, `rock`, `grass` and `dirt` map to light toy tones (stone #cdbfa6, slate #9aa6b2).
+A static `block`/`box` with no colour, at least 1.2 m wide and deep and no taller than wide, gets
+a grass-topped mesh: grass top and upper band, warm stone sides, earth underside.
+
+**Native player.** `playset run game.js [--seed N] [--size WxH] [--title] [--mute] [--frames N
+--shot out.png]`: winit window, renderer on the window surface, fixed 60 Hz with an accumulator
+(at most 5 steps per frame), WASD/arrows move, Space jump, left mouse/J fire, E/F/right mouse
+action, Shift alt, Esc/P pause, mouse position is the pointer and aim; F12 saves a screenshot, F5
+reloads, the file is polled for changes every 0.4 s and hot-reloads. Audio goes to the device
+when built with the `audio-device` feature. No gamepad yet.
 
 ### Physics and controllers
-(owner writes)
+
+`playset-physics` wraps rapier3d 0.36 (feature `enhanced-determinism`) in `PhysicsWorld`. Core
+owns one per game and calls `step(1/60)` once per simulation step; the call returns that step's
+contact events. Controllers are part of the physics world, so core only feeds `ControlInput` with
+`drive(id, input)` and reads `pose`, `velocity` and `controller_state`.
+
+#### Conventions
+
+- Metres, seconds, kilograms. +Y is up, gravity defaults to 9.81. A model faces +Z; yaw is
+  `atan2(x, z)` (`yaw_of`, `yaw_dir`), so turning right lowers yaw.
+- `pose()` of a body with a walking or driving controller is its base point (feet, the kart's
+  wheels on the ground), so core places the model without knowing the collider. Marble and flyer
+  return their centre. A kinematic `set_pose` closer than 3 m to the old pose becomes a smooth
+  kinematic move (it pushes things and carries riders); a longer one teleports.
+- `ControlInput.move_dir`: platformer, marble, twin-stick and top-down read a world-space XZ
+  direction that is already camera-relative; `stick_to_move(ctrl, stick, camera_yaw)` makes it
+  from a stick. The kart reads it raw: x steers (+ is right), z is throttle (negative brakes,
+  then reverses). The flyer: x turns, y climbs. `jump` gives the press, `jump || jump_held` the
+  hold. `alt` dashes (platformer, twin-stick), hops and drifts like jump (kart) or brakes
+  (flyer); `jump` boosts the flyer.
+- Body ids are small integers in BTreeMaps and every loop over bodies runs in id order, so the
+  same inputs give bit-identical poses (test `deterministic`: platformer, kart, marble and 30
+  stacked boxes for 600 steps). Native against wasm rests on rapier's enhanced determinism and is
+  not tested yet.
+
+#### Bodies, shapes, groups, events, queries
+
+- Kinds: static, dynamic, kinematic, sensor. Shapes: box, sphere, capsule, cylinder, cone,
+  convex hull, trimesh, heightfield, and a new `Compound` of primitives. `trimesh_from_mesh` and
+  `convex_from_mesh` take a `MeshData`; `heightfield_from_fn(rows, cols, size, f)` samples a
+  function. Trimeshes fix internal edges two-sided, so balls and karts cross triangle seams
+  without bumps and level meshes work whichever way their triangles wind.
+- Groups: world, player, enemy, projectile, pickup, trigger. Filters are symmetric:
+
+  | group | collides with |
+  |---|---|
+  | world, player | everything |
+  | enemy | world, player, enemy, projectile, trigger |
+  | projectile | world, player, enemy |
+  | pickup | world, player |
+  | trigger | world, player, enemy |
+
+- Events: `Started { a, b, impulse, point }` and `Stopped`. `impulse` is the pair's total solver
+  impulse in the step the contact starts (0 for sensors); `point` is the deepest contact point.
+  Sensors report dynamic, kinematic and controller bodies, never the static world. The platformer
+  moves itself, so its touches come from an overlap test with a capsule 5 cm larger, with the
+  closing speed times mass as impulse; each touch gives exactly one `Started` and one `Stopped`.
+- Queries: `raycast` (skips sensors), `raycast_filtered` (group mask, sensors optional),
+  `raycast_all`, `shape_cast`, `sphere_cast`, `overlap_sphere` (includes sensors and live
+  projectiles), `overlap_shape`, `ground_height`. Bodies added or moved this step are visible to
+  queries at once (they are tested one by one until the next step rebuilds the tree), so a script
+  can spawn and raycast in the same tick.
+- Impulses (also at a point), forces, torque impulses, velocities, `knockback(id, vel)` (works on
+  controllers), `explode(center, radius, impulse)` with falloff. Joints: hinge (limits, motor),
+  fixed, rope, spring; `b: None` fixes the joint to the world.
+
+#### Projectiles
+
+Projectiles are not rapier bodies. Each step a projectile sweeps from its old to its new position
+with a ray (radius 0) or a sphere cast, so nothing tunnels at any speed: 20 bullets at 400 to
+1100 m/s all hit a 5 cm wall (test). The owner is ignored; `gravity_scale` gives arcs;
+`bounces` reflects with `restitution` (grenades). A hit pushes a dynamic target by mass times
+velocity and emits `Started { a: projectile, b: target }`; dead ids appear in `expired()`.
+
+#### Platformer
+
+Own collide-and-slide on a kinematic capsule, not rapier's character controller. The apex must
+equal `jump_height` exactly, because agents build levels from that number; box edges must count
+as ground (rapier's controller slides off corners); and step-up, ground snap, slope limit,
+platform carry with rotation and box pushing all need exact numbers that `capabilities()` can
+measure. The move runs after the rapier step, so it sees this step's platform poses with no lag.
+
+Per step: the horizontal velocity turns toward the stick at 15 rad/s and its speed approaches the
+target (reversing by more than 120 degrees skids); in the air it approaches the target as a vector
+with `air_control` times the ground acceleration and keeps speed above run speed. Vertical
+velocity is integrated exactly under constant gravity, and the step where it crosses zero is split
+at the apex. Then the capsule slides along up to four planes, tries to step up on walls (lift,
+forward, drop), snaps down to ground within 0.4 m when it was grounded and not rising, and
+depenetrates. A short ray at each hit point refines corner normals, so ledges read as floor.
+
+Defaults: `speed` 7, `jump_height` 2.2, `air_control` 0.65.
+
+| tuning | value | why |
+|---|---|---|
+| time to apex | 0.36 s x sqrt(h / 2.2) | a Mario or Celeste rise; small hops stay quick |
+| rise gravity, jump speed | 2h/t^2 = 34 m/s^2, 2h/t = 12.2 m/s | follow from height and time |
+| fall gravity | x1.65 | snappy fall, air time 0.63 s |
+| jump cut | x3 gravity while rising with jump released | tap 0.87 m, hold 2.20 m |
+| max fall speed | 32 m/s | |
+| run | 0 to 7 m/s in 0.13 s, stop in 0.08 s, skid 0.06 s | instant but not weightless |
+| coyote, buffer | 0.10 s, 0.12 s | forgiving at edges and landings |
+| step, slope, snap | 0.35 m, 46 degrees, 0.4 m | stairs and 45-degree ramps work, 50 slides |
+| capsule | radius 0.35, height 1.7 | |
+| push | velocity x min(mass, 40 kg) | crates slide, heavy things barely move |
+| `double_jump` | n air jumps of 0.8 h | |
+| `dash` | 2.6 x speed for 0.18 s, cooldown 0.45 s, one in the air | |
+| surfaces | ice: acceleration x0.12; bouncy: auto jump of 1.6 h | |
+
+Measured: apex error -0.06% (all four tested heights within 2%), 95% speed in 0.13 s, a 90-degree
+turn at full speed in 0.12 s, ledge 2.30 m from standing, gap 4.87 m from a run, step 0.37 m,
+slope 46 degrees; with a double jump and dash the widest gap is 11.1 m.
+
+Moving platforms: before the rapier step the character records the pose of the body under it;
+after the step it applies that body's translation and yaw change, then its own move. A jump keeps
+the platform's upward speed. Dynamic bodies block the character and get pushed; they do not push
+it back (use `knockback`).
+
+#### Kart
+
+Sphere drives, kart body follows. The physical body is a dynamic sphere (radius 0.5, rotation
+locked, no friction, gravity x2, CCD). Each step core's input sets its velocity from a heading we
+integrate, and the visible kart is posed from the smoothed ground normal and that heading. A
+sphere never catches on trimesh seams or curbs, cannot flip (the visual follows the ground normal,
+so self-righting is free), bounces off walls and other karts through the normal solver, and costs
+one collider. Grip, turning and drifting are rules on velocity, so turn radius and drift charge
+are exact numbers that `capabilities()` measures and agents tune by name. A ray-cast wheel vehicle
+(rapier's `DynamicRayCastVehicleController`) was rejected: it flips and spins at arcade speeds,
+needs tuning per track, and its turn radius is emergent.
+
+Rules. Throttle acceleration is `accel x (1 - 0.65 (v / top)^2)`. Sideways velocity decays at
+grip 11/s (2.6 in a drift, 0.6 in the air) and 85% of the removed sideways speed goes forward, so
+cornering does not bleed speed. Yaw rate is `turn`, scaled from 0 at standstill to full at 5 m/s
+and down to x0.72 at top speed. A press of `jump` or `alt` hops (2.6 m/s up); holding either with
+steer above 0.3 and speed above 40% of top starts a drift that way; steering into it turns x1.3, neutral x0.85,
+counter x0.42, and the body yaws 24 degrees into the slide. Drifting 0.55, 1.25 and 2.2 s charges
+mini-turbo levels 1, 2 and 3: boosts of 0.45, 0.85 and 1.3 s at 1.32 x top speed and 3 x accel.
+Off-road surface: top x0.5 plus drag. Boost pad: a 0.9 s boost. Walls: after the step, contacts
+with a mostly horizontal normal reflect the pre-step velocity with 0.35 of the into-wall speed,
+planar speed drops by up to 30% scaled by how head-on the hit is, and glancing hits turn the
+heading along the wall, so karts never stick.
+
+Measured with the defaults (`top_speed` 22, `accel` 18, `turn` 2.6): 95% of top speed in 1.53 s;
+full steer at top speed 12.0 m radius with 10.6 degrees of slip; drift radius 8.3 m into the turn,
+11.7 neutral, 16.4 counter-steered; levels after 0.38, 0.77 and 1.30 s of full drift; level-3
+boost peaks at 29.3 m/s; braking 22 to 0 takes 7.9 m; off-road top 11 m/s. Walls at top speed: a
+20-degree graze leaves 18.7 m/s and full speed 0.5 s later, 45 degrees leaves 13 m/s, head-on
+bounces back at 5.4 m/s. On a bumpy heightfield for 900 steps the kart never goes below the ground
+and its up vector stays above 0.6.
+
+#### Marble
+
+A dynamic ball (radius 0.5, friction 1, restitution 0.25) that really rolls. Input applies torque
+about `normal x direction`, so it climbs, rolls down slopes and spins like a ball. The torque
+fades over the last 15% of `max_speed`, counting spin, so it cannot spin out; the air adds 5 m/s^2
+of control; jump sets vertical speed to sqrt(2 g h) with coyote 0.08 s and buffer 0.1 s.
+Measured: 13.7 m/s of 14, 95% in 1.15 s, jump 1.58 m of 1.6.
+
+#### Twin-stick and top-down
+
+A dynamic capsule with locked rotation whose horizontal velocity we set each step. Twin-stick:
+0 to 7.5 m/s in 0.07 s, stop in 0.06 s; `aim` sets facing at once, independent of movement; `alt`
+dashes `dash` metres (4.5) in 0.14 s, invulnerable for the dash plus 0.06 s, cooldown 0.5 s
+(state: `dashing`, `dash_ready`, `invulnerable`). Top-down: 5.5 m/s, accelerates in 0.11 s,
+facing follows movement smoothly (90 degrees in 0.30 s), no aim.
+
+#### Flyer
+
+Arcade plane: forward speed is held, x turns and banks up to 50 degrees, y pitches up to 55
+degrees, no stall. Jump boosts x1.8 for up to 1.5 s (refills at 0.35 s per second), `alt` slows to
+45%. Hits reflect it with 0.5 bounce. Measured: cruise 18 m/s, boost 32.4 m/s, turn radius
+11.25 m.
+
+#### Tuning by name
+
+`PhysicsWorld::tune(id, name, value)` and `Tuning::{set, get, list}` expose every number above by
+name (`jump_height`, `speed`, `top_speed`, `turn`, `air_control`, `coyote_time`, `drift_grip`...,
+aliases `jump`, `double_jump`, `dash`, `torque`). Script tuning and agentx's sweeps use this.
+
+#### capabilities(): reach measured by simulation
+
+`capabilities(&ControllerDesc)` and `capabilities_with(&Tuning, gravity)` build small private
+worlds and run the real controller with scripted inputs. Nothing comes from a formula, so a tuning
+change or a controller bug shows up in the numbers. Results are cached per tuning.
+
+Fields: `run_speed`, `top_speed`, `time_to_top_speed` (95%), `accel`, `stop_time`, `jump_height`
+(held, standing), `min_jump_height` (tap), `max_jump_height` (with air jumps), `ledge_height`
+(tallest ledge you can land on from standing next to it), `air_time`, `jump_distance` (running
+jump, same level), `jump_gap` (widest gap cleared from a run, jumping at the last coyote moment),
+`max_jump_gap` (with air jumps and dash), `step_height`, `max_slope_deg`, `dash_distance`,
+`min_turn_radius`, `drift_turn_radius`, `brake_distance`, `offroad_speed`, `boost_speed`, the
+running jump `arc` as (dx, dy) points, `ledge_reach(h)` (how far away a ledge of height h can
+be) and `can_jump(dx, dy)`. Searches bisect 11 to 12 times (2 mm on gaps).
+
+#### Performance
+
+Release build on the box, thread CPU time, best of three runs of 3600 steps (`cargo run --release
+-p playset-physics --example bench`; the box is shared and busy, so wall-clock numbers swing up to
+10x):
+
+| scene | per step | steps/s | x real time |
+|---|---|---|---|
+| platformer + 50 dynamic boxes and balls + 8 ledges | 11.6 us | 86 000 | 1440 |
+| 8 AI karts racing on a 576-triangle trimesh track (4 laps per minute) | 47 us | 21 000 | 355 |
+| twin-stick player + 200 chasing enemies + a bullet every 0.1 s | 0.84 ms | 1 190 | 19 |
+
+One platformer, kart or marble step alone costs 5 to 6 us. `capabilities()` costs about 80 ms of
+CPU for a platformer (about 16 000 simulated steps of bisection), 17 ms for a kart, 4 ms for a
+marble, about 1 ms for the others, once per tuning. The crate builds for `wasm32-unknown-unknown`.
+`cargo run -p playset-physics --example feel_report` prints the jump arcs, acceleration curves,
+kart turning, drift and wall numbers quoted above.
+
+#### Known limits
+
+- The platformer is not pushed sideways by dynamic bodies or moving walls, only carried by what it
+  stands on; games use `knockback`.
+- 200 twin-stick enemies crowding one player cost most of a millisecond per step, nearly all of it
+  in rapier's contact solver.
+- Native and wasm runs should match bit for bit; no test proves it yet.
 
 ### Assets: meshes, prefabs, rigs
 
@@ -402,16 +772,781 @@ faces agreeing with their normals, AO range, triangle budget, ground contact, de
 size and colour params, name resolution, rig poses and composite parsing.
 
 ### Renderer and look
-(owner writes)
+
+`playset-render` is a forward HDR renderer on wgpu 31. One set of WGSL shaders serves three
+targets: offscreen (`Renderer::new_offscreen*`, `capture()` returns tightly packed sRGB RGBA8),
+a native window (`new_window`, any winit window) and a web canvas (`new_canvas`, WebGPU when the
+browser really has it, otherwise WebGL2 through wgpu's GL backend). The device is always created
+with `Limits::downlevel_webgl2_defaults()` (texture sizes from the adapter), no compute and no
+storage buffers, so a native run hits every limit the browser will. Two tests keep it that way:
+`tests/shaders.rs` validates every module with naga and translates every entry point to GLSL ES
+3.00, and `tests/gl_backend.rs` renders a frame with every feature on `Backends::GL` (run on the
+box with Mesa llvmpipe through EGL: `PLAYSET_REQUIRE_GL=1`). One GLSL rule shaped the shaders: a
+depth texture cannot be read with `textureLoad` there, so the prepass depth is bound as an
+unfilterable float texture.
+
+Frame, in order (`render(&Frame)`):
+
+1. CPU prep (`prep.rs`): camera matrices (reverse Z), frustum culling against mesh bounds,
+   instances batched by mesh (one draw per mesh and pass), transparent instances (`tint.a < 1`)
+   sorted back to front, point lights culled and the 16 most relevant kept, billboard particles
+   sorted far to near, cube and shard particles turned into instances.
+2. Sun shadows: 3 cascades in one 2048 depth array, split by a 0.82 log/linear blend over
+   `env.shadow_distance`; each cascade is a bounding sphere snapped to shadow texels so shadows do
+   not swim, with per-cascade culling, slope and normal-offset bias. Sampled with a 10-tap
+   rotated PCF, cascades cross-faded with dither, faded out at the far end.
+3. Prepass: view normals and depth (single sample), used by SSAO, water depth and soft particles.
+4. SSAO at half resolution (12 samples, hemisphere), then a 5x5 depth-aware blur. It multiplies
+   only ambient light, together with the baked vertex AO in `Vertex.mat[3]`.
+5. Main pass, 4x MSAA into Rgba16Float: opaque meshes, inverted-hull outlines (`flags::OUTLINE`
+   or `env.outline`; hull normals are smoothed per position so hard-edged meshes outline
+   cleanly), sky behind everything, water, transparent meshes, particles. Resolved to HDR.
+6. Bloom: 6-level mip chain, 13-tap downsample with Karis average and a soft threshold on the
+   first level, tent upsample added back up the chain.
+7. Post: exposure, tone mapping, grading (saturation, contrast as an S-curve, warmth), vignette,
+   fade colour, sRGB encode when the target is not an sRGB format, blue-noise dither.
+8. HUD on top of the final image (see below).
+
+Shading (`mesh.wgsl`). Stylized PBR: wrapped Lambert so shadow terminators stay soft, GGX
+specular from `Vertex.mat` (roughness, metallic), optional toon ramp (`env.toon`). Ambient is a
+hemisphere from the sky colours with a cool tint: the up-facing part leans to the zenith colour,
+so shadows read cool against a warm sun, as in A Short Hike or Tiny Glade at sunset. A small sky
+reflection and a rim term keep dark sides readable. Emissive is `Vertex.mat[2]` (windows, lamps)
+plus `Instance.emissive` (hit flashes); both feed bloom. Point lights fall off as
+`intensity / (d^2 + 1)` times a smooth window to `range`, so intensity is roughly brightness at
+1 m. Every lit surface gets world-space macro variation (low-frequency value and hue noise over
+tens of metres) plus fine grain, so a large flat plane never reads as one flat colour or shows a
+repeating tile; `Instance.flags` bit 64 turns it off (UI-like props, exact colours). Albedos
+whose green clearly dominates (grass, leaves, terrain) are pulled toward grey and warmed toward
+olive in the shader, in proportion to how green they are, so pure palette greens such as
+`#5fae4b` render as the soft yellow-green of the island shot rather than neon; reds, blues,
+greys and skin tones are untouched. The day preset also uses a slightly warmer sun and neutral
+saturation (1.0). The ambient sky term is clamped to blue so a pink sunset zenith does not tint
+grey asphalt violet. `flags::WIND`
+sways vertices by height; `flags::UNLIT` skips lighting.
+
+Sky and fog (`sky.wgsl`, `common.wgsl`). The sky is analytic: a three-band gradient (horizon,
+middle, zenith) whose horizon colour depends on the direction to the sun (warm on the sun side,
+cooler opposite, strongly so when the sun is low), a warm band near the sun at sunset, sun disc
+and halo, two layers of fbm clouds (`env.clouds`), stars and a moon at night (`env.stars`).
+Below the horizon the sky draws a lit ground plane fading into fog, and the same fog function
+shades geometry: exponential height fog with analytic integration plus a fade to the horizon
+colour near the camera's far plane, so distant ground melts into the sky instead of ending in a
+line. Fog colour also follows the sun direction.
+
+Water (`flags::WATER` meshes, or `env.water_level` which adds a large camera-snapped grid). Gerstner-like
+waves in the vertex shader, normal from summed waves plus detail noise. Colour comes from the
+water depth read from the prepass: turquoise shallows to a deep colour (`env.water_color`), so
+the shoreline has no edges of its own; opacity grows with depth. Fresnel sky reflection, sun
+glints, and a thin animated foam line where depth goes to zero (plus two faint moving lines).
+
+Particles (`particles.wgsl`) come from `Frame.particles`: camera-facing billboards (soft glow,
+ring, smoke lit by the sun with a fake sphere normal, velocity-stretched streaks), all with soft
+depth fade against the prepass, plus lit cubes and shards drawn as instances. `playset-fx`
+simulates them (drag, gravity, wind, floor bounce, size and colour curves) and ships 26 presets:
+explosion, dust, sparkle, smoke, confetti, splash, fire, embers, magic, hit, coin_burst, trail,
+skid, boost, snow, rain, leaves, heal, shockwave, debris, puff, death, jump, land, pickup,
+portal, plus racing presets meant to be emitted every step: `drift_sparks` (tinted per drift
+tier), `boost_flame` (exhaust flame, `dir` = backwards), `speed_lines` (emit at the camera with
+`dir` = camera forward; radial streaks for speed feel), `dirt`, `exhaust` and `spark`.
+Continuous presets run as emitters (`start`, `move_emitter`, `stop`) or spawn a step's worth per
+`emit`. Streak particles are stretched along their world velocity and widened across the view
+direction, so streaks flying at the camera read as radial lines.
+
+Tone mapping. Default is Khronos PBR Neutral: in a side-by-side on the showcase scenes it kept
+the authored palette (saturated toy colours) where AgX washed them out and ACES shifted hues.
+AgX and ACES stay available in `RenderOptions::tonemap`.
+
+HUD (`hud.rs`, `hud.wgsl`). Text is one signed-distance-field atlas of Fredoka (SIL Open Font
+License 1.1, `assets/fonts/OFL.txt`; variable font baked at weight 600) with Latin-1, common
+punctuation, GPOS kerning pairs and drawn symbols (stars, hearts, arrows, checks, crosses,
+shapes) that the font lacks. The atlas (1024x356, RLE-packed, about 270 KB) is generated by
+`cargo run -p playset-render --example font_atlas` and embedded. Text with `shadow: true` gets a
+dark outline and a soft drop shadow; rects are rounded with analytic anti-aliasing; bars have a
+back plate, an inset glossy fill and a soft shadow. `HudItem` sizes and offsets are pixels at a
+1080-pixel-high reference and scale with the window (`h / 1080`, but never below 0.72 when the
+width allows, so a 720p laptop window keeps readable labels; `Renderer::hud_scale()`). `WorldText` and `WorldBar` are projected
+from world positions, shrink a little with distance, fade out beyond 60 m and are drawn far to
+near. All HUD items are one vertex buffer and one draw call. `Renderer::measure_text` gives the
+size of a string for layout.
+
+Costs (RTX 3070, Vulkan, 1920x1080, MSAA 4x, all effects on, GPU timestamps averaged over 60
+frames, showcase scenes of 60-300 instances, before the HUD pass existed):
+
+| scene | total | main | shadows | prepass | SSAO | bloom | post |
+|---|---|---|---|---|---|---|---|
+| island (sunset, water) | 1.15 ms | 0.78 | 0.04 | 0.03 | 0.15 | 0.10 | 0.06 |
+| track (day, 300 instances) | 0.80 ms | 0.37 | 0.13 | 0.03 | 0.14 | 0.09 | 0.05 |
+| night (16 point lights) | 1.58 ms | 1.08 | 0.14 | 0.05 | 0.16 | 0.09 | 0.06 |
+| fx (296 particles) | 0.79 ms | 0.45 | 0.04 | 0.02 | 0.15 | 0.09 | 0.05 |
+
+The GPU is shared with other jobs, so single runs vary by up to 4x; these are quiet-machine
+averages. Stress scene (`showcase --profile --frames 120 bench`: 2,026 instances of 8 prefabs,
+2,102 particles, 19 HUD items, 1080p): 1.55 ms GPU (main 0.95, shadows 0.17, prepass 0.15,
+SSAO 0.14, bloom 0.09, post 0.05, HUD 0.006), 2.7 ms wall per frame including CPU prep and a
+full device sync. The same scene on Metal (Apple M4 Max laptop, debug-opt build): 2.8 ms wall at
+1080p, 2.5 ms at 720p; Metal does not report per-pass timestamps here, so only wall time is
+given. The HUD is one draw call and costs microseconds. Smoke particles use a noise-warped
+gaussian falloff, so puffs have soft, uneven edges rather than a disc outline.
+
+Conventions: meshes are counter-clockwise front faces (the outline pass culls front faces of the
+hull); vertex and environment colours are linear; mesh ids `u32::MAX-3..=u32::MAX` are reserved
+for built-in meshes (particle cube and shard, water grid).
 
 ### Audio
-(owner writes)
+
+`playset-audio` makes every sound in plain Rust at run time: there are no audio files. It is
+deterministic (seeded, no clocks, no threads inside the mixer), has no dependencies besides
+`playset-scene` (and `cpal` behind the `device` feature), and compiles for
+`wasm32-unknown-unknown` with no imports.
+
+**Seam.** Core emits `AudioCmd`s. `Mixer::new(sample_rate)`, `Mixer::handle(&AudioCmd)`,
+`Mixer::render(&mut [f32])` (interleaved stereo) are the whole contract; `render_planar(l, r)` is
+the same output split for WebAudio. `Mixer::sfx_names()`, `loop_names()` and `music_styles()`
+list what exists; names are matched case-insensitively with a small alias table (`explode`,
+`victory`, `pew`, `ocean`, `chill`, ...). Unknown names are counted in `stats.unknown` and
+ignored, never a panic. `Sfx.pitch` scales every oscillator and filter of the preset (1 = as
+designed, clamped to 0.25..4), `volume` is linear, `pan` is -1..1. `Music { bpm: 0, key: "" }`
+means the style's own tempo and a seeded key; asking again for the music that is already playing
+does nothing, so `g.music("upbeat")` on every restart is safe. `LoopStart` with a loop name
+(`engine`, `skid`, `wind`, `birds`, `crickets`, `waves`, `fire`, `rain`) starts a continuous
+generator; for `engine` the pitch is engine speed (1 = idle, about 3 = redline) and volume doubles
+as throttle (it opens the filter). An `Sfx` with a loop name plays that loop until stopped by id
+`0xFFFF0000 + n`; games should use `LoopStart`.
+
+**Synth voice** (`synth.rs`). A `Patch` is up to six `Layer`s plus a gain and reverb/delay
+sends. A layer is one oscillator (sine, triangle, polyBLEP saw, polyBLEP pulse with duty sweep,
+white, pink (Kellet), brown, sample-and-hold noise (the sfxr "pitched noise", rate = freq), NES
+15-bit LFSR long and short mode, and "metal": six detuned squares at the TR-808 cymbal ratios)
+with: an ADSR with hold and curve exponent (linear attack, power-curve decay and release that
+reach exactly zero), a start delay, a pitch envelope (from/to semitones over a time with a curve),
+up to six sfxr-style pitch steps (arpeggio jumps), an optional retrigger period (sfxr "repeat"),
+delayed vibrato, tremolo, FM (sine carrier, ratio, index envelope; FM layers carry a 20 Hz DC
+blocker because a 1:1 ratio puts a sideband at 0 Hz), up to three unison oscillators with detune
+and stereo width, a Simper/Zavalishin TPT state-variable filter (LP/HP/BP) whose cutoff glides
+exponentially from/to over a time and can track the note, soft-clip drive, sample-rate reduction
+and bit crush. Control values (pitch, duty, FM index, cutoff) update every 16 samples; amplitude
+is per sample. Voices are rendered layer by layer into a 128-sample block.
+
+**Sfx presets** (`sfx.rs`, 52). Each is a function of a seeded RNG, so every trigger is a
+slightly different take (pitch jitter of 0.1 to 1.5 semitones depending on the sound, cutoff and
+length jitter of 10 to 30 %); repeats inside 60 ms are also 2.5 dB softer, so rapid fire never
+machine-guns. Recipes follow sfxr/jsfxr/ZzFX practice and classic console sounds:
+
+| preset | how it is built |
+|---|---|
+| jump / double_jump | pulse (duty 22→45 %) plus triangle an octave down, pitch rises an octave with a fast-start curve; double adds two FM sparkle pings and a pink-noise air sweep |
+| land / step / place / plant | sine thump with a short downward pitch drop, band-passed brown/pink noise burst; step randomises surface colour (band 1.1–2.1 kHz) and adds a tiny heel tick |
+| coin | the Mario coin: square B5 for ~72 ms then E6 (+5 semitones) decaying 0.34 s, an FM octave layer for shine |
+| gem / magic / heal / chest / unlock | FM bells (ratio 4 harmonic or 3.5 inharmonic, index decaying) in a rising major or pentatonic arpeggio, band-passed tremolo noise shimmer, more reverb |
+| pickup / pop | triangle "bwip" up 19 semitones in 70 ms plus a pulse ping; pop is a sine up 17 semitones in 30 ms with a noise tick |
+| powerup / level_up / checkpoint | pulse arpeggio C-E-G up two octaves at 50–70 ms steps with duty sweep 50→12.5 %, triangle doubling, saw sweep or final FM chord with shimmer |
+| hit / punch / hurt | band-passed noise crack with drive, pulse or sine body dropping 10–18 semitones; hurt is the sfxr hurt (pulse 480 Hz sliding down 16 semitones, sample-rate reduced) |
+| death / enemy_die | saw and pulse falling three octaves with vibrato through a closing low-pass; enemy_die is shorter, bit-crushed, with a noise puff |
+| explosion / small_explosion / cannon | sfxr pitched noise (sample-and-hold rate 3.6 kHz falling 30 semitones) through a closing low-pass with drive, brown-noise body, a sine boom from 68 Hz falling an octave, a white-noise crack |
+| laser / shoot / shotgun | pulse 1.6 kHz falling two octaves with duty sweep, saw and FM zap layers; shoot is a short blaster with noise crack and thump; shotgun is a long low-passed noise blast with boom and two pump clicks at 0.42 and 0.52 s |
+| click / tick / ui_hover / select / back / error | 1–2 ms sine and noise ticks; select is a pulse fifth up, back a fourth down; error two 155 Hz square-saw buzzes |
+| win / lose (sfx) | win: saw brass "ta-da-da-daa" C5-E5-G5-C6 with a pulse and triangle harmony, timpani, cymbal and an FM sparkle run; lose: four "wah" notes G4-F#4-F4-E4 through a resonant low-pass sweep, the last with vibrato |
+| whoosh / dash / swing / throw / harvest | pink noise through a band-pass sweeping up (380 Hz→2.6 kHz for whoosh, faster and higher for swing and dash) under a swell envelope |
+| splash / water_pour | low-passed white noise burst, tremolo-gated noise droplets and three sine bubbles with rising pitch; pour is high-Q band-passed noise rising 320→1150 Hz (the vessel filling) with bubbling |
+| bounce / boing | sine and triangle chirp up an octave; boing is a triangle gliding up with 12 Hz vibrato plus a resonant band-passed saw "twang" |
+| boost | three-voice unison saw rising 19 semitones through an opening low-pass, pink-noise rush, sub sine |
+| countdown / go / alarm | 880 Hz square beep, 1760 Hz "go" with vibrato; alarm alternates 830 and 659 Hz every 130 ms |
+| door / build | creak (92 Hz saw with 23 Hz vibrato and tremolo through a resonant band-pass) then a thud and latch click; build is two wooden "tok"s (sine with pitch drop plus a narrow noise band at 4.2x) and a chime |
+
+**Ambient loops** (`ambient.rs`) are generators, not patches, so they never repeat. Wind:
+two pink-noise band-passes whose centres and gain wander on slow random targets (1–5 s), plus
+an occasional high-Q whistle. Birds: three species of sine chirps (falling 1.25→0.8, rising
+0.8→1.3, trilled at 38 Hz) in calls of 2–6 notes, 0.6–3.2 s apart, panned per call. Crickets:
+two insects at 4.3 and 4.7 kHz, chirps of 3–4 pulses of 17 ms every 0.55–1.0 s, with 250 Hz
+rasp, over low night air. Waves: decorrelated pink noise per channel through a low-pass that
+swells with a 6–10 s random wave period, foam (high-passed white) on the crest. Fire: brown-noise
+roar with slow modulation plus Poisson crackles (14/s) of 1–4 ms high-passed noise and occasional
+larger pops. Rain: band-limited white noise plus 40 droplets/s. Engine: saw plus 30 % pulse at the
+firing frequency (34 Hz × pitch) with a sub sine at half rate, "putt" modulation, a band-passed
+intake noise, soft clipping, and a low-pass at 280 + 900·pitch + 1400·throttle Hz; firing jitter
+of 1.2 %. Skid: two resonant band-passes (Q 7 and 5) at 1.7 kHz × pitch with random wobble and
+amplitude flutter, a squeal tone and low rumble. Volume and pitch changes are smoothed (40 ms),
+start and stop fade (80/120 ms).
+
+**Music** (`music.rs`, `inst.rs`). A style is data: tempo, bar length (16 or 12 sixteenths),
+scale, candidate keys, chord progressions for the A section and the bridge, steps per chord,
+16th and 8th swing, humanisation, drum patterns per track as strings (`X` 1.0, `x` 0.75,
+`o` 0.45 velocity) with alternates and a fill bar, bass pattern, pad mode, arpeggio, melody
+rhythm cells and register, an instrument patch per track, track levels and intensity thresholds.
+Composition is seeded and builds a 16-bar loop: bars 1–8 play progression A twice, bars 9–12 the
+bridge, bars 13–16 A again. The melody is motif based: a two-bar motif is a rhythm (cells drawn
+from the style palette, last note held, a breath before the next phrase) plus a contour of scale
+steps with leap probability and gap fill (a leap of a third or more is followed by a step back).
+Phrases follow A A' B A'' | C C' A' A'' (A' re-rolls the ending, A'' ends on the tonic; sparse
+styles play A, A', C, A'' with rests between for call and response). Each note is realised
+against the chord under it: the pitch set is the chord tones plus scale tones that are not a
+semitone above a chord tone (the classic avoid notes), strong beats snap to chord tones in the
+direction of motion, phrase ends land on a non-root chord tone (open) or the tonic (closed).
+The same motif over a different chord therefore sequences naturally. The counter track doubles
+the lead an octave up. Bass follows the chord roots in a style pattern (sustain, halves,
+root-fifth with approach notes, disco octaves, 8th or 16th pulses, syncopated lofi, waltz,
+NES octaves, chromatic ostinato) with chromatic approach notes into the next chord. Pads are
+voiced near a centre pitch by trying every inversion at five base positions and choosing the one
+with the least total movement from the previous chord. Arpeggios run up, down, up-down, Alberti
+or random over 3–6 chord tones at 32nd to 8th rates. Drums use the patterns, an alternate every
+second bar, a fill in bars 8 and 16, a crash at bars 1 and 9, toms in fills; 16th swing delays
+odd sixteenths, 8th swing delays the "and"; timing jitter and ±8 % velocity humanise everything
+except the downbeat kick.
+
+| style | tempo, metre, scale | harmony | instruments |
+|---|---|---|---|
+| upbeat | 124, 4/4, major | I–V–vi–IV family, bridge IV–V–vi | pulse+saw lead, octave disco bass (saw), offbeat saw stabs, 16th pluck arp, 909-style kick, clap, hats, shaker |
+| chiptune | 150, 4/4, major | I–IV–V–I, I–vi–IV–V | NES set: 25 % pulse lead with delayed vibrato, 12.5 % pulse chord arpeggio at 32nds, triangle bass in octaves, LFSR noise drums, triangle kick |
+| cozy | 96, 4/4, major, swung 8ths | IVmaj7–V7–iii7–vi7 (royal road), Imaj7–vi7–ii7–V7 | flute lead (sine, triangle, breath noise), FM e-piano Charleston comping, marimba Alberti arp, upright bass root-fifth, soft kick, rim, shaker |
+| lofi | 80, 4/4, major with 7ths, 16th swing | ii7–V7–Imaj7–vi7 and relatives | mellow triangle lead (sparse), FM e-piano pads, round bass syncopated, boom kick, bit-crushed snare, swung hats; the bus is low-passed at 5.2 kHz with wow and flutter (±0.22 % at 0.53 Hz plus 5.9 Hz) and vinyl hiss and crackle |
+| racing | 150, 4/4, natural minor | i–VI–VII–i, i–VII–VI–VII | detuned saw lead, saw bass in 8ths, supersaw pad, pluck arp, four-on-the-floor, 16th hats, open hats |
+| tense | 96, 4/4, harmonic minor | i–bII, i–iv–i–V | dark saw pad, chromatic ostinato bass, staccato pizzicato 16ths, sparse pizzicato motif, heartbeat kick, ticking hats, woodblock, timpani |
+| epic | 100, 4/4 half time, natural minor | i–VI–III–VII | brass lead with heroic leaps, choir counter, string pad and halves bass, spiccato 8ths, taiko, big snare on 3, toms, crashes |
+| spooky | 108, 3/4 waltz, harmonic minor | i–iv–i–V, with dim and dim7 in the bridge | theremin lead (sine with wide vibrato), celesta arpeggios and counter, organ stabs on beats 2 and 3, pizzicato bass on 1, heartbeat, woodblock |
+| boss | 168, 4/4, phrygian dominant | I–bII–I–vii, power chords | distorted saw lead, distorted 16th bass with octave accents, dark pad, 8th double kick, big snare, 16th hats, toms, crashes |
+| calm | 72, 4/4, major, two bars per chord | Imaj7–IVmaj7, Iadd9–vi7–IVmaj7–Vsus4 | soft FM bell melody (sparse), warm pad, harp arpeggio, sub bass, a far shaker at high intensity |
+| win / lose | stingers, 110 | C major fanfare / descending chromatic | brass triplet run to a held tonic over strings, timpani, crash and a celesta run / four brass "wah" notes over a dark pad and timpani |
+
+The loop is seamless because the sequence is cyclic: voices and reverb tails simply continue
+across the wrap; the measured step at the seam is within the normal sample-to-sample range of
+the music. **Intensity** (0..1, default 0.8) fades whole tracks in and out with a smoothstep over
+0.12 around each track's threshold, smoothed over about 1.4 s, so a change is never abrupt:
+at 0 only the pad (and the bass in chiptune) plays; bass from about 0.1, kick 0.3, snare 0.4,
+lead 0.45, hats 0.5, crash 0.6, arp 0.65, perc 0.7, open hats 0.75, counter melody 0.9 (each
+style tunes these). A new style crossfades: the old music fades out over 1.6 s with an
+equal-power curve while the new one fades in over 0.8 s; a stinger cuts the old music in 0.35 s.
+
+**Mixer** (`mixer.rs`). 64 sfx voice slots, at most 32 sounding; a preset over its own instance
+limit (1–5) fades its oldest instance in 10 ms; over 32, the voice with the lowest
+`priority × 10 + level × 4 − age × 0.5` fades in 8 ms. Music has its own 56 voices per player
+(mono tracks release their previous note; a closed hat chokes the open hat). Buses: sfx, music,
+reverb send (an 8-line feedback delay network with Hadamard mixing, 1.8 s RT60, 6.5 kHz damping,
+18 ms pre-delay, four input diffusers, 180 Hz high-pass on the send) and a tempo-synced ping-pong
+delay (feedback 0.32, 250 Hz–3.5 kHz in the loop). Important sfx (explosions, stingers,
+countdown, level_up, death, ...) duck the music by 2–9 dB for 70 % of their length (20 ms attack,
+450 ms release). Master: 12 Hz DC blocker, gentle compressor (−12 dBFS threshold, 2.5:1, 8 dB
+knee, 4 ms/150 ms), master volume, then a 1.5 ms look-ahead brickwall limiter at −1 dBFS
+(running minimum of the required gain over the window, held release, box-filter smoothing over
+the window, so the output provably never exceeds the ceiling), and a final clamp that is counted
+in `stats.clipped` and has never fired. `stats` also records peak, limiter gain reduction, voice
+counts, steals and the largest output at any voice's first and last sample.
+
+**Loudness.** Presets are loudness matched by measurement, not by hand: `examples/render_all.rs
+--calibrate` measures every sfx (EBU R128 maximum momentary loudness, mean of four seeds),
+every loop (integrated), every music style (integrated at intensity 0.8) through the full mixer
+and iterates gain trims until each is within 0.3 dB of its target, then balances the music:
+for each style it renders every track solo and moves the track level until its loudness relative
+to the full mix matches a role target (lead −6 LU, bass −8, kick −9, pad −10, snare −11, arp −13,
+counter −13, hats −18, perc −19, with per-style intent: calm and tense lead with the pad, epic
+with taiko and strings, lofi with the e-piano). The results are written to `src/trims.rs`.
+Targets: ui −25 LUFS-M, foley −26, move −22, world −21, signal −20, pickup −19, combat −18,
+reward −17, stinger −16, big −14; ambient loops −28 to −32 LUFS-I, engine −22, skid −23; music
+−19 LUFS-I at default intensity and music volume 0.85.
+
+**Analysis** (`analysis.rs`) is part of the crate so clips and tests can use it: K-weighted
+momentary/short-term/integrated loudness with BS.1770 gating (coefficients derived for any
+sample rate as in libebur128), peak, DC over active samples, duration above a level, onset and
+offset clicks from and to silence, sample-step quantiles, radix-2 FFT, STFT, spectral centroid,
+band energy fraction, spectral flatness, peak-frequency track, and a spectrogram image
+(log-frequency 30 Hz–20 kHz, 90 dB inferno colour map, waveform strip on top).
+
+**Native output** (feature `device`): `device::AudioOut::open()` opens the default cpal 0.18
+output (f32, i16, i32, u16 or f64; mono or any channel count), owns a `Mixer` on the audio
+thread and feeds it from a lock-free single-producer single-consumer ring (`ring.rs`, 2048
+commands, `send` never blocks and counts drops). The callback drains the ring, then renders.
+
+**Web.** The mixer runs inside an AudioWorklet as its own tiny wasm module with no imports:
+`cargo build -p playset-audio --example worklet --target wasm32-unknown-unknown --profile wasm`
+produces `worklet.wasm` exporting `psa_init(rate, seed)`, `psa_cmd_buf(len)`, `psa_cmd(len)`,
+`psa_render(frames) -> *const f32` (planar L then R) and `psa_peak()`. Commands travel as text
+lines (`text.rs`: `sfx coin 1 1 0`, `music lofi 0 - 7`, `loop 3 engine 0.8 1.5`, ...), one
+`postMessage` per frame. `web/playset-audio-worklet.js` is the processor and
+`web/playset-audio-host.js` creates the context on the first user gesture, loads the processor
+from a Blob URL (works inside a single-file HTML export) and queues music and loop commands
+(not one-shots) until audio is allowed. The main-thread alternative, `Mixer::render_planar` into
+`AudioBuffer`s scheduled ahead, also works but glitches when the main thread stalls; the worklet
+does not.
+
+**Offline.** `offline::render_timeline(rate, seconds, &[(t, AudioCmd)])` and `render_wav` give
+interleaved float or a 16-bit WAV (TPDF dither) for clips and previews; commands are applied at
+sample-exact times.
 
 ### Agent experience: playtest, MCP, shots and clips
-(owner writes)
+
+The agent cannot watch a game. It gets three things instead: a playtest report that says with
+numbers why the game is unbeatable, boring or broken and what value to change; images (single
+shots, several angles, contact sheets of clips) it can look at; and an MCP server that wraps both.
+Ledge and voxyard showed what works: a verdict with coordinates and numbers, fixes computed by
+re-running with changed parameters, every tool returning the check result, inline PNGs.
+
+#### Pieces
+
+| where | what |
+|---|---|
+| `playset-playtest::sim` | `Sim` trait (step with `Input`, observe, script bot) and `Obs`, the playtester's own view of a step: status, entities with tags, positions, sizes, body kinds, controllers, and the step's events. `GameSim` adapts `playset_script::Game`; tests use a small mock world. |
+| `playset-playtest::world` | static facts read once after load: surfaces (tops of static colliders), obstacle grid, track centreline, player capabilities, pickups, goals, enemies, interactables, build spots. |
+| `playset-playtest::bots` | one bot per controller type plus the explorer and the game's own `g.bot`. Bots only return `Input`. |
+| `playset-playtest::run` | one headless run (seed, bot, skill, tunables, physics overrides) and the per-run trace summary; the thread pool that runs many. |
+| `playset-playtest::analyse` | turns run summaries into findings with numbers. |
+| `playset-playtest::fix` | sweeps tunables and physics overrides, re-runs, states the value that works. |
+| `playset-playtest::report` | the text report (one glance, `ledge check` style) and `--json`. |
+| `playset-playtest::check` | static source checks (names, did-you-mean) and the short dynamic run. |
+| `playset-playtest::media` | PNG, GIF (own quantiser and LZW), contact sheet with timestamps, frame statistics, WAV. |
+| `playset/src/{check,playtest,shot,clip,mcp}.rs` | CLI commands and the MCP server; rendering through `playset-render` offscreen, audio through `playset-audio`. |
+
+#### Runs
+
+A run is a pure function of (game source, seed, bot, skill, tunables, overrides). The runner
+loads a fresh `Game` per run inside a worker thread (QuickJS runtimes are not shared), steps it
+at 60 Hz with no rendering, and stops at a win, a loss, a script error, a NaN, or the time limit
+(default 120 s of game time). Workers pull jobs from an atomic counter; results are sorted by job
+index so the report does not depend on thread timing. A default playtest is 8 seeds x 3 skills
+for the main bot, plus 4 explorer runs, plus 4 runs of `g.bot` when the game defines one.
+
+Each run records a compact trace rather than every frame: player position every 0.25 s, every
+event with its time, score over time, entity counts per tag every second, pickups taken, the
+furthest progress, stretches with no score or event, stuck spells, falls, damage, the closest any
+enemy came, per-step wall time, and the first NaN.
+
+#### Skill
+
+Skill is how a person differs, not a cheat setting. Every bot sees the world through a delay line
+of observations (reaction time: novice 250 ms, good 130 ms, expert 50 ms) and adds noise to what
+it does: aim error (novice 10 degrees, good 4, expert 1), racing line wander (an Ornstein-Uhlenbeck
+offset of 1.2 m, 0.5 m, 0.1 m), jump timing error (novice up to 6 frames early or late), and
+hesitation (novice sometimes lets go of the stick for a moment). The seed drives the noise.
+
+#### Bots
+
+- Platformer: the surfaces are the top faces of static colliders. Jump links between surfaces come
+  from the player's measured capabilities (jump height, run speed, gravity): a link exists when the
+  height difference is under the jump height and the horizontal gap is under the ballistic reach
+  for that height difference, with a 10 % margin. A* over surfaces to the next target (nearest
+  reachable pickup, then the goal); the bot runs to the take-off point, jumps toward the landing
+  point and steers in the air. A target it cannot reach for 8 s is given up and recorded.
+- Kart: pure pursuit on the track centreline (from `Game::track()`, else checkpoints in order).
+  Look-ahead grows with speed; target speed for the curvature ahead comes from the kart's minimum
+  turning radius, so it brakes before a corner it cannot take flat out, and drifts when the
+  corner radius is under 1.5 times that radius.
+- Marble: waypoints from the surface path, steered with a velocity controller (desired velocity
+  toward the waypoint, capped by the distance to the next edge, minus current velocity).
+- Twin-stick: moves by weighted repulsion from enemies and walls (kiting) and attraction to
+  pickups when nothing is close, aims at the nearest enemy with lead, fires when the aim error is
+  small.
+- Top-down interact: grid A* over the obstacle footprint to each interactable (tags `interact`,
+  `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
+- Pointer: projects build spots and targets through the game camera and clicks them (tower
+  defense, clickers), with click error and a click rate per skill.
+- Explorer: random held directions and buttons biased toward the least visited cells; finds
+  crashes, NaNs, stuck spots and falls out of the world.
+- Script: `g.bot(obs)` from the game, run at scale with the same delay and noise.
+
+The main bot is chosen from the player's controller; `--bot` overrides it.
+
+#### Findings
+
+Each finding has a severity (error, warning, info), a code, a message with coordinates and
+numbers, the evidence (which runs, seeds, skills) and a fix. Codes: `script_error`, `nan`,
+`no_player`, `no_goal`, `unbeatable`, `too_hard`, `too_easy`, `unreachable`, `never_taken`,
+`stuck`, `fell_out`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
+`impossible_corner`, `entity_leak`, `slow_step`, plus the static `check` codes.
+
+Fixes are computed where possible. A tunable declared with `g.tune` is swept over its range
+(coarse grid, then bisection) with novice and expert runs, and the report names the value that
+puts novice in 40-80 % and expert at 90 % or more. For an unreachable target the run is repeated
+with larger physics overrides (jump height, speed), bisected, and the report says the smallest
+value at which a bot actually takes it. Otherwise the fix names the entity, its spawn line and
+the geometric change (for example "lower it by 1.5 m").
+
+#### Media
+
+Shots render one `Frame` offscreen after N steps driven by a bot or given inputs; `--angle`
+replaces the game camera by a framing computed from the scene bounds (top, side, front, three
+quarter, or several at once). Clips capture every few steps; the GIF encoder builds one global
+palette for the whole clip (median cut over pixels sampled from all frames, then a few k-means
+passes in a perceptual colour space), maps pixels through a 32x32x32 cache with ordered
+dithering (stable between frames, unlike error diffusion), and writes only the changed rectangle
+of each frame, with unchanged pixels transparent. MP4 goes through `ffmpeg` when it exists, with
+the game's audio rendered offline by `playset-audio` into a WAV. Every clip also writes a contact
+sheet PNG (3x2 frames with timestamps), because agents see images, not video.
+
+#### MCP
+
+JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
+Tools take a game path; the agent writes files with its own tools. Every tool returns text first
+(the report), structured JSON second, and images inline as base64 PNG.
+
+| Tool | Does |
+|---|---|
+| `guide` | AGENTS.md found next to the game, the working directory or the binary (or `PLAYSET_GUIDE`); otherwise a short built-in guide generated from the prelude's API and the engine's name lists |
+| `new_game` | writes one of six starters (platformer, kart, marble, twinstick, topdown, pointer); refuses to overwrite unless asked |
+| `check` | static names check, load, spawn checks, 5 s of bot play, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
+| `playtest` | the full playtester; `set` takes g.tune names or physics override keys |
+| `screenshot` | bot plays to `at`, then the game camera or computed angles (overview, top, side, front, player, all = 2x2); saved under `.playset/` next to the game |
+| `clip` | GIF or MP4 plus a 3x2 contact sheet returned inline, and how much the picture moves per frame |
+| `export_web` | runs `playset export` (web agent's command) and relays its output |
+| `api_search` | matches g.* and entity methods parsed from the prelude, name lists and AGENTS.md lines; "did you mean" on no match |
+| `run_steps` | exact inputs (`W60 WJ20 .30`), player position every 0.5 s, events, logs, script errors, optional final frame |
+
+Tool panics are caught and returned as `isError` results so one bad game never kills the session.
+The CLI commands share `drive.rs`: one bot driver (same bots as the playtester at expert skill, or
+the game's own `g.bot`), one offscreen view, the camera angle framing and argument parsing.
+
+The playtester reads geometry from `EntityObs.center` (collider centre) and `half_extents`; `pos`
+is the entity origin (feet for characters), which is what JS sees as `e.pos`.
 
 ### Web runtime and export
-(owner writes)
+
+A game is played in the browser from one self-contained HTML file. The engine runs there as
+WebAssembly (core, physics, mesh, fx, renderer, audio mixer); the game file runs in the
+browser's own JS engine through the same `prelude.js` the native host uses.
+
+**Files.** `crates/playset-web` (the wasm-bindgen `Runtime`), `web/page.html` (page template),
+`web/host.js` (loader, input, loop, audio, overlays), `web/worklet.js` (AudioWorklet),
+`web/site/index.html` (gallery template), `web/build.sh` (wasm build), `web/test/` (Playwright
+harness, run scripts, fixture games), `crates/playset/src/export.rs` and `site.rs`,
+`crates/playset/build.rs`.
+
+**Build.** `web/build.sh` runs `cargo build --profile wasm --target wasm32-unknown-unknown -p
+playset-web` (opt-level `s`, fat LTO, `panic = abort`; `strip` is turned off for this one build so
+wasm-bindgen can read the target features, wasm-opt strips afterwards), then `wasm-bindgen
+--target no-modules` 0.2.130 (must equal the crate version, pinned with `=0.2.130`), then
+`wasm-opt -Oz` (binaryen 133 via the `wasm-opt` crate on the box, Homebrew 134 on the Mac). It
+writes `playset_web_bg.wasm`, its raw-deflate copy, the glue `playset_web.js` and `runtime.json`
+(sizes) into `web/dist/` or `$PLAYSET_WEB_DIST`. `crates/playset/build.rs` embeds whatever is in
+that folder; when it is empty the binary still builds and `playset export` says how to build the
+runtime. `dist/` is not committed, so a release build runs `web/build.sh` first. The prelude is
+compiled into the wasm (`crates/playset-web/build.rs` copies `crates/playset-script/js/prelude.js`,
+or `web/stub/prelude.js` when it is missing), so the op table and the prelude in one export always
+match.
+
+**Exported page.** `playset export game.js -o game.html` fills six slots in `web/page.html`:
+`ps-meta` (title, seed, backend override, as JSON), `ps-wasm` (base64 of the raw-deflated wasm with
+`data-codec="deflate-raw"` and `data-size`), `ps-game` (`{name, source}` as JSON with `<`, `>`, `&`
+escaped, so any source text is safe inside a script tag and round-trips exactly), `ps-worklet`,
+`ps-glue` and `ps-host` (our own JS, with `</script` escaped). The title comes from the first
+`g.title("...")` in the source, else the file or folder name. The file works from `file://` and
+from any static host; nothing is fetched.
+
+**Boot.** `host.js` decodes base64 (`Uint8Array.fromBase64` or `atob`), inflates with
+`DecompressionStream('deflate-raw')` while the loading bar follows the bytes, compiles with
+`WebAssembly.compile`, initialises the glue, sizes the canvas (device pixel ratio capped at 2 and a
+budget of 2.4 MP, `#pixels=` overrides), picks the backend, creates the `Runtime`, binds the ops,
+runs `prelude.js` then the game as dynamic classic scripts (`//# sourceURL=game.js`, so stack
+frames and `ErrorEvent.lineno` carry game lines), calls `finish_load`, renders one frame and shows
+the title card. `__playset` on `window` exposes phase times, frames, steps, backend, adapter and
+errors for the harness.
+
+**Backend.** WebGPU first, WebGL2 automatically. JS asks `navigator.gpu.requestAdapter()` up to
+three times (a fresh Chromium on Linux returned no adapter on the first call), then passes
+`webgpu` or `webgl2` to the renderer through `RenderOptions.backends`. If creating the WebGPU
+renderer still fails, the canvas is replaced by a fresh one (a canvas that had a `webgpu` context
+cannot get `webgl2`) and WebGL2 is tried. `#backend=webgl2` forces WebGL2.
+
+**Ops.** `Runtime::op(id, json)` decodes a JSON array into `Val`s, calls
+`playset_core::ops::call` and returns JSON (empty string for `Nil`, read as `undefined`). The
+host exposes `__ps(id, ...args)`, `__ps_ops` (names), `__ops.<name>(...args)` and `__ps_host =
+"web"`; `prelude.js` runs unchanged. An op error becomes a JS `Error` created inside the call, so
+its stack holds the `game.js` frame and the overlay shows the game line. JSON both ways is simple
+and fast enough for now (`stepMs` in the harness shows the whole script tick); a typed fast path
+for hot getters is the first optimisation if profiles ask for it.
+
+**Loop.** Fixed 60 Hz steps on `requestAnimationFrame`, at most 4 steps per frame (the rest of
+the backlog is dropped so a slow frame never spirals), one render per animation frame. Per step:
+poll input, `set_input`, `__playsetTick` (the prelude calls the `begin` and `end` ops itself; the
+host steps core from Rust only when no tick exists), drain audio commands, print `g.log` lines to
+the console as `[game] ...`, and restart when core asks: a new `Core` (with `skip_title`, the
+old mesh registry moved over so uploaded meshes stay valid), then prelude and game run again. A
+hidden tab pauses; on return the accumulator restarts so there is no catch-up burst. At 120 Hz
+displays a 60 Hz state is drawn twice; interpolation needs previous transforms from core
+(not done).
+
+**Title card and chrome.** The page owns the title screen (core runs with `skip_title`): the
+first rendered frame of the game sits behind a dark radial veil, the title, "Made with Playset",
+a large Play button ("Tap to play" on touch) and the controls hint. The click is the user gesture
+that unlocks audio and, for games that declare mouse look, pointer lock. While playing there is a
+fullscreen button (hidden where the Fullscreen API is missing), a mute button (also `M`), a hint
+bar that fades after 6 s, and a pause veil when the tab was hidden or pointer lock was lost. The
+error overlay names the kind (script error, engine error), the message, `game.js, line L, column
+C` and five source lines with the failing one marked; panics in Rust reach it through a panic
+hook. Fonts are the system stack (`ui-rounded`/SF Rounded on Apple, Noto or Segoe elsewhere): no
+font files are shipped, so there is nothing to license.
+
+**Input.** One packed `Float32Array` of 14 numbers and a key string per step become
+`playset_scene::Input` (`crates/playset-web/src/input.rs`, unit-tested):
+- move: WASD or arrows; `move_dir[1] > 0` is forward. Diagonals are normalised.
+- jump Space; fire left mouse button or F; action E; alt Shift or right mouse button; pause Esc or P.
+- `pointer` is the mouse position in [0, 1] from the top-left corner (core's `pointer_ray`
+  convention), `pointer_down` the left button.
+- `keys` holds layout-independent lowercase names from `KeyboardEvent.code` (`w`, `e`, `1`,
+  `space`, `arrowup`, `shift`), which is what `Core::key_down` compares.
+- Gamepad (standard mapping): left stick or d-pad move, right stick `aim` (with `aim_active`),
+  A jump, B action, X or RT fire, Y, bumpers or LT alt, Start pause; radial dead zone 0.15.
+- Touch: the first touch shows a floating stick on the left half (radius 56 px) and round buttons
+  on the right for the actions the game declares, jump largest.
+Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
+
+**Controls hint.** From `Runtime::controls()`: until the spine exposes declared controls it maps
+the player's controller kind to labels (platformer run/jump, kart drive/drift/hop, marble
+roll/jump, twinstick move/shoot/dash, topdown move/use, flyer steer/climb/boost). The same labels
+name the touch buttons.
+
+**Audio.** The mixer runs in the wasm on the main thread. With an AudioWorklet the main thread
+keeps about 60 ms of interleaved stereo queued in the worklet (rendered on each animation frame
+and whenever the worklet reports what it played), with transfer of the buffers so nothing is
+copied twice. The worklet module is loaded from a `data:` URL: a `blob:` URL fails on `file://`
+pages (opaque origin) in Chromium. Without AudioWorklet (insecure http origins, old browsers)
+a ScriptProcessorNode of 1024 frames pulls from the mixer directly. Commands that arrive before
+the click (music started by top-level code) are kept, sfx are dropped. A hidden tab suspends the
+context. Moving the mixer into the worklet (its own small wasm) would make audio immune to
+main-thread stalls; it is the next step if the harness shows underruns.
+
+**Gallery.** `playset site <games-dir> -o <out>` takes every `<games-dir>/<name>/game.js` with
+optional `prompt.txt` or `prompt.md`, `meta.json` (`title`, `prompt`, `description`, `order`) and
+`cover.png`/`shot.png`/`screenshot.png`, and writes `<out>/index.html` (cards with cover, title,
+the prompt, Play link and file size), `<out>/<slug>/index.html` (the exported game, with
+`og:image` and the prompt as description) and `.nojekyll`, ready for GitHub Pages.
+`node web/test/harness.js --covers <games-dir> --playset <bin>` makes covers from the canvas
+after 4 s of play.
+
+**Harness.** `web/test/harness.js` (Playwright, Chromium) opens each exported page twice, once as
+is and once with `navigator.gpu` removed so the WebGL2 fallback is the real path, and records:
+backend and adapter, time to first frame and its phases (unpack, compile, GPU, script), fps and
+frame time p50/p95/max over N seconds of play with a scripted key sequence, sim steps per second,
+average script-step and render CPU time, audio path, game errors with lines, console errors and
+warnings, a page screenshot of the title card and of play, and a readback of the canvas itself
+(`toDataURL` right after the frame is submitted). It also measures an empty page first, so the
+browser's own frame rate in that environment is known. `web/test/run-box.sh` builds, exports
+the fixtures and `examples/*.js`, and runs it on the box; `web/test/run-mac.sh` runs it on the Mac
+through `mac-heavy.sh` with Chrome for Testing headless (Metal).
+Profiles: `linux-vulkan` (`--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE,
+DefaultANGLEVulkan --use-vulkan=native --use-angle=vulkan --ignore-gpu-blocklist
+--disable-vulkan-surface --disable-gpu-sandbox`): WebGPU and WebGL2 both run on the RTX 3070, but
+headless frame pacing on the shared box is uneven (an empty page measures 21 to 57 fps) and page
+screenshots come back fully transparent, so on the box trust the canvas readback and read fps
+against the baseline; `linux-vulkan-uncapped` adds `--disable-gpu-vsync --disable-frame-rate-limit`
+to measure throughput; `linux-swiftshader` is software WebGL2; `linux-swiftshader-webgpu`
+(`--use-webgpu-adapter=swiftshader`) starts but its frames are not usable; without
+`--disable-vulkan-surface` neither API starts. `mac` (Chrome for Testing headless on Apple M4 Max,
+Metal) gives steady 60 Hz and correct screenshots, so Mac numbers are the ones that stand for "a
+laptop".
+
+**Size.** See the numbers in the web notes and the latest report; the top contributors come
+from `twiggy top` on a names-preserving build (`PLAYSET_KEEP_NAMES=1 web/build.sh`).
 
 ### Packaging and numbers
-(owner writes)
+
+Every number a README or release states comes from a measurement listed here, with the command
+that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages count.
+
+#### Unity and Godot, measured on 22 Dec 2026
+
+Reproduce with `python3 scripts/rival-sizes.py` (standard library only). `--stream` adds the
+measured installed size of the Linux editor and Web Build Support. Unity's release API answers
+403 to some datacenter addresses; then save its JSON from another machine and pass
+`--unity-json FILE`.
+
+Unity's current LTS is **Unity 6.7 LTS**. It shipped as 6000.7.0f1 on 9 Dec 2026
+([announcement](https://unity.com/blog/unity-6.7-lts-is-now-available)). The latest patch,
+6000.7.1f1 of 17 Dec 2026, is the release the API marks `recommended`. All Unity figures below are
+6000.7.1f1.
+
+| Unity 6000.7.1f1 | editor download | editor installed | Web Build Support download | Web Build Support installed |
+|---|---|---|---|---|
+| macOS arm64 (`.pkg`) | 5,097,890,896 B (5.10 GB) | 10.64 GB (API) | 2,169,958,471 B (2.17 GB) | 6.78 GB (API) |
+| macOS x86_64 (`.pkg`) | 5,115,414,629 B (5.12 GB) | 10.53 GB (API) | 2,219,612,079 B (2.22 GB) | 6.87 GB (API) |
+| Windows x86_64 (`.exe`) | 3,878,950,480 B (3.88 GB) | 9.20 GB (API) | 1,171,432,256 B (1.17 GB) | 6.30 GB (API) |
+| Windows arm64 (`.exe`) | 3,822,836,384 B (3.82 GB) | 8.18 GB (API) | 1,171,432,256 B (1.17 GB) | 6.30 GB (API) |
+| Linux x86_64 (`.tar.xz`) | 4,166,696,532 B (4.17 GB) | **9,260,386,738 B (9.26 GB), measured**; API says 9.36 GB | 1,658,309,136 B (1.66 GB) | **7,608,073,052 B (7.61 GB), measured**; API says 7.66 GB |
+
+How each column was obtained:
+- Downloads: the `downloadSize` of each file in Unity's public release API,
+  `https://services.api.unity.com/unity/editor/release/v1/releases?stream=LTS&order=RELEASE_DATE_DESC`,
+  then checked against the `Content-Length` of a HEAD request to the same `download.unity3d.com`
+  URL. All ten files matched to the byte.
+- Installed (API): the `installedSize` Unity publishes for the same file. Unity reports it but we
+  could not check it, because the `.pkg` and `.exe` installers need macOS or Windows to unpack.
+- Installed, measured (Linux): the editor archive was streamed with
+  `curl | xz -dc | tar -tv`, adding up the sizes of the regular files without writing the archive
+  or the files to disk. The editor is 61,913 files in 6,420 directories. Web Build Support is
+  26,773 files. Each stream took 94 s and 74 s on a shared AMD EPYC 7B13 Linux machine. Inside
+  the editor, `Editor/Data/Resources` is 4.99 GB, `Editor/Data/Tools` 1.53 GB, `MonoBleedingEdge`
+  0.90 GB and `DotNetSdk` 0.63 GB, and the `Unity` executable is 123,765,416 B.
+
+Making a browser game with Unity therefore takes the editor plus Web Build Support. On an
+Apple Silicon Mac that is 7,267,849,367 B (7.27 GB) to download. On Linux it is 5.83 GB to
+download and 16,868,459,790 B (16.87 GB) on disk, measured.
+
+Unity Hub 4.0.4 (17 Dec 2026), from the Hub's update manifests
+`https://public-cdn.cloud.unity3d.com/hub/prod/latest{,-mac,-linux}.yml` and HEAD requests:
+- macOS arm64 `.dmg`: 40,353,810 B. macOS x86_64 `.dmg`: 46,068,416 B.
+- Windows x64: `UnityHubSetup-x64.exe` at the stable CDN path is 193,133,232 B. The updater's
+  `UnityHubSetup-4.0.4-x64-msix-converter.exe` is 62,501,328 B.
+- Linux: the x86_64 AppImage is 63,339,000 B. The apt package `unityhub` 4.0.4 from
+  `hub.unity3d.com/linux/repos/deb` is 49,471,360 B, with `Installed-Size` 158,076 KiB.
+
+`unity.com/download` redirects anonymous clients to a sign-in page, so we could not tell which
+Windows Hub file that page links to.
+
+An empty Unity WebGL build: we did not build one, because the editor needs a signed-in licence.
+The only careful public measurement we found is by Aras Pranckevičius, a former Unity engineer,
+on Unity 6.0.23 (October 2024), Brotli compression
+([gist](https://gist.github.com/aras-p/740c2d4f9977ce92b7de72b1394dd365)):
+- default 3D (URP) template: 10.7 MB (3.7 MB data, 6.9 MB code);
+- 2D template with the built-in pipeline: 7.7 MB;
+- stripped by hand (no Input System, no Unity UI, highest stripping, "disk size with LTO"):
+  2.0 MB.
+
+It is an older Unity 6 patch than 6.7, so quote it with its version or not at all.
+
+Unity editor cold start: there is no credible public measurement. Forum posts give 9 to 20 s on
+unstated machines, and one review site gives 30 s with no method. We do not state a number.
+
+| Godot 4.8-stable (10 Dec 2026) | download | unpacked |
+|---|---|---|
+| macOS arm64 editor zip | 66,346,009 B (66.3 MB) | 132,866,924 B |
+| macOS x86_64 editor zip | 73,182,159 B (73.2 MB) | 155,162,860 B |
+| Windows x86_64 editor zip | 70,001,334 B (70.0 MB) | 159,915,520 B |
+| Linux x86_64 editor zip | 66,987,858 B (67.0 MB) | 138,918,352 B |
+| export templates `.tpz` (every platform) | 1,351,038,273 B (1.35 GB) | 2,108,855,926 B |
+| web template inside it, `godot.wasm` | | 32,012,415 B (9.5 MB gzip -9) |
+
+Godot sizes are the GitHub release asset sizes. The unpacked size is the sum of the entries in
+each zip's central directory, read with HTTP Range requests, so only a few kilobytes were
+downloaded. An empty Godot web export ships that 32 MB `godot.wasm`, about 0.3 MB of JS and HTML,
+and the project's `.pck`.
+
+#### Continuous integration and releases
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+- `test` on `ubuntu-latest` and `windows-latest`: build the release `playset`, run
+  `cargo test --workspace --locked` in the dev profile, run `playset --version`, and write the binary
+  size to the job summary. Linux installs the ALSA and udev headers and Mesa's software Vulkan
+  driver (lavapipe), so renderer tests have a Vulkan adapter without a GPU.
+- `macos` on `macos-latest` (Apple Silicon, Metal) does the same. It runs only when the repository
+  is public, because private repositories pay ten times the minutes for macOS.
+- `wasm` builds `playset-web` for `wasm32-unknown-unknown` with the `wasm` profile, then runs
+  `web/build.sh` once that script exists, and reports the sizes.
+
+`.github/workflows/release.yml` runs on tags `v*`. Asset names never change between versions, so
+`https://github.com/mikamika06/playset/releases/latest/download/<asset>` links stay valid:
+
+| asset | built on | target |
+|---|---|---|
+| `playset-linux-x86_64.tar.gz` | `ubuntu-22.04` | `x86_64-unknown-linux-gnu` |
+| `playset-windows-x86_64.zip` | `windows-latest` | `x86_64-pc-windows-msvc` |
+| `playset-macos-arm64.tar.gz` | `macos-latest` | `aarch64-apple-darwin` |
+| `playset-macos-x86_64.tar.gz` | `macos-latest`, cross | `x86_64-apple-darwin` |
+| `playset-web.html` | `ubuntu-latest` | the single-file web runtime from `web/build.sh` |
+| `SHA256SUMS.txt` | | checksums of the five files above |
+
+Each archive holds a directory `playset-<platform>/` with the binary, `LICENSE`, and `README.md`,
+`AGENTS.md` and `CHANGELOG.md` when present. The release notes are the `CHANGELOG.md` section
+whose heading matches the tag (`## 0.1.0 - <date>` for `v0.1.0`), followed by the checksums.
+
+Why these choices:
+- **Linux is built on Ubuntu 22.04.** `ubuntu-latest` is Ubuntu 26.04 since late 2026. A binary
+  linked there can need symbols that only newer glibc has. For example, C code such as QuickJS
+  built against glibc 2.38 or later headers references `__isoc23_*` functions. Such a binary may
+  not start on Debian 12 or Ubuntu 22.04. Building on 22.04 sets the floor at glibc 2.35. The target is `-gnu`, not `-musl`: wgpu, winit and cpal load
+  `libvulkan`, `libX11`, `libwayland` and `libasound` at run time, and a static musl binary cannot
+  load glibc libraries.
+- **macOS:** `MACOSX_DEPLOYMENT_TARGET=11.0` is set for the Rust code and for the C code of
+  QuickJS. The x86_64 build is cross-compiled on Apple Silicon and is not smoke-tested.
+- **Pinned actions:** checkout v7.0.1, Swatinem/rust-cache v2.9.3, upload-artifact v7.0.2,
+  download-artifact v8.0.2, softprops/action-gh-release v3.1.0, configure-pages v6.0.0,
+  upload-pages-artifact v5.0.1, deploy-pages v5.0.1, taiki-e/install-action v2.91.6.
+
+`.github/workflows/pages.yml` deploys the gallery on pushes to `main` when the repository is
+public. It runs `web/build-site.sh _site`.
+
+`.github/actions/web-tools` is shared by the three web jobs. It adds the wasm32 target and installs
+`wasm-bindgen-cli` at the exact `wasm-bindgen` version in `Cargo.lock`, because the two must
+match. It also installs `wasm-opt` from binaryen version_134.a, checked against its SHA-256, and
+exports it as `WASM_OPT`.
+
+The web runtime meets these workflows through two scripts:
+- `web/build.sh` writes `web/dist/playset-web.html`, the single-file runtime.
+- `web/build-site.sh <dir>` writes the gallery site into `<dir>`.
+
+Both may use `wasm-bindgen` and `$WASM_OPT` from `PATH`.
+
+`playset --version` is the smoke test for now. Once the CLI can check a game, the workflows
+should also run `playset check` on an example game.
+
+#### Binary size
+
+`scripts/sizes.sh [--target T] [--bloat N] [--wasm]` builds the release `playset`, prints the
+stripped size and the gzip -9 size, and with `--bloat N` lists the top crates by `.text` using
+`cargo bloat` on an unstripped build. `TOOLCHAIN=1.100.0` selects a rustup toolchain, and
+`COMMIT` labels a copy that has no `.git`.
+
+Baseline on 22 Dec 2026, workspace skeleton (the CLI does not call the engine yet):
+
+| target | `playset` stripped |
+|---|---|
+| x86_64-unknown-linux-gnu | 292,776 B (gzip -9 147,799 B) |
+| aarch64-apple-darwin | 302,608 B (gzip -9 139,787 B) |
+| x86_64-pc-windows-gnu (cross-built; `--version` runs under wine 9.0) | 260,608 B |
+
+These are almost all `std`. To see what the finished engine will weigh, a probe binary linked
+every heavy dependency at the workspace's versions and release profile, and used each one for
+real:
+- wgpu 31 created a device, compiled WGSL and submitted a frame;
+- rquickjs 0.15 evaluated JS;
+- rapier3d 0.36 stepped a world;
+- cpal 0.18 opened an output stream;
+- winit 0.30 created an event loop.
+
+Linux x86_64 sizes, stripped:
+
+| build | size |
+|---|---|
+| all five, opt-level 3 | 8,614,176 B |
+| all five, opt-level "s" | 6,675,456 B |
+| all five, opt-level "z" | 5,988,080 B |
+| none (std, glam, serde_json) | 354,472 B |
+
+What each dependency adds, measured by removing it from the full build:
+- wgpu: 4,011,752 B
+- rapier3d: 1,885,536 B
+- rquickjs: 1,190,456 B
+- winit: 1,021,072 B
+- cpal: 75,616 B
+
+The same full probe on macOS arm64 is 5,381,088 B. The renderer's `showcase` example, which is
+wgpu with the real renderer and a PNG encoder, is 3,336,432 B on macOS arm64.
+
+Ways to cut, as measured:
+- **wgpu backends per platform: worth doing on Linux.** With `default-features = false` and
+  `["std", "wgsl", "vulkan"]`, the GLES backend and its GLSL writer go, which saves 556,608 B on
+  Linux (6.5% of the full probe). Machines without Vulkan would lose the renderer, so keep `gles`
+  if those matter. On macOS it saves nothing: wgpu already builds only Metal there (16 B
+  difference). On Windows, `dx12` alone drops Vulkan and GLES; that saving is not measured yet.
+- **winit `wayland-csd-adwaita`:** dropping it saved nothing measurable in the combined build.
+- **opt-level costs too much speed.** Measured on Apple Silicon with physics and JS only, as the
+  median of 5 interleaved runs (400 balls, 600 steps, and a 3M-iteration JS loop):
+
+  | opt-level | size | physics | JS loop |
+  |---|---|---|---|
+  | 3 | 2,726,016 B | 51,342 steps/s | 0.155 s |
+  | "s" | 2,164,912 B | 35,842 steps/s (-30%) | 0.214 s |
+  | "z" | 1,741,344 B | 16,154 steps/s (-69%) | 0.418 s |
+
+  Keeping the hot crates (rapier3d, parry3d, nalgebra, simba, rquickjs) at 3 under a global "s"
+  or "z" does not help with fat LTO: the full probe grew to 5,705,248 B and 5,573,232 B, against
+  5,397,616 B at plain 3. Keep `opt-level = 3`. The rest of the release profile (fat LTO, one
+  codegen unit, `panic = "abort"`, strip) is already the size-optimal set.
+- **Biggest lever is not compiling unused code.** Keep cpal behind the `device` feature as it is,
+  turn off the default features of crates nobody uses, and check `cargo tree -e features` when an
+  area adds a dependency.
+
+#### Windows
+
+- Measured: the workspace cross-compiles for `x86_64-pc-windows-gnu` with mingw-w64 GCC 13, and
+  the binary runs under wine 9.0.
+- Not proven yet:
+  - QuickJS (rquickjs-sys, C), cpal (WASAPI) and wgpu (DX12) with real use on Windows, which
+    only CI on `windows-latest` with MSVC can prove fully;
+  - whether wgpu finds the WARP software adapter for renderer tests on the runner.

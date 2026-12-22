@@ -195,6 +195,31 @@ impl Core {
                 }
             }
             let _ = y;
+            if let Some((lap, laps, place, cur, best, count)) = self.racer_info() {
+                out.push(text("LAP", Anchor::TopLeft, [30.0, 22.0], 17.0, [1.0, 1.0, 1.0, 0.8]));
+                out.push(text(&format!("{lap}/{laps}"), Anchor::TopLeft, [28.0, 40.0], 46.0, WHITE));
+                out.push(text(&fmt_time(cur), Anchor::TopLeft, [30.0, 96.0], 24.0, WHITE));
+                if let Some(b) = best {
+                    out.push(text(&format!("BEST {}", fmt_time(b)), Anchor::TopLeft, [30.0, 124.0], 17.0, [1.0, 0.9, 0.5, 0.9]));
+                }
+                let pc = if place == 1 { [1.0, 0.85, 0.3, 1.0] } else { WHITE };
+                out.push(text("POS", Anchor::TopRight, [-30.0, 22.0], 17.0, [1.0, 1.0, 1.0, 0.8]));
+                out.push(text(&crate::track::ordinal(place), Anchor::TopRight, [-58.0, 40.0], 52.0, pc));
+                out.push(text(&format!("/{count}"), Anchor::TopRight, [-28.0, 62.0], 24.0, [1.0, 1.0, 1.0, 0.75]));
+                if let Some(p) = self.player_id_any().and_then(|p| self.store.get(p)) {
+                    let kmh = (p.ctrl_state.speed.abs() * 3.6).round();
+                    out.push(text(&format!("{kmh}"), Anchor::BottomRight, [-30.0, -56.0], 44.0, WHITE));
+                    out.push(text("KM/H", Anchor::BottomRight, [-30.0, -34.0], 16.0, [1.0, 1.0, 1.0, 0.75]));
+                    if p.ctrl_state.drift_level > 0 && p.ctrl_state.drifting {
+                        let (t, c) = match p.ctrl_state.drift_level {
+                            1 => ("DRIFT", [0.45, 0.75, 1.0, 1.0]),
+                            2 => ("DRIFT!", [1.0, 0.65, 0.2, 1.0]),
+                            _ => ("DRIFT!!", [0.9, 0.45, 1.0, 1.0]),
+                        };
+                        out.push(text(t, Anchor::Bottom, [0.0, -60.0], 30.0, c));
+                    }
+                }
+            }
             if self.hud.lives.unwrap_or(self.rules.lives && (has_hazards || self.lives_touched)) {
                 out.push(text("LIVES", Anchor::TopRight, [-30.0, 22.0], 17.0, [1.0, 1.0, 1.0, 0.8]));
                 out.push(text(&format!("x{}", self.status.lives.max(0)), Anchor::TopRight, [-28.0, 40.0], 40.0, WHITE));
@@ -213,7 +238,8 @@ impl Core {
             let k_in = (age / 0.18).min(1.0);
             let k_out = ((life - age) / 0.35).clamp(0.0, 1.0);
             let a = k_in.min(k_out);
-            let size = 58.0 * (0.85 + 0.15 * crate::tween::Ease::BackOut.apply(k_in));
+            let base = if t.chars().count() <= 3 { 130.0 } else { 58.0 };
+            let size = base * (0.85 + 0.15 * crate::tween::Ease::BackOut.apply(k_in));
             out.push(HudItem::Text { text: t.clone(), anchor: Anchor::Center, offset: [0.0, -150.0], size, color: [1.0, 1.0, 1.0, a], shadow: true, align: Anchor::Center });
         }
         match self.state {

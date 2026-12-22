@@ -207,10 +207,11 @@ impl Core {
             }
             let mover = e.ctrl.is_some() || e.ai.is_some() || e.projectile.is_some() || e.body == BodyMode::Dynamic || e.body == BodyMode::Kinematic;
             let sensor = e.body == BodyMode::Sensor;
-            if !mover && !sensor {
+            let tagged_solid = e.body == BodyMode::Static && !e.tags.is_empty() && !e.is_scenery();
+            if !mover && !sensor && !tagged_solid {
                 continue;
             }
-            let pad = if mover { 0.06 } else { 0.0 };
+            let pad = if mover { 0.06 } else if tagged_solid { 0.1 } else { 0.0 };
             let h = e.half * e.scale.abs() + Vec3::splat(pad);
             let c = e.world_center();
             let wh = e.world_half() + Vec3::splat(pad);
@@ -317,7 +318,7 @@ impl Core {
                 if self.time - self.last_goal_hint > 2.0 {
                     self.last_goal_hint = self.time;
                     self.banner(&format!("{remaining} left to collect"), 1.6);
-                    self.sfx("deny", 0.6, 1.0, 0.0);
+                    self.sfx("error", 0.6, 1.0, 0.0);
                 }
                 return;
             }
@@ -348,7 +349,7 @@ impl Core {
                 self.squash(a, -0.25);
                 self.shake(0.25);
                 self.hitstop(0.05);
-                self.sfx("stomp", 0.8, 1.0, 0.0);
+                self.sfx("boing", 0.8, 1.0, 0.0);
                 self.status.score += 1.0;
                 self.push_game_event("score", Some(a), Some(b), 1.0, "stomp");
                 return;
@@ -443,7 +444,7 @@ impl Core {
             }
             self.status.lives -= 1;
             self.fx_at("explosion", pos, None, 0.8);
-            self.sfx("lose_life", 0.8, 1.0, 0.0);
+            self.sfx("death", 0.8, 1.0, 0.0);
             self.shake(0.6);
             if self.status.lives > 0 || !self.rules.lives {
                 self.respawn_timer = Some(1.0);
@@ -480,8 +481,12 @@ impl Core {
         if let Some(b) = self.store.get(pid).and_then(|e| e.body_id) {
             self.physics.set_velocity(b, Vec3::ZERO);
         }
+        if self.cam.target == Some(pid) || self.cam.target.is_none() {
+            self.cam.init = false;
+            self.cam.arm = f32::MAX;
+        }
         self.fx_at("sparkle", sp, None, 1.0);
-        self.sfx("respawn", 0.6, 1.0, 0.0);
+        self.sfx("magic", 0.6, 1.0, 0.0);
         self.push_game_event("respawn", Some(pid), None, 0.0, "");
     }
 

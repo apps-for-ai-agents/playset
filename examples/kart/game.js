@@ -1,0 +1,5 @@
+g.title("Oval Rush", { goal: "Win the 3-lap race" })
+g.world({ sky: "golden", ground: "grass" })
+g.track({ shape: "oval", size: 70 })
+g.race({ laps: 3, rivals: 3, music: "racing" })
+g.scatter(["tree", "pine", "rock", "bush"], { count: 120, area: [-120, -90, 120, 90], seed: 7 })

@@ -520,7 +520,7 @@ impl Game {
 
     pub fn bot_input(&mut self) -> Option<Result<Input, ScriptError>> {
         if !self.has_bot() {
-            return None;
+            return self.core.borrow().race_bot_input().map(Ok);
         }
         match self.call_global("__ps_bot") {
             Ok(Val::Nil) => Some(Ok(Input::default())),

@@ -1,0 +1,29 @@
+name: web tools
+description: wasm32 target, wasm-bindgen-cli at the Cargo.lock version, and wasm-opt from binaryen
+runs:
+  using: composite
+  steps:
+    - name: wasm32 target
+      shell: bash
+      run: rustup target add wasm32-unknown-unknown
+    - id: lock
+      name: wasm-bindgen version from Cargo.lock
+      shell: bash
+      run: |
+        v=$(awk '$1 == "name" && $3 == "\"wasm-bindgen\"" { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
+        echo "wasm_bindgen=$v" >> "$GITHUB_OUTPUT"
+        echo "wasm-bindgen ${v:-not in Cargo.lock}"
+    - if: ${{ steps.lock.outputs.wasm_bindgen != '' }}
+      uses: taiki-e/install-action@v2.91.6
+      with:
+        tool: wasm-bindgen@${{ steps.lock.outputs.wasm_bindgen }}
+    - name: wasm-opt
+      shell: bash
+      run: |
+        v=version_134.a
+        f=binaryen-$v-x86_64-linux.tar.gz
+        curl -sSfL -o "$RUNNER_TEMP/$f" "https://github.com/WebAssembly/binaryen/releases/download/$v/$f"
+        echo "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd  $RUNNER_TEMP/$f" | sha256sum -c -
+        tar xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP"
+        echo "WASM_OPT=$RUNNER_TEMP/binaryen-$v/bin/wasm-opt" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/binaryen-$v/bin" >> "$GITHUB_PATH"

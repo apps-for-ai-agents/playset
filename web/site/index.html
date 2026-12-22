@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f18">
+<title>Playset games</title>
+<meta name="description" content="3D games made by a coding agent with Playset. Every one plays in the browser from a single file.">
+<meta property="og:title" content="Playset games">
+<meta property="og:description" content="3D games made by a coding agent with Playset. Every one plays in the browser from a single file.">
+<style>
+:root{--ink:#0d0f18;--ink2:#151927;--ink3:#1c2133;--line:rgba(255,255,255,.09);--text:#f4f1ea;--mute:rgba(244,241,234,.6);--accent:#ffb224;--accent2:#ff7a45;--font:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;min-height:100vh;color:var(--text);font:16px/1.5 var(--font);background:radial-gradient(1200px 600px at 15% -10%,rgba(255,122,69,.13),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(110,86,207,.14),transparent 60%),var(--ink)}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+header{padding:48px 0 34px}
+.mark{display:flex;align-items:center;gap:12px;font-weight:800;font-size:14px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+.mark i{width:22px;height:22px;border-radius:7px;background:conic-gradient(from 210deg,var(--accent),var(--accent2),#e93d82,var(--accent));box-shadow:0 0 24px rgba(255,178,36,.4)}
+h1{margin:26px 0 12px;font-size:clamp(40px,6.4vw,76px);line-height:.98;font-weight:900;letter-spacing:-.025em;max-width:14ch}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{max-width:60ch;color:var(--mute);font-size:18px;margin:0}
+.count{margin-top:22px;display:inline-block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:6px 12px;border-radius:999px;background:rgba(255,178,36,.1);box-shadow:inset 0 0 0 1px rgba(255,178,36,.25)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:26px;padding:10px 0 70px}
+.card{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,var(--ink3),var(--ink2));box-shadow:0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.35);transition:transform .2s ease,box-shadow .2s ease}
+.card:hover{transform:translateY(-4px);box-shadow:0 0 0 1px rgba(255,178,36,.35),0 26px 54px rgba(0,0,0,.45)}
+.cover{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:#11141f}
+.cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s ease}
+.card:hover .cover img{transform:scale(1.04)}
+.ph{width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(80% 90% at 30% 20%,#2c3352,#141827)}
+.ph span{font-size:84px;font-weight:900;color:rgba(255,255,255,.14)}
+.go{position:absolute;right:16px;bottom:16px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#1b1306;background:linear-gradient(180deg,#ffc95a,var(--accent));box-shadow:0 4px 0 #c77d00,0 10px 26px rgba(0,0,0,.4);opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease}
+.go svg{width:22px;height:22px;margin-left:3px}
+.card:hover .go{opacity:1;transform:none}
+.body{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px;flex:1}
+h2{margin:0;font-size:22px;line-height:1.15;font-weight:850;letter-spacing:-.01em}
+blockquote{margin:0;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);box-shadow:inset 3px 0 0 rgba(255,178,36,.5);color:rgba(244,241,234,.78);font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.lbl{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding-top:4px}
+.play{display:inline-flex;align-items:center;font-weight:800;font-size:15px;padding:9px 18px;border-radius:999px;color:#1b1306;background:linear-gradient(180deg,#ffc95a,var(--accent));box-shadow:0 3px 0 #c77d00}
+.play:active{transform:translateY(2px);box-shadow:0 1px 0 #c77d00}
+.size{font-size:12px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mute);font-size:14px}
+@media (max-width:520px){.wrap{padding:0 16px}.grid{grid-template-columns:1fr;gap:18px}header{padding:32px 0 24px}.lede{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="mark"><i></i>Playset</div>
+<h1>Games an <em>agent</em> made.</h1>
+<p class="lede">A coding agent wrote each of these 3D games with Playset, starting from the prompt on its card. Each one is a single HTML file that runs in your browser. Click one to play.</p>
+<span class="count">{{COUNT}}</span>
+</header>
+<main class="grid">
+{{CARDS}}
+</main>
+<footer>Made with Playset {{VERSION}}. WebGPU where the browser has it, WebGL2 everywhere else.</footer>
+</div>
+</body>
+</html>

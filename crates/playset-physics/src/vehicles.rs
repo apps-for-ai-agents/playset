@@ -144,9 +144,10 @@ impl Kart {
         let throttle = self.input.move_dir.z.clamp(-1.0, 1.0);
         self.steer = steer;
         self.throttle = throttle;
-        let pressed = self.input.jump && !self.last_jump;
-        self.last_jump = self.input.jump;
-        let held = self.input.jump || self.input.jump_held;
+        let hop_button = self.input.jump || self.input.alt;
+        let pressed = hop_button && !self.last_jump;
+        self.last_jump = hop_button;
+        let held = hop_button || self.input.jump_held;
 
         let f0 = yaw_dir(self.heading);
         let fwd = (f0 - n_phys * f0.dot(n_phys)).try_normalize().unwrap_or(f0);
@@ -290,7 +291,8 @@ impl Kart {
         }
         let mut v = self.pre_v - n * vin * (1.0 + self.t.wall_bounce);
         let vy = v.y;
-        v = horizontal(v) * self.t.wall_speed_keep + Vec3::Y * vy;
+        let frac = (-vin / horizontal(self.pre_v).length().max(1e-3)).clamp(0.0, 1.0);
+        v = horizontal(v) * (1.0 - (1.0 - self.t.wall_speed_keep) * frac) + Vec3::Y * vy;
         self.wall_hit = -vin;
         if -vin > 4.0 && self.drifting {
             self.drifting = false;

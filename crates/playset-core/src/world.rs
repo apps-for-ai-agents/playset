@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ai::Ai;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EntityId(pub u32);
 
 pub const INDEX_BITS: u32 = 20;
@@ -159,6 +159,8 @@ pub struct Entity {
     pub line: Option<u32>,
     pub anim_time: f32,
     pub anim_dist: f32,
+    pub decor: bool,
+    pub prev_boost: f32,
     pub action: f32,
     pub light_off: Vec3,
     pub muzzle: Option<Vec3>,
@@ -216,6 +218,8 @@ impl Entity {
             line: None,
             anim_time: 0.0,
             anim_dist: 0.0,
+            decor: false,
+            prev_boost: 0.0,
             action: 0.0,
             light_off: Vec3::new(0.0, 1.0, 0.0),
             muzzle: None,
@@ -231,6 +235,21 @@ impl Entity {
     pub fn yaw(&self) -> f32 {
         let f = self.rot * Vec3::Z;
         f.x.atan2(f.z)
+    }
+    pub fn animated_pose(&self, time: f32) -> (Vec3, Quat) {
+        let mut pos = self.pos;
+        let mut rot = self.rot;
+        if self.bob != 0.0 {
+            pos.y += (time * 2.4 + self.bob_phase).sin() * self.bob;
+        }
+        if self.spin != Vec3::ZERO {
+            let a = self.spin * time;
+            rot *= Quat::from_euler(glam::EulerRot::YXZ, a.y.to_radians(), a.x.to_radians(), a.z.to_radians());
+        }
+        (pos, rot)
+    }
+    pub fn is_scenery(&self) -> bool {
+        self.decor || matches!(self.prefab.as_str(), "track" | "track_wall" | "track_wall_body" | "curb" | "verge" | "start_line" | "terrain" | "ground")
     }
     pub fn forward(&self) -> Vec3 {
         self.rot * Vec3::Z

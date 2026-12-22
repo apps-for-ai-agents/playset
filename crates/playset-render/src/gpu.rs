@@ -139,6 +139,8 @@ struct Pipes {
     bloom_up: wgpu::RenderPipeline,
     post_out: wgpu::RenderPipeline,
     post_capture: wgpu::RenderPipeline,
+    hud_out: wgpu::RenderPipeline,
+    hud_capture: wgpu::RenderPipeline,
 }
 
 struct Layouts {
@@ -147,6 +149,7 @@ struct Layouts {
     ssao: wgpu::BindGroupLayout,
     bloom: wgpu::BindGroupLayout,
     post: wgpu::BindGroupLayout,
+    hud: wgpu::BindGroupLayout,
 }
 
 struct Profiler {
@@ -196,6 +199,13 @@ pub struct Gpu {
     profiler: Option<Profiler>,
     last_post: PostRaw,
     ao_cleared: bool,
+    font: crate::hud::Font,
+    hud_u_out: wgpu::Buffer,
+    hud_u_cap: wgpu::Buffer,
+    hud_bg_out: wgpu::BindGroup,
+    hud_bg_cap: wgpu::BindGroup,
+    hud_buf: DynBuf,
+    hud_count: u32,
 }
 
 fn tex(device: &wgpu::Device, label: &str, w: u32, h: u32, format: wgpu::TextureFormat, samples: u32, usage: wgpu::TextureUsages) -> wgpu::Texture {
@@ -265,6 +275,7 @@ const SSAO_SRC: &str = include_str!("shaders/ssao.wgsl");
 const BLOOM_SRC: &str = include_str!("shaders/bloom.wgsl");
 const POST_SRC: &str = include_str!("shaders/post.wgsl");
 const PARTICLES_SRC: &str = include_str!("shaders/particles.wgsl");
+const HUD_SRC: &str = include_str!("shaders/hud.wgsl");
 
 pub fn shader_modules() -> Vec<(&'static str, String)> {
     vec![
@@ -275,6 +286,7 @@ pub fn shader_modules() -> Vec<(&'static str, String)> {
         ("ssao", [COMMON, SSAO_SRC].concat()),
         ("bloom", BLOOM_SRC.to_string()),
         ("post", POST_SRC.to_string()),
+        ("hud", HUD_SRC.to_string()),
     ]
 }
 
@@ -477,6 +489,41 @@ impl Gpu {
         );
         let inst_buf = DynBuf::new(&device, "instances", wgpu::BufferUsages::VERTEX, 96 * 4096);
         let part_buf = DynBuf::new(&device, "particles", wgpu::BufferUsages::VERTEX, 64 * 4096);
+        let font = crate::hud::Font::builtin();
+        let atlas = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("font_atlas"),
+            size: wgpu::Extent3d { width: font.atlas_w, height: font.atlas_h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &atlas, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &font.pixels,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(font.atlas_w), rows_per_image: Some(font.atlas_h) },
+            wgpu::Extent3d { width: font.atlas_w, height: font.atlas_h, depth_or_array_layers: 1 },
+        );
+        let atlas_view = view(&atlas);
+        let hud_u_out = mk_small("hud_out");
+        let hud_u_cap = mk_small("hud_capture");
+        let hud_bg = |buf: &wgpu::Buffer| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("hud"),
+                layout: &layouts.hud,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) },
+                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&linear_clamp) },
+                ],
+            })
+        };
+        let hud_bg_out = hud_bg(&hud_u_out);
+        let hud_bg_cap = hud_bg(&hud_u_cap);
+        let hud_buf = DynBuf::new(&device, "hud", wgpu::BufferUsages::VERTEX, 80 * 6 * 512);
         let profiler = if device.features().contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS) {
             let n = 16u32;
             let set = device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("ts"), ty: wgpu::QueryType::Timestamp, count: n });
@@ -520,6 +567,13 @@ impl Gpu {
             profiler,
             last_post: PostRaw::zeroed(),
             ao_cleared: false,
+            font,
+            hud_u_out,
+            hud_u_cap,
+            hud_bg_out,
+            hud_bg_cap,
+            hud_buf,
+            hud_count: 0,
         };
         gpu.upload_mesh_internal(builtin::MESH_CUBE, &builtin::cube());
         gpu.upload_mesh_internal(builtin::MESH_SHARD, &builtin::shard());
@@ -569,6 +623,14 @@ impl Gpu {
             .await
             .map_err(|e| format!("no GPU adapter for canvas: {e}"))?;
         Self::from_adapter(adapter, Some(surface), width, height, opts).await
+    }
+
+    pub fn wait_idle(&self) {
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+
+    pub fn measure_text(&self, text: &str, size: f32) -> [f32; 2] {
+        self.font.measure(text, size)
     }
 
     pub fn backend_name(&self) -> String {
@@ -631,7 +693,15 @@ impl Gpu {
                 bgl_entry(3, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
             ],
         });
-        Layouts { lite, full, ssao, bloom, post }
+        let hud = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("hud"),
+            entries: &[
+                bgl_entry(0, vf, uniform_ty()),
+                bgl_entry(1, f, tex_ty(true)),
+                bgl_entry(2, f, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+            ],
+        });
+        Layouts { lite, full, ssao, bloom, post, hud }
     }
 
     fn make_pipes(pc: &PipeCtx, l: &Layouts, out_format: wgpu::TextureFormat) -> Pipes {
@@ -777,7 +847,33 @@ impl Gpu {
         let bloom_up = full_pipe("bloom_up", &bloom_mod, &bloom_l, "fs_up", pc.hdr, additive);
         let post_out = full_pipe("post_out", &post_mod, &post_l, "fs_post", out_format, None);
         let post_capture = full_pipe("post_capture", &post_mod, &post_l, "fs_post", CAPTURE_FMT, None);
-        Pipes { shadow, prepass, main, trans, outline, water, sky, particles, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture }
+        let hud_mod = shader(device, "hud", &[HUD_SRC]);
+        let hud_l = lay("hud", &l.hud);
+        let ha = [
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 0 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 8, shader_location: 1 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 16, shader_location: 2 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 32, shader_location: 3 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 48, shader_location: 4 },
+            wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 64, shader_location: 5 },
+        ];
+        let hud_bufs = [Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<crate::hud::HudVert>() as u64, step_mode: wgpu::VertexStepMode::Vertex, attributes: &ha })];
+        let hud_pipe = |label: &str, format: wgpu::TextureFormat| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&hud_l),
+                vertex: wgpu::VertexState { module: &hud_mod, entry_point: Some("vs_hud"), compilation_options: co(), buffers: &hud_bufs },
+                primitive: prim(None),
+                depth_stencil: None,
+                multisample: ms(1),
+                fragment: Some(wgpu::FragmentState { module: &hud_mod, entry_point: Some("fs_hud"), compilation_options: co(), targets: &target(format, premul) }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let hud_out = hud_pipe("hud_out", out_format);
+        let hud_capture = hud_pipe("hud_capture", CAPTURE_FMT);
+        Pipes { shadow, prepass, main, trans, outline, water, sky, particles, ssao, blur, bloom_first, bloom_down, bloom_up, post_out, post_capture, hud_out, hud_capture }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1220,6 +1316,35 @@ impl Gpu {
             pass.draw(0..3, 0..1);
         }
         self.ts(&mut enc, "post");
+        let verts = crate::hud::build_hud(&self.font, &frame.hud, &frame.camera, self.width, self.height);
+        self.hud_count = verts.len() as u32;
+        if !verts.is_empty() {
+            let (w, h) = (self.width as f32, self.height as f32);
+            self.queue.write_buffer(&self.hud_u_out, 0, bytemuck::cast_slice(&[w, h, if self.out_encode { 1.0 } else { 0.0 }, 0.0f32]));
+            self.queue.write_buffer(&self.hud_u_cap, 0, bytemuck::cast_slice(&[w, h, 1.0, 0.0f32]));
+            self.hud_buf.write(&self.device, &self.queue, bytemuck::cast_slice(&verts));
+            let target = match (&surface_view, &self.targets.output) {
+                (Some(v), _) => v,
+                (None, Some((_, v))) => v,
+                _ => return stats,
+            };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("hud"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(if surface_view.is_some() { &self.pipes.hud_out } else { &self.pipes.hud_capture });
+            pass.set_bind_group(0, if surface_view.is_some() { &self.hud_bg_out } else { &self.hud_bg_cap }, &[]);
+            pass.set_vertex_buffer(0, self.hud_buf.buf.slice(..));
+            pass.draw(0..self.hud_count, 0..1);
+            stats.draw_calls += 1;
+        }
+        self.ts(&mut enc, "hud");
 
         if let Some(pr) = &mut self.profiler {
             if !pr.pending && !pr.names.is_empty() {
@@ -1287,6 +1412,12 @@ impl Gpu {
                     pass.set_pipeline(&self.pipes.post_capture);
                     pass.set_bind_group(0, &self.targets.post_bg, &[]);
                     pass.draw(0..3, 0..1);
+                    if self.hud_count > 0 {
+                        pass.set_pipeline(&self.pipes.hud_capture);
+                        pass.set_bind_group(0, &self.hud_bg_cap, &[]);
+                        pass.set_vertex_buffer(0, self.hud_buf.buf.slice(..));
+                        pass.draw(0..self.hud_count, 0..1);
+                    }
                 }
                 self.queue.submit(Some(enc.finish()));
                 owned = t;

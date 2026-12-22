@@ -54,6 +54,11 @@ pub struct CamRig {
     pub ahead: Vec3,
     pub init: bool,
     pub ground_y: f32,
+    pub kick: f32,
+    pub arm: f32,
+    pub out_eye: Vec3,
+    pub frozen: bool,
+    pub stand_y: f32,
 }
 
 impl Default for CamRig {
@@ -78,6 +83,11 @@ impl Default for CamRig {
             ahead: Vec3::ZERO,
             init: false,
             ground_y: 0.0,
+            kick: 0.0,
+            arm: f32::MAX,
+            out_eye: Vec3::new(0.0, 8.0, 14.0),
+            frozen: false,
+            stand_y: 0.0,
         }
     }
 }
@@ -99,19 +109,39 @@ fn wrap(a: f32) -> f32 {
 
 pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     match (kind, ctrl) {
-        (RigKind::Follow, Some(CtrlKind::Marble)) => (8.5, 4.2, 58.0),
-        (RigKind::Follow, _) => (7.5, 3.4, 55.0),
+        (RigKind::Follow, Some(CtrlKind::Marble)) => (7.2, 3.4, 58.0),
+        (RigKind::Follow, Some(CtrlKind::Platformer)) => (6.4, 2.7, 55.0),
+        (RigKind::Follow, _) => (7.0, 3.0, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
-        (RigKind::Chase, _) => (6.8, 2.5, 62.0),
+        (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
+        (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (11.0, 17.0, 45.0),
-        (RigKind::TopDown, _) => (10.0, 15.0, 45.0),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (9.5, 14.5, 45.0),
+        (RigKind::TopDown, _) => (8.5, 12.5, 45.0),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }
 }
 
+fn see_through_prefabs() -> &'static std::collections::HashSet<&'static str> {
+    static SET: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| {
+        playset_mesh::prefab_info().into_iter().filter(|i| matches!(i.category, "nature" | "pickup" | "farm") && !matches!(i.name, "cliff" | "boulder" | "mountain")).map(|i| i.name).collect()
+    })
+}
+
 impl Core {
+    pub fn camera_ignores(&self, e: &crate::world::Entity) -> bool {
+        if e.decor || !e.visible || self.has_tag_name(e, "player") {
+            return true;
+        }
+        if e.world_half().max_element() < 1.1 {
+            return true;
+        }
+        let name = playset_mesh::resolve_name(&e.prefab).unwrap_or(e.prefab.as_str());
+        see_through_prefabs().contains(name)
+    }
+
     pub fn set_camera(&mut self, kind_name: &str, target: &Val, opts: &Val) -> Result<(), String> {
         let kind = RigKind::parse(kind_name).ok_or_else(|| format!("g.camera: unknown mode \"{kind_name}\".{} Use one of: {}.", did_you_mean(kind_name, RigKind::NAMES.iter().copied()), RigKind::NAMES.join(", ")))?;
         let mut o = Opts::new(opts, "g.camera")?;
@@ -126,7 +156,7 @@ impl Core {
         rig.distance = o.num_or(&["distance", "dist"], d)?;
         rig.height = o.num_or(&["height"], h)?;
         rig.fov = o.num_or(&["fov"], f)?;
-        rig.smooth = o.num_or(&["smooth", "smoothing"], 6.0)?;
+        rig.smooth = o.num_or(&["smooth", "smoothing"], if kind == RigKind::Chase { 10.0 } else { 6.0 })?;
         rig.look_ahead = o.num_or(&["lookAhead", "ahead"], 0.35)?;
         rig.auto_turn = o.bool(&["turn", "autoTurn"]).unwrap_or(true);
         rig.orbit_speed = o.num_or(&["speed", "spin"], 6.0)?;
@@ -164,7 +194,8 @@ impl Core {
         };
         let (d, h, f) = rig_defaults(kind, ctrl);
         let yaw = self.store.get(pid).map(|e| e.yaw()).unwrap_or(0.0);
-        self.cam = CamRig { kind, target: Some(pid), distance: d, height: h, fov: f, yaw, init: false, ..CamRig::default() };
+        let smooth = if kind == RigKind::Chase { 10.0 } else { 6.0 };
+        self.cam = CamRig { kind, target: Some(pid), distance: d, height: h, fov: f, yaw, init: false, smooth, ..CamRig::default() };
     }
 
     pub fn update_camera(&mut self, dt: f32) -> Camera {
@@ -209,16 +240,18 @@ impl Core {
                 let base = Vec3::new(tpos.x, rig.ground_y.max(tpos.y - 4.0), tpos.z);
                 let look = base + Vec3::Y * (theight * 0.9 + 0.4) + rig.ahead;
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
-                (look + back * rig.distance + Vec3::Y * rig.height, look)
+                (look + back * rig.distance + Vec3::Y * rig.height, look - back * (rig.distance * 0.45))
             }
             RigKind::Chase => {
                 let want = tyaw;
                 rig.yaw = if snap { want } else { rig.yaw + wrap(want - rig.yaw) * damp(4.5, dt) };
                 let back = -Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos());
                 let fwd = -back;
-                let d = rig.distance + speed * 0.05;
-                fov = rig.fov + (speed * 0.45).min(16.0);
-                let look = tpos + fwd * 3.5 + Vec3::Y * 1.0;
+                let d = rig.distance + speed * 0.02;
+                fov = rig.fov + (speed * 0.3).min(9.0);
+                let vdir = Vec3::new(tvel.x, 0.0, tvel.z).normalize_or(fwd);
+                let ahead_dir = (fwd * 0.6 + vdir * 0.4).normalize_or(fwd);
+                let look = tpos + ahead_dir * (rig.distance * 0.7) + Vec3::Y * 1.0;
                 (tpos + back * d + Vec3::Y * rig.height, look)
             }
             RigKind::Orbit => {
@@ -241,23 +274,64 @@ impl Core {
             }
             RigKind::Fixed => (rig.eye_fixed, if rig.target.is_some() { tpos + Vec3::Y * 0.6 } else { rig.point }),
         };
-        let mut eye_goal = eye_goal;
-        if matches!(rig.kind, RigKind::Follow | RigKind::Chase) {
-            let to = eye_goal - look_goal;
-            let len = to.length();
-            if len > 0.5 {
-                let excl = tgt.and_then(|e| e.body_id);
-                if let Some(h) = self.physics.raycast(look_goal, to / len, len, excl) {
-                    let near = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id)).map(|e| e.body == crate::world::BodyMode::Static).unwrap_or(false);
-                    if near {
-                        eye_goal = look_goal + to / len * (h.distance - 0.35).max(1.2);
+        if snap || (grounded && tgt.is_some_and(|e| e.ctrl.is_some())) {
+            rig.stand_y = tpos.y;
+        }
+        let falling = tgt.is_some_and(|e| e.ctrl.is_some() && !e.ctrl_state.grounded && e.vel.y < -3.0) && matches!(rig.kind, RigKind::Follow | RigKind::Chase) && !snap && tpos.y < rig.stand_y - 1.5;
+        rig.frozen = falling;
+        let vert_k = if snap { 1.0 } else { damp(rig.smooth * 0.8, dt) };
+        let kl = if snap { 1.0 } else { damp(rig.smooth * 1.6, dt) };
+        let (eye_goal, look_goal) = if rig.kind == RigKind::Chase && !snap {
+            let hv = Vec3::new(tvel.x, 0.0, tvel.z) * dt;
+            (eye_goal + hv * (1.0 - k) / k.max(1e-4), look_goal + hv * (1.0 - kl) / kl.max(1e-4))
+        } else {
+            (eye_goal, look_goal)
+        };
+        if rig.frozen {
+            let goal = Vec3::new(tpos.x, tpos.y.max(rig.stand_y - 2.5), tpos.z);
+            rig.look = rig.look.lerp(goal, damp(3.0, dt));
+        } else {
+            rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
+            rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, kl) };
+            if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && tgt.is_some() && grounded {
+                rig.eye.y = rig.eye.y.max(tpos.y + 0.6);
+            }
+        }
+        rig.out_eye = rig.eye;
+        if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && !rig.frozen {
+            if let Some(e) = tgt {
+                let pivot = tpos + Vec3::Y * (theight * 1.5).clamp(0.4, 1.6);
+                let to = rig.eye - pivot;
+                let len = to.length();
+                if len > 0.3 {
+                    let dir = to / len;
+                    let side = dir.cross(Vec3::Y).normalize_or(Vec3::X);
+                    let up = side.cross(dir).normalize_or(Vec3::Y);
+                    let excl = e.body_id;
+                    let mut free = len;
+                    for off in [Vec3::ZERO, side * 0.35, -side * 0.35, up * 0.25, -up * 0.25] {
+                        let tip = rig.eye + off;
+                        let d = tip - pivot;
+                        let dl = d.length();
+                        if dl < 1e-3 {
+                            continue;
+                        }
+                        if let Some(h) = self.physics.raycast(pivot, d / dl, dl, excl) {
+                            let solid = self.body_ent.get(&h.body).and_then(|id| self.store.get(*id)).is_some_and(|he| he.body == crate::world::BodyMode::Static && !self.camera_ignores(he));
+                            if solid {
+                                free = free.min((h.distance * len / dl - 0.4).max(0.25));
+                            }
+                        }
+                    }
+                    rig.arm = if snap || free < rig.arm { free } else { (rig.arm + (free - rig.arm) * damp(2.2, dt)).min(len) };
+                    if rig.arm < len - 1e-3 {
+                        rig.out_eye = pivot + dir * rig.arm;
                     }
                 }
             }
         }
-        let vert_k = if snap { 1.0 } else { damp(rig.smooth * 0.8, dt) };
-        rig.eye = Vec3::new(rig.eye.x + (eye_goal.x - rig.eye.x) * k, rig.eye.y + (eye_goal.y - rig.eye.y) * vert_k, rig.eye.z + (eye_goal.z - rig.eye.z) * k);
-        rig.look = if snap { look_goal } else { rig.look.lerp(look_goal, damp(rig.smooth * 1.6, dt)) };
+        let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
+        rig.kick = if boosting { (rig.kick + dt / 0.15).min(1.0) } else { (rig.kick - dt / 0.5).max(0.0) };
         rig.fov_cur = if snap { fov } else { rig.fov_cur + (fov - rig.fov_cur) * damp(3.0, dt) };
         if rig.kind != RigKind::Follow && rig.kind != RigKind::Chase && rig.kind != RigKind::Orbit {
             let d = rig.look - rig.eye;
@@ -268,11 +342,11 @@ impl Core {
         rig.init = true;
         self.cam = rig;
         let (shake_pos, shake_roll) = self.shake_offset();
-        let eye = self.cam.eye + shake_pos;
+        let eye = self.cam.out_eye + shake_pos;
         let look = self.cam.look + shake_pos * 0.6;
         let fwd = (look - eye).normalize_or(Vec3::NEG_Z);
         let right = fwd.cross(Vec3::Y).normalize_or(Vec3::X);
         let up = (right.cross(fwd) + right * shake_roll).normalize();
-        Camera { eye: eye.into(), target: look.into(), up: up.into(), fov_y: self.cam.fov_cur.to_radians(), near: 0.1, far: 600.0, ortho_height: 0.0 }
+        Camera { eye: eye.into(), target: look.into(), up: up.into(), fov_y: (self.cam.fov_cur + 9.0 * self.cam.kick * self.cam.kick * (3.0 - 2.0 * self.cam.kick)).to_radians(), near: 0.1, far: 600.0, ortho_height: 0.0 }
     }
 }

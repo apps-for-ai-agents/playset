@@ -1,0 +1,531 @@
+use crate::world::Caps;
+use glam::{Vec2, Vec3};
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
+pub const STEP: f32 = 0.4;
+const MARGIN: f32 = 0.9;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Surface {
+    pub lo: Vec2,
+    pub hi: Vec2,
+    pub top: f32,
+    pub bottom: f32,
+    pub ent: u32,
+}
+
+impl Surface {
+    pub fn contains(&self, p: Vec2, pad: f32) -> bool {
+        p.x >= self.lo.x - pad && p.x <= self.hi.x + pad && p.y >= self.lo.y - pad && p.y <= self.hi.y + pad
+    }
+    pub fn clamp(&self, p: Vec2) -> Vec2 {
+        p.clamp(self.lo, self.hi)
+    }
+    pub fn centre(&self) -> Vec3 {
+        let c = (self.lo + self.hi) * 0.5;
+        Vec3::new(c.x, self.top, c.y)
+    }
+    pub fn gap_to(&self, o: &Surface) -> f32 {
+        let dx = (o.lo.x - self.hi.x).max(self.lo.x - o.hi.x).max(0.0);
+        let dz = (o.lo.y - self.hi.y).max(self.lo.y - o.hi.y).max(0.0);
+        (dx * dx + dz * dz).sqrt()
+    }
+    pub fn dist_xz(&self, p: Vec2) -> f32 {
+        (self.clamp(p) - p).length()
+    }
+    pub fn area(&self) -> f32 {
+        (self.hi.x - self.lo.x) * (self.hi.y - self.lo.y)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Link {
+    Walk,
+    Jump,
+    Drop,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Edge {
+    pub from: usize,
+    pub to: usize,
+    pub kind: Link,
+    pub from_pt: Vec3,
+    pub to_pt: Vec3,
+    pub cost: f32,
+    pub gap: f32,
+    pub rise: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Nav {
+    pub surfaces: Vec<Surface>,
+    pub edges: Vec<Vec<Edge>>,
+    pub body_height: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Why {
+    TooHigh { floor: Vec3, above: f32, need_jump: f32 },
+    TooFar { from: Vec3, to: Vec3, gap: f32, rise: f32, need_jump: f32 },
+    NoFloor { nearest: Vec3, dist: f32, above: f32 },
+}
+
+fn closest_pair(a: &Surface, b: &Surface) -> (Vec2, Vec2) {
+    let bx = |lo: f32, hi: f32, olo: f32, ohi: f32| -> (f32, f32) {
+        if hi < olo {
+            (hi, olo)
+        } else if ohi < lo {
+            (lo, ohi)
+        } else {
+            let m = (lo.max(olo) + hi.min(ohi)) * 0.5;
+            (m, m)
+        }
+    };
+    let (ax, bxv) = bx(a.lo.x, a.hi.x, b.lo.x, b.hi.x);
+    let (az, bz) = bx(a.lo.y, a.hi.y, b.lo.y, b.hi.y);
+    (Vec2::new(ax, az), Vec2::new(bxv, bz))
+}
+
+fn inset(s: &Surface, p: Vec2, toward: Vec2, d: f32) -> Vec2 {
+    let dir = (toward - p).normalize_or_zero();
+    let q = p + dir * d;
+    s.clamp(q)
+}
+
+impl Nav {
+    pub fn build(statics: &[(Vec3, Vec3, u32)], caps: Option<&Caps>, player_half: Vec3) -> Nav {
+        let body = player_half.y * 2.0;
+        let mut surfaces: Vec<Surface> = Vec::new();
+        for (lo, hi, id) in statics {
+            if (hi.x - lo.x) < 0.25 || (hi.z - lo.z) < 0.25 {
+                continue;
+            }
+            let s = Surface { lo: Vec2::new(lo.x, lo.z), hi: Vec2::new(hi.x, hi.z), top: hi.y, bottom: lo.y, ent: *id };
+            let covered = statics.iter().any(|(l2, h2, id2)| {
+                id2 != id && l2.y <= hi.y + 0.05 && h2.y > hi.y + 0.05 && l2.y < hi.y + body && l2.x <= lo.x && h2.x >= hi.x && l2.z <= lo.z && h2.z >= hi.z
+            });
+            if !covered {
+                surfaces.push(s);
+            }
+        }
+        let n = surfaces.len();
+        let mut edges: Vec<Vec<Edge>> = vec![Vec::new(); n];
+        for i in 0..n {
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                let (a, b) = (&surfaces[i], &surfaces[j]);
+                let gap = a.gap_to(b);
+                let rise = b.top - a.top;
+                let (pa, pb) = closest_pair(a, b);
+                let overlap = gap == 0.0;
+                let mut kind = None;
+                if rise.abs() <= STEP && gap <= 0.15 {
+                    kind = Some(Link::Walk);
+                } else if let Some(c) = caps {
+                    if rise <= -STEP {
+                        let fall_reach = c.run_speed * (2.0 * (-rise) / c.gravity).sqrt();
+                        if gap <= fall_reach.max(c.reach(rise) * MARGIN) {
+                            kind = Some(Link::Drop);
+                        }
+                    } else if c.jump_height > 0.0 && rise <= c.jump_height * 0.97 && gap <= c.reach(rise) * MARGIN {
+                        kind = Some(Link::Jump);
+                    }
+                } else if rise <= -STEP && gap <= 1.0 {
+                    kind = Some(Link::Drop);
+                }
+                let Some(kind) = kind else { continue };
+                let (from2, to2) = if overlap && rise > STEP {
+                    let bc = (b.lo + b.hi) * 0.5;
+                    let cands = [
+                        Vec2::new(b.lo.x - 0.6, bc.y),
+                        Vec2::new(b.hi.x + 0.6, bc.y),
+                        Vec2::new(bc.x, b.lo.y - 0.6),
+                        Vec2::new(bc.x, b.hi.y + 0.6),
+                    ];
+                    let ac = (a.lo + a.hi) * 0.5;
+                    let best = cands
+                        .iter()
+                        .filter(|c| a.contains(**c, 0.0))
+                        .min_by(|x, y| (**x - ac).length().partial_cmp(&(**y - ac).length()).unwrap_or(Ordering::Equal))
+                        .copied();
+                    match best {
+                        Some(p) => (p, b.clamp(p)),
+                        None => continue,
+                    }
+                } else if overlap && rise < -STEP {
+                    let bc = (b.lo + b.hi) * 0.5;
+                    let edge_pt = a.clamp(bc + (bc - (a.lo + a.hi) * 0.5).normalize_or_zero() * 1000.0);
+                    (edge_pt, b.clamp(edge_pt + (edge_pt - (a.lo + a.hi) * 0.5).normalize_or_zero() * 0.8))
+                } else {
+                    (pa, pb)
+                };
+                let to2 = inset(b, to2, (b.lo + b.hi) * 0.5, 0.6_f32.min((b.hi - b.lo).min_element() * 0.5));
+                let from_pt = Vec3::new(from2.x, a.top, from2.y);
+                let to_pt = Vec3::new(to2.x, b.top, to2.y);
+                let cost = (to_pt - from_pt).length() + if kind == Link::Jump { 1.5 } else { 0.0 };
+                edges[i].push(Edge { from: i, to: j, kind, from_pt, to_pt, cost, gap, rise });
+            }
+        }
+        Nav { surfaces, edges, body_height: body }
+    }
+
+    pub fn surface_at(&self, feet: Vec3) -> Option<usize> {
+        let p = Vec2::new(feet.x, feet.z);
+        let mut best: Option<(usize, f32)> = None;
+        for (i, s) in self.surfaces.iter().enumerate() {
+            if s.contains(p, 0.45) && s.top <= feet.y + 0.35 && s.top >= feet.y - 1.5 {
+                let d = feet.y - s.top;
+                if best.is_none_or(|(_, bd)| d.abs() < bd) {
+                    best = Some((i, d.abs()));
+                }
+            }
+        }
+        best.map(|b| b.0)
+    }
+
+    pub fn nearest_surface(&self, p: Vec3) -> Option<usize> {
+        if let Some(s) = self.surface_at(p) {
+            return Some(s);
+        }
+        let q = Vec2::new(p.x, p.z);
+        self.surfaces
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.top <= p.y + 0.5)
+            .min_by(|(_, a), (_, b)| {
+                let da = a.dist_xz(q) + (p.y - a.top).abs() * 0.5;
+                let db = b.dist_xz(q) + (p.y - b.top).abs() * 0.5;
+                da.partial_cmp(&db).unwrap_or(Ordering::Equal)
+            })
+            .map(|(i, _)| i)
+    }
+
+    pub fn reachable(&self, from: usize) -> Vec<bool> {
+        let mut seen = vec![false; self.surfaces.len()];
+        if from >= seen.len() {
+            return seen;
+        }
+        let mut stack = vec![from];
+        seen[from] = true;
+        while let Some(i) = stack.pop() {
+            for e in &self.edges[i] {
+                if !seen[e.to] {
+                    seen[e.to] = true;
+                    stack.push(e.to);
+                }
+            }
+        }
+        seen
+    }
+
+    pub fn touchable_from(&self, s: usize, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> bool {
+        let sf = &self.surfaces[s];
+        let pad = player_half.x.max(player_half.z) + half.x.max(half.z);
+        if !sf.contains(Vec2::new(target.x, target.z), pad) {
+            return false;
+        }
+        let bottom = target.y - half.y;
+        let top = target.y + half.y;
+        if !(top >= sf.top - 0.05 && bottom <= sf.top + caps.touch_height() + 0.05) {
+            return false;
+        }
+        let xz = Vec2::new(target.x, target.z);
+        !self.surfaces.iter().any(|o| o.bottom >= sf.top + 0.1 && bottom >= o.bottom - 0.05 && o.contains(xz, -0.05))
+    }
+
+    pub fn touch_set(&self, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> Vec<usize> {
+        (0..self.surfaces.len()).filter(|&s| self.touchable_from(s, target, half, player_half, caps)).collect()
+    }
+
+    pub fn path(&self, from: usize, goals: &[usize]) -> Option<Vec<Edge>> {
+        let n = self.surfaces.len();
+        if from >= n || goals.is_empty() {
+            return None;
+        }
+        if goals.contains(&from) {
+            return Some(Vec::new());
+        }
+        let mut dist = vec![f32::MAX; n];
+        let mut prev: Vec<Option<(usize, usize)>> = vec![None; n];
+        let mut heap = BinaryHeap::new();
+        dist[from] = 0.0;
+        heap.push(Node(0.0, from));
+        while let Some(Node(d, i)) = heap.pop() {
+            if d > dist[i] {
+                continue;
+            }
+            if goals.contains(&i) {
+                let mut out = Vec::new();
+                let mut cur = i;
+                while let Some((p, k)) = prev[cur] {
+                    out.push(self.edges[p][k].clone());
+                    cur = p;
+                }
+                out.reverse();
+                return Some(out);
+            }
+            for (k, e) in self.edges[i].iter().enumerate() {
+                let nd = d + e.cost;
+                if nd < dist[e.to] {
+                    dist[e.to] = nd;
+                    prev[e.to] = Some((i, k));
+                    heap.push(Node(nd, e.to));
+                }
+            }
+        }
+        None
+    }
+
+    pub fn explain(&self, start: usize, target: Vec3, half: Vec3, player_half: Vec3, caps: &Caps) -> Option<Why> {
+        let reach = self.reachable(start);
+        let tp = Vec2::new(target.x, target.z);
+        let bottom = target.y - half.y;
+        let under: Vec<usize> = (0..self.surfaces.len())
+            .filter(|&s| reach[s] && self.surfaces[s].contains(tp, player_half.x + half.x) && self.surfaces[s].top <= bottom + 0.05)
+            .collect();
+        if let Some(&s) = under.iter().max_by(|a, b| self.surfaces[**a].top.partial_cmp(&self.surfaces[**b].top).unwrap_or(Ordering::Equal)) {
+            let sf = &self.surfaces[s];
+            let above = bottom - sf.top;
+            if above > caps.touch_height() {
+                let fp = sf.clamp(tp);
+                return Some(Why::TooHigh { floor: Vec3::new(fp.x, sf.top, fp.y), above, need_jump: above - caps.body_height });
+            }
+        }
+        let touch = self.touch_set(target, half, player_half, caps);
+        let mut best: Option<(f32, Why)> = None;
+        for &t in &touch {
+            for s in 0..self.surfaces.len() {
+                if !reach[s] {
+                    continue;
+                }
+                let (a, b) = (&self.surfaces[s], &self.surfaces[t]);
+                let gap = a.gap_to(b);
+                let rise = b.top - a.top;
+                let need = needed_jump(caps, gap, rise);
+                let score = need;
+                if best.as_ref().is_none_or(|(bs, _)| score < *bs) {
+                    let (pa, pb) = closest_pair(a, b);
+                    best = Some((
+                        score,
+                        Why::TooFar { from: Vec3::new(pa.x, a.top, pa.y), to: Vec3::new(pb.x, b.top, pb.y), gap, rise, need_jump: need },
+                    ));
+                }
+            }
+        }
+        if let Some((_, w)) = best {
+            return Some(w);
+        }
+        let mut near: Option<(f32, Vec3, f32)> = None;
+        for s in 0..self.surfaces.len() {
+            if !reach[s] {
+                continue;
+            }
+            let sf = &self.surfaces[s];
+            let p = sf.clamp(tp);
+            let d = (p - tp).length();
+            if near.is_none_or(|(nd, _, _)| d < nd) {
+                near = Some((d, Vec3::new(p.x, sf.top, p.y), bottom - sf.top));
+            }
+        }
+        near.map(|(dist, nearest, above)| Why::NoFloor { nearest, dist, above })
+    }
+}
+
+pub fn needed_jump(caps: &Caps, gap: f32, rise: f32) -> f32 {
+    let mut lo = caps.jump_height.max(0.05);
+    let probe = |h: f32| {
+        let mut c = caps.clone();
+        c.jump_height = h;
+        h >= rise.max(0.0) / 0.97 && gap <= c.reach(rise) * MARGIN
+    };
+    if probe(lo) {
+        return lo;
+    }
+    let mut hi = lo * 2.0 + 1.0;
+    let mut guard = 0;
+    while !probe(hi) && guard < 20 {
+        lo = hi;
+        hi *= 2.0;
+        guard += 1;
+    }
+    for _ in 0..30 {
+        let m = (lo + hi) * 0.5;
+        if probe(m) {
+            hi = m;
+        } else {
+            lo = m;
+        }
+    }
+    hi
+}
+
+#[derive(PartialEq)]
+struct Node(f32, usize);
+impl Eq for Node {}
+impl PartialOrd for Node {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Node {
+    fn cmp(&self, o: &Self) -> Ordering {
+        o.0.partial_cmp(&self.0).unwrap_or(Ordering::Equal).then(o.1.cmp(&self.1))
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Grid {
+    pub origin: Vec2,
+    pub cell: f32,
+    pub w: usize,
+    pub h: usize,
+    pub blocked: Vec<bool>,
+}
+
+impl Grid {
+    pub fn build(statics: &[(Vec3, Vec3, u32)], bounds: (Vec3, Vec3), player_half: Vec3, floor_y: f32) -> Grid {
+        let (lo, hi) = bounds;
+        let size = Vec2::new(hi.x - lo.x, hi.z - lo.z).max(Vec2::splat(1.0));
+        let cell = (size.max_element() / 300.0).max(0.5);
+        let w = ((size.x / cell).ceil() as usize + 3).min(700);
+        let h = ((size.y / cell).ceil() as usize + 3).min(700);
+        let origin = Vec2::new(lo.x - cell, lo.z - cell);
+        let mut blocked = vec![false; w * h];
+        let r = player_half.x.max(player_half.z) * 0.9;
+        for (a, b, _) in statics {
+            if b.y <= floor_y + STEP || a.y >= floor_y + player_half.y * 2.0 {
+                continue;
+            }
+            let x0 = (((a.x - r - origin.x) / cell).floor().max(0.0)) as usize;
+            let x1 = (((b.x + r - origin.x) / cell).ceil().max(0.0) as usize).min(w);
+            let z0 = (((a.z - r - origin.y) / cell).floor().max(0.0)) as usize;
+            let z1 = (((b.z + r - origin.y) / cell).ceil().max(0.0) as usize).min(h);
+            for z in z0..z1 {
+                for x in x0..x1 {
+                    blocked[z * w + x] = true;
+                }
+            }
+        }
+        Grid { origin, cell, w, h, blocked }
+    }
+
+    pub fn cell_of(&self, p: Vec3) -> (usize, usize) {
+        let x = ((p.x - self.origin.x) / self.cell).floor().clamp(0.0, (self.w - 1) as f32) as usize;
+        let z = ((p.z - self.origin.y) / self.cell).floor().clamp(0.0, (self.h - 1) as f32) as usize;
+        (x, z)
+    }
+
+    pub fn centre(&self, x: usize, z: usize, y: f32) -> Vec3 {
+        Vec3::new(self.origin.x + (x as f32 + 0.5) * self.cell, y, self.origin.y + (z as f32 + 0.5) * self.cell)
+    }
+
+    pub fn free(&self, x: usize, z: usize) -> bool {
+        x < self.w && z < self.h && !self.blocked[z * self.w + x]
+    }
+
+    pub fn line_free(&self, a: Vec3, b: Vec3) -> bool {
+        let d = Vec2::new(b.x - a.x, b.z - a.z);
+        let n = (d.length() / (self.cell * 0.5)).ceil().max(1.0) as usize;
+        (0..=n).all(|i| {
+            let t = i as f32 / n as f32;
+            let p = a + (b - a) * t;
+            let (x, z) = self.cell_of(p);
+            self.free(x, z)
+        })
+    }
+
+    pub fn path(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        if self.w == 0 || self.line_free(from, to) {
+            return Some(vec![to]);
+        }
+        let start = self.nearest_free(self.cell_of(from))?;
+        let goal = self.nearest_free(self.cell_of(to))?;
+        let idx = |c: (usize, usize)| c.1 * self.w + c.0;
+        let mut g = vec![f32::MAX; self.w * self.h];
+        let mut prev = vec![usize::MAX; self.w * self.h];
+        let mut heap = BinaryHeap::new();
+        let hfn = |c: (usize, usize)| ((c.0 as f32 - goal.0 as f32).powi(2) + (c.1 as f32 - goal.1 as f32).powi(2)).sqrt();
+        g[idx(start)] = 0.0;
+        heap.push(Node(hfn(start), idx(start)));
+        let mut found = false;
+        let mut pops = 0usize;
+        while let Some(Node(_, i)) = heap.pop() {
+            pops += 1;
+            if pops > 400_000 {
+                break;
+            }
+            if i == idx(goal) {
+                found = true;
+                break;
+            }
+            let (x, z) = (i % self.w, i / self.w);
+            for (dx, dz, c) in [(1i32, 0i32, 1.0f32), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)] {
+                let nx = x as i32 + dx;
+                let nz = z as i32 + dz;
+                if nx < 0 || nz < 0 || !self.free(nx as usize, nz as usize) {
+                    continue;
+                }
+                if dx != 0 && dz != 0 && (!self.free(nx as usize, z) || !self.free(x, nz as usize)) {
+                    continue;
+                }
+                let j = nz as usize * self.w + nx as usize;
+                let ng = g[i] + c;
+                if ng < g[j] {
+                    g[j] = ng;
+                    prev[j] = i;
+                    heap.push(Node(ng + hfn((nx as usize, nz as usize)), j));
+                }
+            }
+        }
+        if !found {
+            return None;
+        }
+        let mut cells = Vec::new();
+        let mut cur = idx(goal);
+        while cur != usize::MAX {
+            cells.push(cur);
+            cur = prev[cur];
+        }
+        cells.reverse();
+        let pts: Vec<Vec3> = cells.iter().map(|&i| self.centre(i % self.w, i / self.w, from.y)).collect();
+        let mut out = Vec::new();
+        let mut anchor = from;
+        let mut k = 0;
+        while k < pts.len() {
+            let mut far = k;
+            for j in (k..pts.len()).rev() {
+                if self.line_free(anchor, pts[j]) {
+                    far = j;
+                    break;
+                }
+            }
+            out.push(pts[far]);
+            anchor = pts[far];
+            k = far + 1;
+        }
+        out.push(to);
+        Some(out)
+    }
+
+    fn nearest_free(&self, c: (usize, usize)) -> Option<(usize, usize)> {
+        if self.free(c.0, c.1) {
+            return Some(c);
+        }
+        for r in 1..20i32 {
+            for dz in -r..=r {
+                for dx in -r..=r {
+                    let x = c.0 as i32 + dx;
+                    let z = c.1 as i32 + dz;
+                    if x >= 0 && z >= 0 && self.free(x as usize, z as usize) {
+                        return Some((x as usize, z as usize));
+                    }
+                }
+            }
+        }
+        None
+    }
+}

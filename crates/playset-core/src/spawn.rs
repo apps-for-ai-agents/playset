@@ -72,6 +72,17 @@ pub const SPAWN_OPTS: &[&str] = &[
     "ccd", "vel", "velocity", "unlit", "wind", "speed", "jump", "points", "track", "radius", "width", "height", "depth", "length", "sides", "seed",
 ];
 
+fn part_rig(n: &str) -> Option<Rig> {
+    match n {
+        "wheel" | "wheels" | "wheel_fl" | "wheel_fr" | "wheel_bl" | "wheel_br" | "prop" | "rotor" | "turret" | "driver" => Some(Rig::Vehicle),
+        "spin" | "orbit" => Some(Rig::Spinner),
+        "lid" | "door" | "cap" | "top" | "recoil" => Some(Rig::None),
+        "wing_l" | "wing_r" => Some(Rig::Flyer),
+        "leg_l" | "leg_r" | "arm_l" | "arm_r" | "head" => Some(Rig::Biped),
+        _ => None,
+    }
+}
+
 fn shape_half_y(s: &Shape) -> f32 {
     match s {
         Shape::Box { half } => half.y,
@@ -143,7 +154,7 @@ impl Core {
     pub fn resolve_prefab(&mut self, name: &str, color: Option<[f32; 3]>, raw_color: Option<&Val>, extra: &Params) -> Result<Rc<PrefabEntry>, String> {
         let mut params = extra.clone();
         if let Some(c) = color {
-            let v = raw_color.and_then(|v| v.str().map(|s| s.to_string())).unwrap_or_else(|| color_hex(c));
+            let v = raw_color.and_then(|v| v.str().filter(|s| !crate::val::TOY_PALETTE.iter().any(|(n, _)| n.eq_ignore_ascii_case(s))).map(|s| s.to_string())).unwrap_or_else(|| color_hex(c));
             params.insert("color".into(), serde_json::Value::String(v));
         }
         let key = format!("{name}|{}", serde_json::to_string(&params).unwrap_or_default());
@@ -254,6 +265,16 @@ impl Core {
         Err(format!("g.spawn: unknown prefab \"{name}\".{hint} Run g.names(\"prefabs\") for the list ({} built in), or make your own with g.model(name, parts).", all.len()))
     }
 
+    fn meshgen_ramp_faces_neg_z(&self, entry: &PrefabEntry) -> bool {
+        let top = entry.hi.y - (entry.hi.y - entry.lo.y) * 0.05;
+        let (mut zs, mut n) = (0.0, 0);
+        for p in entry.points.iter().filter(|p| p.y >= top) {
+            zs += p.z;
+            n += 1;
+        }
+        n > 0 && zs / (n as f32) < (entry.hi.z + entry.lo.z) * 0.5
+    }
+
     pub fn default_color(&self, name: &str) -> [f32; 3] {
         let n = match name {
             "sphere" | "ball" | "orb" => "#e8e4dc",
@@ -273,20 +294,31 @@ impl Core {
             Some(v) => rot_from_val(v).ok_or_else(|| format!("g.spawn: 'rot' must be a yaw angle in degrees (e.g. 90) or [x, y, z] degrees, got {}.", v.describe()))?,
             None => Quat::IDENTITY,
         };
-        let mut scale = o.vec3(&["scale", "size"])?.unwrap_or(Vec3::ONE);
+        let mut scale = o.vec3(&["scale"])?.unwrap_or(Vec3::ONE);
+        let mut metres: [Option<f32>; 3] = [None; 3];
+        let mut uniform_m: Option<f32> = None;
+        match o.take(&["size"]) {
+            None => {}
+            Some(Val::Num(n)) => uniform_m = Some(*n as f32),
+            Some(v) => {
+                let m = v.vec3().ok_or_else(|| format!("g.spawn: 'size' must be [width, height, depth] in metres or one number, got {}.", v.describe()))?;
+                metres = [Some(m.x), Some(m.y), Some(m.z)];
+            }
+        }
         if let Some(w) = o.num(&["width"])? {
-            scale.x = w;
+            metres[0] = Some(w);
         }
         if let Some(h) = o.num(&["height"])? {
-            scale.y = h;
+            metres[1] = Some(h);
         }
         if let Some(d) = o.num(&["depth", "length"])? {
-            scale.z = d;
+            metres[2] = Some(d);
         }
         if let Some(r) = o.num(&["radius"])? {
-            scale = Vec3::splat(r * 2.0);
+            uniform_m = Some(r * 2.0);
         }
         let raw_color = o.take(&["color", "colour"]);
+        let raw_color_none = raw_color.is_none();
         let color = match raw_color {
             Some(v) => Some(v.color().ok_or_else(|| {
                 let hint = v.str().map(|s| did_you_mean(s, playset_scene::presets::NAMED_COLORS.iter().map(|(n, _)| *n))).unwrap_or_default();
@@ -323,6 +355,17 @@ impl Core {
             params.insert("sides".into(), serde_json::json!(s));
         }
         let entry = self.resolve_prefab(name, color, raw_color, &params)?;
+        let native = entry.hi - entry.lo;
+        if let Some(u) = uniform_m {
+            let big = native.max_element();
+            scale = Vec3::splat(if big > 1e-3 { u / big } else { u });
+        }
+        for (i, m) in metres.iter().enumerate() {
+            if let Some(m) = m {
+                scale[i] = if native[i] > 1e-3 { m / native[i] } else { *m };
+            }
+        }
+        let rot = if matches!(name, "ramp" | "wedge" | "slope") && self.meshgen_ramp_faces_neg_z(&entry) { rot * Quat::from_rotation_y(std::f32::consts::PI) } else { rot };
 
         let id = self.store.alloc();
         let mut e = Entity::new(id, name, pos);
@@ -447,6 +490,26 @@ impl Core {
             BodyMode::Static
         });
         e.body = body;
+        if raw_color_none && body == BodyMode::Static && matches!(name, "block" | "box" | "cube" | "platform_block") && scale.x >= 1.2 && scale.z >= 1.2 && scale.y <= scale.x.max(scale.z) {
+            let mid = match self.meshes.cache.get("__grass_block").and_then(|en| en.parts.first().map(|p| p.mesh)) {
+                Some(m) => m,
+                None => {
+                    let m = self.meshes.add(crate::meshgen::grass_block_mesh());
+                    let mut en = (*entry).clone();
+                    if let Some(p) = en.parts.first_mut() {
+                        p.mesh = m;
+                    }
+                    self.meshes.cache.insert("__grass_block".into(), Rc::new(en));
+                    m
+                }
+            };
+            if let Some(v) = e.visual.first_mut() {
+                v.mesh = mid;
+                v.skel = None;
+                v.local = Mat4::IDENTITY;
+            }
+            e.visual.truncate(1);
+        }
         let density = o.num(&["mass", "density"])?;
         let bounce = o.num(&["bounce", "restitution"])?;
         let friction = o.num(&["friction"])?;
@@ -640,7 +703,12 @@ impl Core {
                 Some(v) => rot_from_val(v).unwrap_or(Quat::IDENTITY),
                 None => Quat::IDENTITY,
             };
-            let scale = o.vec3(&["scale", "size"])?.unwrap_or(Vec3::ONE);
+            let mut scale = o.vec3(&["scale"])?.unwrap_or(Vec3::ONE);
+            let size_m = match o.take(&["size"]) {
+                None => None,
+                Some(Val::Num(n)) => Some(Vec3::new(*n as f32, f32::NAN, f32::NAN)),
+                Some(v) => Some(v.vec3().ok_or_else(|| format!("g.model(\"{name}\"): part {i} 'size' must be [w, h, d] in metres or one number, got {}.", v.describe()))?),
+            };
             let raw = o.take(&["color", "colour"]);
             let color = match raw {
                 Some(v) => Some(v.color().ok_or_else(|| format!("g.model(\"{name}\"): part {i} has a bad color {}.", v.describe()))?),
@@ -653,6 +721,17 @@ impl Core {
                 return Err(format!("g.model(\"{name}\"): a part cannot be the model itself."));
             }
             let entry = self.resolve_prefab(&prefab, color, raw, &Params::new())?;
+            if let Some(m) = size_m {
+                let native = entry.hi - entry.lo;
+                if m.y.is_nan() {
+                    let big = native.max_element();
+                    scale = Vec3::splat(if big > 1e-3 { m.x / big } else { m.x });
+                } else {
+                    for i in 0..3 {
+                        scale[i] = if native[i] > 1e-3 { m[i] / native[i] } else { m[i] };
+                    }
+                }
+            }
             let entry = if let Some(g) = glow {
                 let mut e2 = (*entry).clone();
                 for part in e2.parts.iter_mut() {
@@ -668,14 +747,31 @@ impl Core {
             } else {
                 entry
             };
-            let entry = if let Some(n) = pname {
-                let mut e2 = (*entry).clone();
-                for part in e2.parts.iter_mut() {
-                    part.name = n.clone();
+            let entry = match pname.as_deref().map(|n| (n, part_rig(n))) {
+                Some((n, Some(rig))) => {
+                    let skel = Rc::new(Skel {
+                        prefab: playset_mesh::Prefab {
+                            parts: vec![playset_mesh::Part { name: n.to_string(), mesh: MeshData::default(), pivot: Vec3::ZERO }],
+                            collider: ColliderHint::None,
+                            rig,
+                            flags: 0,
+                            anim: playset_mesh::AnimParams::default(),
+                            sockets: Vec::new(),
+                        },
+                        rest: vec![Mat4::IDENTITY],
+                        animated: true,
+                    });
+                    let mut e2 = (*entry).clone();
+                    for part in e2.parts.iter_mut() {
+                        if let Some(old) = &part.skel {
+                            part.local = part.local * old.rest.get(part.idx).copied().unwrap_or(Mat4::IDENTITY);
+                        }
+                        part.skel = Some(skel.clone());
+                        part.idx = 0;
+                    }
+                    Rc::new(e2)
                 }
-                Rc::new(e2)
-            } else {
-                entry
+                _ => entry,
             };
             out.push(ModelPart { entry, local: Mat4::from_scale_rotation_translation(scale, rot, at) });
         }
