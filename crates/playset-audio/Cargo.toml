@@ -11,3 +11,6 @@ device = ["dep:cpal"]
 [dependencies]
 playset-scene = { workspace = true }
 cpal = { workspace = true, optional = true }
+
+[dev-dependencies]
+png = "0.18"

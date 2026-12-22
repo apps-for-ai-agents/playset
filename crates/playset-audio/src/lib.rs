@@ -1,21 +1,19 @@
-use playset_scene::AudioCmd;
+pub mod ambient;
+pub mod analysis;
+pub mod dsp;
+pub mod inst;
+pub mod mixer;
+pub mod music;
+pub mod offline;
+pub mod ring;
+pub mod rng;
+pub mod sfx;
+pub mod synth;
+pub mod trims;
 
-pub struct Mixer {
-    pub sample_rate: u32,
-}
+#[cfg(feature = "device")]
+pub mod device;
 
-impl Mixer {
-    pub fn new(sample_rate: u32) -> Self {
-        Mixer { sample_rate }
-    }
-    pub fn sfx_names() -> &'static [&'static str] {
-        &[]
-    }
-    pub fn music_styles() -> &'static [&'static str] {
-        &[]
-    }
-    pub fn handle(&mut self, _cmd: &AudioCmd) {}
-    pub fn render(&mut self, out: &mut [f32]) {
-        out.fill(0.0);
-    }
-}
+pub use mixer::{Mixer, Stats};
+pub use offline::{render_timeline, render_wav, wav_bytes};
+pub use playset_scene::AudioCmd;
