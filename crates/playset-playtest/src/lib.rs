@@ -188,6 +188,7 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
             time: (r.time * 10.0).round() / 10.0,
             progress: (r.progress.min(1.0) * 100.0).round() / 100.0,
             message: r.message.clone(),
+            score: r.score,
             place: r.race_end.as_ref().map(|e| e.place),
             laps: r.race_end.as_ref().map(|e| e.laps_done),
             falls: if r.race_end.is_some() { Some(r.falls.len()) } else { (!r.edge_falls.is_empty()).then_some(r.edge_falls.len()) },

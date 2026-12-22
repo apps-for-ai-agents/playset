@@ -1382,12 +1382,16 @@ less than 0.8 s ahead, or shorten the gap.
 - Flyer: flies through pickups and rings in course order, then the goal. A ring is anything the
   game counts on touch: entities tagged `pickup` or `coin`, plus every tag the script's
   `onTouch("tag", ...)` handlers use that is not a role tag and whose handler does not lose,
-  damage, kill or respawn (canyon-flyer's invisible `ring` spheres). The next target is the
+  damage, kill or respawn (canyon-flyer's invisible `ring` spheres); the handler is read to its
+  closing brace, since a later `g.countdown(50, () => g.lose(...))` line had made the starter's
+  `ring` look harmful. A target the plane has come within its own radius of counts as passed, so
+  rings a game keeps after a pass (the flyer starter recolours them) are not flown again. The next
+  target is the
   nearest known one, with targets behind the plane inside two turning circles costing half a
   circle more. With tagged goals present, only tagged entities count as goals: a decorative `flag`
   prop next to canyon-flyer's invisible goal block had kept every run circling the flag for 60 s.
-  Rings are lined up: when a thin static (smallest side under half the largest, largest under
-  40 m) holds the target, its thin axis is the ring's axis, and the bot aims at a point on that
+  Rings are lined up: when the target itself is thin (smallest side under half the largest,
+  largest under 40 m), or a thin static holds it, the thin axis is the ring's axis, and the bot aims at a point on that
   axis 0.4 of the distance out (at most 10 m) on its own side, so it comes through square. It
   then holds the axis until it is a wing half-span plus 0.6 m past the ring plane, for at most
   1 s: the trigger sphere fires about 4 m before the ring, and pulling up at once clipped the
@@ -1404,7 +1408,9 @@ less than 0.8 s ahead, or shorten the gap.
   after it has been in the camera view for the reaction time (experts know the course), steering
   wanders by the skill's sigma, gain scales the corrections, and experts boost on long straight
   legs. canyon-flyer: 24 of 24 runs thread all 12 rings (28.5-30.5 s). `flyer_rings.js` has
-  oblique rings, a pillar and a 15 m ridge 16 m after a low ring: 8/8 good and expert, 7/8 novice.
+  oblique rings, a pillar and a 15 m ridge 16 m after a low ring: 8/8 at every skill, 5/5 rings.
+  The flyer starter: 24 of 24 runs take all 9 rings. Each run line in the JSON now carries the
+  game score, so "is 12/12 possible" is answered by the run list.
   Bot kinds keep their order in the enum and the flyer was added last, because a run's random
   seed mixes in the bot's index: inserting it earlier moved the kart novices from 6/8 to 4/8.
   In flyer games `camera_sky` counts only stretches of 3 s or more, and not the explorer's: a

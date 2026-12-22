@@ -397,16 +397,56 @@ impl World {
     }
 }
 
+fn boundary(s: &str, at: usize) -> usize {
+    (0..=at.min(s.len())).rev().find(|k| s.is_char_boundary(*k)).unwrap_or(0)
+}
+
+fn braced(s: &str) -> &str {
+    let mut depth = 0i32;
+    for (k, ch) in s.char_indices() {
+        match ch {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &s[..k + 1];
+                }
+            }
+            _ => {}
+        }
+    }
+    s
+}
+
+pub fn handler_body(after: &str) -> &str {
+    let arrow = after.find("=>");
+    let func = after.find("function");
+    let tail = match (arrow, func) {
+        (Some(a), Some(f)) if f < a => &after[f..],
+        (Some(a), _) => after[a + 2..].trim_start(),
+        (None, Some(f)) => &after[f..],
+        (None, None) => return &after[..boundary(after, 400)],
+    };
+    if tail.starts_with("function") {
+        return tail.find('{').map(|o| braced(&tail[o..])).unwrap_or(tail);
+    }
+    if tail.starts_with('{') {
+        braced(tail)
+    } else {
+        &tail[..tail.find('\n').unwrap_or(tail.len())]
+    }
+}
+
 pub fn touch_tags(src: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut rest = src;
     while let Some(i) = rest.find("onTouch(") {
         let after = &rest[i + 8..];
-        let end = after.find(['=', '{']).unwrap_or(after.len()).min(200);
+        let end = after.find(['=', '{']).unwrap_or(after.len());
+        let end = boundary(after, end.min(200));
         let args = &after[..end];
         let lits: Vec<&str> = args.split('"').skip(1).step_by(2).collect();
-        let body: String = after.chars().take(400).collect();
-        let body = body.split("onTouch(").next().unwrap_or("");
+        let body = handler_body(after);
         let harmful = ["lose(", "damage(", "kill(", "die(", "respawn("].iter().any(|k| body.contains(k));
         if let Some(t) = lits.last() {
             let t = t.to_string();
@@ -415,7 +455,7 @@ pub fn touch_tags(src: &str) -> Vec<String> {
                 out.push(t);
             }
         }
-        rest = &after[end.min(after.len())..];
+        rest = &after[end..];
     }
     out
 }

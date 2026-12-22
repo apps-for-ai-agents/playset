@@ -252,3 +252,10 @@ fn rails_narrower_than_a_marble_hold_no_route() {
     assert!(min_support(Genre::Marble, Vec3::splat(0.5)) > 0.3);
     assert!(min_support(Genre::Platformer, Vec3::new(0.35, 0.9, 0.35)) <= 0.35);
 }
+
+#[test]
+fn touch_tags_read_only_the_handler_body() {
+    let src = "g.onTouch(\"player\", \"ring\", (p, ring) => {\n  g.score += 1\n})\ng.countdown(50, () => g.lose(\"Out of time\"))\nhero.onTouch(\"lava\", () => g.lose(\"burnt\"))\nhero.onTouch(\"token\", function (h) { if (h.alive) { g.score++ } })\n";
+    assert_eq!(crate::world::touch_tags(src), vec!["ring".to_string(), "token".to_string()]);
+}
+

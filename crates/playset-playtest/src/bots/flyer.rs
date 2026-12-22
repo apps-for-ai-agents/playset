@@ -22,6 +22,7 @@ pub const RING_MAX: f32 = 40.0;
 #[derive(Default)]
 pub struct Flyer {
     given_up: Vec<u32>,
+    done: Vec<u32>,
     soft: Option<Vec<u32>>,
     solid: Vec<u32>,
     height: Option<Height>,
@@ -205,7 +206,8 @@ impl Bot for Flyer {
         let pid = seen.player;
         let soft = self.soft.get_or_insert_with(|| seen.entities.iter().filter(|e| is_target(e, world) || e.has_any(crate::world::GOAL)).map(|e| e.id).collect()).clone();
         let mut cands: Vec<(u32, Vec3, String, Vec3)> = Vec::new();
-        let given_up = self.given_up.clone();
+        let mut given_up = self.given_up.clone();
+        given_up.extend(self.done.iter().copied());
         for e in seen.entities.iter().filter(|e| Some(e.id) != pid && !given_up.contains(&e.id) && is_target(e, world)) {
             if self.knows(e, seen, now, react, all) {
                 cands.push((e.id, e.pos, e.label(), e.half));
@@ -234,12 +236,15 @@ impl Bot for Flyer {
                 self.ring = None;
             }
         }
-        let Some((tid, tpos, tname, _)) = target else {
+        let Some((tid, tpos, tname, thalf)) = target else {
             input.move_dir = [0.0, if pos.y < floor + 2.0 { 0.6 } else { -pitch / MAX_PITCH.to_radians() }];
             return input;
         };
         self.progress.set(Some(tid), now);
         let dist = (tpos - pos).length();
+        if dist < thalf.max_element() {
+            self.done.push(tid);
+        }
         if self.progress.update(dist, now) > GIVE_UP_S {
             ctx.gave_up.push(GiveUp { target: tid, name: tname, target_pos: tpos, at: pos, time: now, closest: self.progress.best });
             self.given_up.push(tid);
@@ -247,7 +252,7 @@ impl Bot for Flyer {
         }
         let mut holes = vec![tpos];
         let mut aim = tpos;
-        if let Some(n) = ring_axis(world, &soft, tpos) {
+        if let Some(n) = thin(thalf * 2.0).or_else(|| ring_axis(world, &soft, tpos)) {
             let n = if (pos - tpos).dot(n) < 0.0 { -n } else { n };
             aim = tpos + n * (dist * LEAD).min(LEAD_MAX);
             self.ring = Some((tid, tpos, -n));
