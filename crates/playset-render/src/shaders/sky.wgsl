@@ -30,7 +30,7 @@ fn clouds(dir: vec3<f32>, col_in: vec3<f32>) -> vec3<f32> {
         return col_in;
     }
     let t = g.cam_pos.w;
-    let p = dir.xz / (dir.y + 0.12) * 1.4 + vec2<f32>(t * 0.012, t * 0.004);
+    let p = dir.xz / (dir.y + 0.1) * 0.75 + vec2<f32>(t * 0.006, t * 0.002);
     let n = fbm(p * 0.9);
     let thr = 1.0 - cover * 0.95;
     let d = smoothstep(thr - 0.05, thr + 0.22, n);
