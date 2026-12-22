@@ -1,5 +1,5 @@
 use playset_render::{wgpu, RenderOptions, Renderer};
-use playset_scene::{flags, shapes, Frame, Instance, MeshData, Particle, PointLight, Vertex};
+use playset_scene::{flags, shapes, Anchor, Frame, HudItem, Instance, MeshData, Particle, PointLight, Vertex};
 
 fn cube() -> MeshData {
     let mut m = MeshData::default();
@@ -43,6 +43,11 @@ fn every_feature_frame() -> Frame {
     for s in [shapes::SOFT, shapes::CUBE, shapes::SHARD, shapes::STREAK, shapes::RING, shapes::SMOKE] {
         f.particles.push(Particle { pos: [s as f32 - 2.0, 2.5, 1.0], vel: [1.0, 2.0, 0.0], size: 0.3, rot: 0.5, color: [1.0, 0.8, 0.5, 0.9], emissive: 1.0, shape: s });
     }
+    f.hud.push(HudItem::Text { text: "Score 120".into(), anchor: Anchor::TopLeft, offset: [20.0, 20.0], size: 40.0, color: [1.0; 4], shadow: true, align: Anchor::TopLeft });
+    f.hud.push(HudItem::Rect { anchor: Anchor::Bottom, offset: [0.0, -10.0], size: [300.0, 60.0], color: [0.1, 0.1, 0.2, 0.6], radius: 12.0 });
+    f.hud.push(HudItem::Bar { anchor: Anchor::TopRight, offset: [-20.0, 20.0], size: [200.0, 18.0], value: 0.6, color: [0.4, 0.9, 0.5, 1.0], back: [0.0, 0.0, 0.0, 0.5], radius: 9.0 });
+    f.hud.push(HudItem::WorldText { pos: [0.0, 2.0, 0.0], text: "Hi".into(), size: 24.0, color: [1.0; 4] });
+    f.hud.push(HudItem::WorldBar { pos: [0.0, 1.6, 0.0], width: 1.2, value: 0.5, color: [0.9, 0.3, 0.3, 1.0] });
     f.camera.eye = [0.0, 5.0, 10.0];
     f.time = 1.0;
     f
