@@ -13,7 +13,11 @@ pub const INTERACT: &[&str] = &["interact", "npc", "switch", "lever", "chest", "
 pub const SPOT: &[&str] = &["spot", "build", "slot", "buildspot", "tower_spot", "pad"];
 pub const TARGET: &[&str] = &["target", "clickable", "balloon"];
 
-pub const MESH_ONLY: &[&str] = &["track_wall", "track"];
+pub const MESH_ONLY: &[&str] = &["track", "curb", "start_line", "track_wall", "track_wall_body", "verge", "terrain"];
+
+pub fn mesh_only(prefab: &str) -> bool {
+    MESH_ONLY.contains(&prefab) || prefab.starts_with("track_")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Genre {
@@ -189,6 +193,7 @@ pub struct World {
     pub goal_text: Option<String>,
     pub entity_count: usize,
     pub lines: std::collections::HashMap<u32, u32>,
+    pub race_laps: Option<u32>,
 }
 
 pub fn fmt_v(v: Vec3) -> String {
@@ -238,7 +243,7 @@ impl World {
         let statics: Vec<(Vec3, Vec3, u32)> = obs
             .entities
             .iter()
-            .filter(|e| e.body == Body::Static && !e.has_any(PICKUP) && !e.has_any(GOAL) && !e.has_any(CHECKPOINT) && !MESH_ONLY.contains(&e.prefab.as_str()))
+            .filter(|e| e.body == Body::Static && !e.has_any(PICKUP) && !e.has_any(GOAL) && !e.has_any(CHECKPOINT) && !mesh_only(&e.prefab))
             .map(|e| (e.pos - e.half, e.pos + e.half, e.id))
             .collect();
         let mut lo = Vec3::splat(f32::MAX);
@@ -283,7 +288,17 @@ impl World {
             goal_text: sim.goal_text(),
             entity_count: obs.entities.len(),
             lines: obs.entities.iter().filter_map(|e| e.line.map(|l| (e.id, l))).collect(),
+            race_laps: obs.race.as_ref().map(|r| r.laps),
         }
+    }
+
+    pub fn track_length(&self) -> f32 {
+        let Some(t) = &self.track else { return 0.0 };
+        let mut l: f32 = t.centre.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+        if t.closed && t.centre.len() > 2 {
+            l += (t.centre[0] - t.centre[t.centre.len() - 1]).length();
+        }
+        l
     }
 
     pub fn line_of(&self, id: u32) -> Option<u32> {

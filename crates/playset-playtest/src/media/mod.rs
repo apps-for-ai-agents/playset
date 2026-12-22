@@ -57,7 +57,8 @@ fn sheet(cells: &[(&Image, String)], cols: u32, cell_w: u32, title: Option<&str>
             out.blit(&fitted, ox as i32, oy as i32);
         }
         if !text.is_empty() {
-            label(&mut out, (x + 4 * ls) as i32, (y + 4 * ls) as i32, text, ls);
+            let (_, lh) = font::label_size(text, ls);
+            label(&mut out, (x + 4 * ls) as i32, (y + cell_h).saturating_sub(lh + 4 * ls) as i32, text, ls);
         }
     }
     out

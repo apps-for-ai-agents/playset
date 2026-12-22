@@ -8,11 +8,13 @@ fn spinner(mut m: Model, size: Vec3, radius: f32, cy: f32, rate: f32) -> Prefab 
 }
 
 pub fn crate_(cx: &mut Ctx) -> Prefab {
-    let wood = cx.col("color", pal::WOOD_LIGHT);
+    let user = cx.col_opt("color");
     let size = cx.size();
+    let kind = cx.variant(3);
     let mut m = cx.model();
     let r = &mut cx.rng;
-    let frame = shade(wood, 0.72);
+    let wood = user.unwrap_or_else(|| vary(c(pal::WOOD_LIGHT), r, 6.0, 0.08));
+    let frame = if kind == 2 { c(pal::METAL) } else { shade(wood, 0.72) };
     let s = 1.0;
     let t = 0.14;
     m.add(cube(Vec3::splat(s - 0.06)), Xf::at(0.0, s * 0.5, 0.0), Look::flat(vary(wood, r, 3.0, 0.03)).jit(0.04));
@@ -28,9 +30,17 @@ pub fn crate_(cx: &mut Ctx) -> Prefab {
         }
     }
     let dl = (s - 2.0 * t) * std::f32::consts::SQRT_2;
+    let brace = if kind == 2 { shade(wood, 0.72) } else { frame };
     for sgn in [-1.0f32, 1.0] {
-        m.add(cube(v3(t * 0.9, dl, 0.05)), Xf::at(0.0, s * 0.5, sgn * (s * 0.5 - 0.035)).rz(45.0 * sgn), Look::flat(vary(frame, r, 3.0, 0.04)));
-        m.add(cube(v3(0.05, dl, t * 0.9)), Xf::at(sgn * (s * 0.5 - 0.035), s * 0.5, 0.0).rx(45.0 * sgn), Look::flat(vary(frame, r, 3.0, 0.04)));
+        if kind == 1 {
+            for k in [-1.0f32, 1.0] {
+                m.add(cube(v3(s - 2.0 * t, t * 0.8, 0.05)), Xf::at(0.0, s * 0.5 + k * 0.17, sgn * (s * 0.5 - 0.035)), Look::flat(vary(brace, r, 3.0, 0.04)));
+                m.add(cube(v3(0.05, t * 0.8, s - 2.0 * t)), Xf::at(sgn * (s * 0.5 - 0.035), s * 0.5 + k * 0.17, 0.0), Look::flat(vary(brace, r, 3.0, 0.04)));
+            }
+        } else {
+            m.add(cube(v3(t * 0.9, dl, 0.05)), Xf::at(0.0, s * 0.5, sgn * (s * 0.5 - 0.035)).rz(45.0 * sgn), Look::flat(vary(brace, r, 3.0, 0.04)));
+            m.add(cube(v3(0.05, dl, t * 0.9)), Xf::at(sgn * (s * 0.5 - 0.035), s * 0.5, 0.0).rx(45.0 * sgn), Look::flat(vary(brace, r, 3.0, 0.04)));
+        }
     }
     m.finish(Rig::None, ColliderHint::Box { half: Vec3::splat(0.5), center: v3(0.0, 0.5, 0.0) }, 0, size)
 }

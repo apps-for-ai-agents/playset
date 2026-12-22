@@ -40,7 +40,8 @@ impl Driver {
         let mut sim = GameSim { game };
         let obs = sim.observe();
         let world = World::read(&sim, &obs);
-        let has_script = sim.game.has_bot();
+        let race = world.race_laps.is_some();
+        let has_script = sim.game.has_bot() || race;
         let kind = match o.bot.as_deref() {
             None | Some("auto") => {
                 if has_script {
@@ -52,7 +53,11 @@ impl Driver {
             Some("none") | Some("idle") => None,
             Some(b) => Some(BotKind::parse(b).ok_or_else(|| format!("unknown bot \"{b}\"; bots: platformer, kart, marble, twinstick, topdown, pointer, explorer, script, none"))?),
         };
-        let bot_name = kind.map(|k| k.name().to_string()).unwrap_or_else(|| "none".into());
+        let bot_name = match kind {
+            Some(BotKind::Script) if race && !sim.game.has_bot() => "racing line".to_string(),
+            Some(k) => k.name().to_string(),
+            None => "none".into(),
+        };
         let skill = Skill::Expert.params();
         let ctx = Ctx { rng: Rng::new(o.seed ^ 0x5eed), skill, dt: sim.dt(), gave_up: Vec::new(), jumps: 0 };
         let script = kind == Some(BotKind::Script);

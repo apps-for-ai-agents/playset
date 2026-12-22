@@ -2,6 +2,8 @@ use crate::bots::BotKind;
 use crate::report::{Finding, Report};
 use crate::run::{run_one, Outcome, RunSpec};
 use crate::sim::{Body, LoadOpts, Loader, Obs};
+use glam::Vec3;
+use playset_scene::Input;
 use crate::skill::Skill;
 use crate::world::{fmt_v, World, GOAL};
 use std::collections::BTreeMap;
@@ -127,9 +129,30 @@ fn unknown(kind: &str, name: &str, line: u32, known: &[&str]) -> Option<Finding>
     Some(f)
 }
 
+pub fn user_models(source: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    for raw in source.lines() {
+        let line = strip_comment(raw);
+        let mut from = 0;
+        while let Some(p) = line[from..].find(".model(") {
+            let at = from + p + 7;
+            if let Some(name) = string_arg(&line[at..]) {
+                if !v.contains(&name) {
+                    v.push(name);
+                }
+            }
+            from = at;
+        }
+    }
+    v
+}
+
 pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut seen: Vec<(String, String)> = Vec::new();
+    let models = user_models(source);
+    let mut prefabs = names.prefabs.clone();
+    prefabs.extend(models.iter().map(|m| m.as_str()));
     for (i, raw) in source.lines().enumerate() {
         let line = strip_comment(raw);
         let ln = i as u32 + 1;
@@ -141,7 +164,7 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
                 }
             }
         };
-        for (pat, kind, list) in [("g.spawn(", "prefab", &names.prefabs), ("g.sfx(", "sfx", &names.sfx), ("g.music(", "music", &names.music), ("g.fx(", "fx", &names.fx)] {
+        for (pat, kind, list) in [("g.spawn(", "prefab", &prefabs), ("g.sfx(", "sfx", &names.sfx), ("g.music(", "music", &names.music), ("g.fx(", "fx", &names.fx)] {
             let mut from = 0;
             while let Some(p) = line[from..].find(pat) {
                 let at = from + p + pat.len();
@@ -243,31 +266,71 @@ fn overlap(a: &crate::sim::Ent, b: &crate::sim::Ent) -> f32 {
     o.min_element()
 }
 
-pub fn touch_static(source: &str, obs: &Obs) -> Vec<Finding> {
+pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
     let mut out = Vec::new();
-    let mut seen: Vec<String> = Vec::new();
-    for (i, line) in source.lines().enumerate() {
-        let mut rest = line;
-        while let Some(k) = rest.find("onTouch(") {
-            let call = &rest[k + 8..];
-            let end = call.find("=>").or_else(|| call.find("function")).unwrap_or(call.len());
-            let args = &call[..end];
-            let tags: Vec<&str> = args.split(['"', '\'']).skip(1).step_by(2).collect();
-            for t in tags {
-                if t == "player" || seen.iter().any(|x| x == t) {
-                    continue;
-                }
-                let ents: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.has(t) || e.prefab == t).collect();
-                if !ents.is_empty() && ents.iter().all(|e| e.body == Body::Static) {
-                    seen.push(t.to_string());
-                    out.push(
-                        Finding::warning("touch_static", format!("onTouch with \"{t}\" on line {} never fires: all {} entities tagged {t} are static, and touches only fire for moving bodies and sensors", i + 1, ents.len()))
-                            .line(Some(i as u32 + 1))
-                            .fix(format!("spawn them with body: \"sensor\" (the player then passes through), or add a sensor zone around each {t}")),
-                    );
+    for (key, name, dir) in [("S", "back toward the camera", [0.0, -1.0]), ("A", "left", [-1.0, 0.0]), ("D", "right", [1.0, 0.0]), ("W", "forward", [0.0, 1.0])] {
+        let Ok(mut sim) = loader.load(&LoadOpts { seed: 1, ..LoadOpts::default() }) else { return out };
+        let input = Input { move_dir: dir, ..Input::default() };
+        let steps = (secs * 60.0) as u32;
+        let mut open: [Option<(f32, f32, Vec3, Vec3, String)>; 2] = [None, None];
+        let mut found: Option<(usize, f32, f32, Vec3, Vec3, String)> = None;
+        let mut launched: Option<(f32, Vec3, f32)> = None;
+        for step in 0..steps {
+            if sim.step(&input).is_err() {
+                break;
+            }
+            if step % 6 != 0 {
+                continue;
+            }
+            let Some(p) = sim.camera_probe() else { return out };
+            let obs = sim.observe();
+            let now = obs.time;
+            let pp = obs.player_ent().map(|e| e.pos).unwrap_or(Vec3::ZERO);
+            if obs.player_ent().is_some_and(|e| e.vel.y > crate::run::LAUNCH_VY) && launched.is_none() {
+                launched = Some((now, pp, obs.player_ent().map(|e| e.vel.y).unwrap_or(0.0)));
+            }
+            for (k, on) in [(0usize, p.inside.is_some()), (1, p.sky && p.inside.is_none())] {
+                match (on, &mut open[k]) {
+                    (true, None) => open[k] = Some((now, now, pp, p.eye, p.inside.clone().unwrap_or_default())),
+                    (true, Some(o)) => o.1 = now,
+                    (false, Some(_)) => {
+                        let o = open[k].take().unwrap();
+                        if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
+                            found = Some((k, o.0, o.1, o.2, o.3, o.4));
+                        }
+                    }
+                    (false, None) => {}
                 }
             }
-            rest = &call[end.min(call.len())..];
+            if obs.won || obs.lost {
+                break;
+            }
+        }
+        for k in 0..2 {
+            if let Some(o) = open[k].take() {
+                if o.1 - o.0 >= crate::run::CAM_MIN_S && found.is_none() {
+                    found = Some((k, o.0, o.1, o.2, o.3, o.4));
+                }
+            }
+        }
+        if let Some((k, a, b, pp, eye, what)) = found {
+            let f = if k == 0 {
+                Finding::warning("camera_inside", format!("holding {key} ({name}) from the start puts the camera inside the {what} for {:.1} s from {:.1} s, so the frame is black: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
+                    .fix(format!("move the camera or the {what} so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player"))
+            } else if let Some((lt, lp, vy)) = launched.filter(|l| l.0 <= a + 0.5) {
+                Finding::warning("launched", format!("holding {key} ({name}) from the start, the player shoots up at {vy:.0} m/s at {lt:.1} s near {} and the camera then shows only sky; no jump is that fast, so a body pushed it out", fmt_v(lp)))
+                    .fix(format!("watch it with run_steps (inputs \"{key}180\"); this is usually an engine physics problem (an overlap pushed apart too hard), so report the game and the time"))
+                    .why(format!("only sky in view for {:.1} s from {:.1} s, player at {}", b - a, a, fmt_v(pp)))
+            } else {
+                Finding::warning("camera_sky", format!("holding {key} ({name}) from the start leaves only sky in view for {:.1} s from {:.1} s: player at {}, camera at {}", b - a, a, fmt_v(pp), fmt_v(eye)))
+                    .fix("lose or respawn as soon as the player drops below the level, or keep the camera above the player looking down at the ground")
+            };
+            if !out.iter().any(|x: &Finding| x.code == f.code) {
+                out.push(f.at(pp));
+            }
+        }
+        if out.len() >= 2 {
+            break;
         }
     }
     out
@@ -284,11 +347,12 @@ pub fn check_verdict(r: &Report) -> String {
     }
 }
 
-pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
+pub fn spawn_checks(obs: &Obs, _world: &World, ground: &dyn Fn(f32, f32, f32) -> Option<f32>) -> Vec<Finding> {
     let mut out = Vec::new();
+    let terrain = obs.entities.iter().any(|e| crate::world::mesh_only(&e.prefab));
     let solid = |e: &crate::sim::Ent| matches!(e.body, Body::Dynamic | Body::Kinematic);
     let movers: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| solid(e)).collect();
-    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::MESH_ONLY.contains(&e.prefab.as_str())).collect();
+    let statics: Vec<&crate::sim::Ent> = obs.entities.iter().filter(|e| e.body == Body::Static && e.half.max_element() < 2000.0 && !crate::world::mesh_only(&e.prefab)).collect();
     let mut n = 0;
     for (i, a) in movers.iter().enumerate() {
         for b in movers.iter().skip(i + 1) {
@@ -319,7 +383,25 @@ pub fn spawn_checks(obs: &Obs, world: &World) -> Vec<Finding> {
                 out.push(f.at(a.pos).line(a.line));
             }
         }
+        if terrain && n < 6 {
+            if let Some(g) = ground(a.pos.x, a.pos.z, a.pos.y + a.half.y + 200.0) {
+                if a.bottom() < g - 0.3 {
+                    n += 1;
+                    out.push(
+                        Finding::error("under_ground", format!("{} at {}{} spawns {:.1} m under the terrain, whose surface there is at y {:.1}", a.label(), fmt_v(a.pos), line_of(a), g - a.bottom(), g))
+                            .fix(format!("spawn it at y {:.2} or higher, or leave out y so it lands on the ground", g + 0.05))
+                            .at(a.pos)
+                            .line(a.line),
+                    );
+                }
+            }
+        }
     }
+    out
+}
+
+pub fn camera_check(obs: &Obs, world: &World) -> Vec<Finding> {
+    let mut out = Vec::new();
     if obs.camera_follow.is_none() && world.has_player {
         if let (Some(c), Some(p)) = (obs.camera.as_ref(), obs.player_ent()) {
             let target = glam::Vec3::from(c.target);
@@ -345,6 +427,7 @@ pub struct CheckRun {
 }
 
 pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
+    let t0 = std::time::Instant::now();
     let label = loader.label();
     let names = Names::engine();
     let mut findings = loader.source().map(|s| static_check(s, &names)).unwrap_or_default();
@@ -360,28 +443,37 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
             return CheckRun { report: r, obs: None };
         }
     };
+    let mut sim = sim;
     let obs = sim.observe();
     let world = World::read(sim.as_ref(), &obs);
-    drop(sim);
-    findings.extend(spawn_checks(&obs, &world));
-    if let Some(src) = loader.source() {
-        findings.extend(touch_static(src, &obs));
+    findings.extend(spawn_checks(&obs, &world, &|x, z, from| sim.ground_height(x, z, from)));
+    let mut later = obs.clone();
+    for _ in 0..75 {
+        if sim.step(&Input::default()).is_err() {
+            break;
+        }
+        later = sim.observe();
     }
-    if !world.has_player {
+    drop(sim);
+    findings.extend(camera_check(&later, &world));
+    if !world.has_player && world.genre != crate::world::Genre::Pointer {
         findings.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller")
                 .fix("g.spawn(\"hero\", { at: [0, 1, 0], control: \"platformer\", tag: \"player\" })"),
         );
     }
-    let calls_win = loader.source().map(|s| s.contains(".win(") || s.contains(".laps(")).unwrap_or(true);
+    let calls_win = world.race_laps.is_some() || loader.source().map(|s| s.contains(".win(") || s.contains(".laps(") || s.contains(".race(")).unwrap_or(true);
     if world.goals.is_empty() && !calls_win {
         findings.push(Finding::warning("no_goal", "no way to win: nothing is tagged `goal` and the script never calls g.win").fix("tag the finish `goal` and call g.win on touch, or call g.win at a score"));
     }
-    let main = BotKind::for_genre(world.genre);
+    let main = if world.race_laps.is_some() { BotKind::Script } else { BotKind::for_genre(world.genre) };
     let mut runs = Vec::new();
     for (i, bot) in [BotKind::Idle, main, BotKind::Explorer].iter().enumerate() {
         let spec = RunSpec { index: i, bot: *bot, skill: Skill::Good, seed: 1 + i as u64, max_time: seconds, tunables: BTreeMap::new(), overrides: BTreeMap::new() };
         runs.push(run_one(loader, &world, &spec));
+    }
+    if world.has_player && world.race_laps.is_none() {
+        findings.extend(walk_camera(loader, seconds.min(4.0)));
     }
     let idle = &runs[0];
     if let Some((t, from, _)) = idle.fell {
@@ -392,17 +484,19 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let inp = crate::analyse::Input { world: &world, runs: &runs, main, source: loader.source(), label: &label };
     let (more, _, _) = crate::analyse::analyse(&inp);
     for f in more {
-        if matches!(f.code.as_str(), "script_error" | "nan" | "script_warning" | "fell_out" | "entity_leak" | "slow_step") {
+        let dup = f.code.starts_with("camera_") && findings.iter().any(|x| x.code == f.code);
+        if matches!(f.code.as_str(), "script_error" | "nan" | "script_warning" | "fell_out" | "entity_leak" | "slow_step" | "camera_inside" | "camera_sky" | "launched") && !dup {
             findings.push(f);
         }
     }
     let mut r = Report {
         game: label,
         genre: world.genre.name().into(),
-        bot: main.name().into(),
+        bot: if world.race_laps.is_some() && main == BotKind::Script { "racing line".into() } else { main.name().into() },
         goal: world.goal_text.clone(),
         runs: runs.len(),
         sim_seconds: runs.iter().map(|r| r.time).sum(),
+        wall_ms: t0.elapsed().as_secs_f32() * 1000.0,
         caps: world.caps.clone(),
         findings,
         tunables: world.tunables.clone(),

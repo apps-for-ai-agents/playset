@@ -79,7 +79,7 @@ pub fn palm(cx: &mut Ctx) -> Prefab {
     let bend = r.range(0.6, 1.0);
     let psi = r.range(0.0, std::f32::consts::TAU);
     let p = |t: f32| v3(bend * t * t * psi.cos(), h * t, bend * t * t * psi.sin());
-    let n = 7;
+    let n = 6;
     for i in 0..n {
         let t0 = i as f32 / n as f32;
         let t1 = (i + 1) as f32 / n as f32;
@@ -93,31 +93,32 @@ pub fn palm(cx: &mut Ctx) -> Prefab {
         m.add(lathe(&[(r0, 0.0), (r1 * 0.86, d.length() * 1.02)], 6, i == 0, i == n - 1), Xf::atv(a).rq(q), Look::flat(c(colh)));
     }
     let top = p(1.0);
-    let fr = 7;
+    let fr = 6;
     let a0 = r.range(0.0, 360.0);
+    m.add(ico(0.22, 0), Xf::atv(top + Vec3::Y * 0.05).s(1.0, 0.7, 1.0), Look::flat(shade(leaf, 0.8)));
     for i in 0..fr {
         let a = (a0 + i as f32 * 360.0 / fr as f32 + r.sym(12.0)).to_radians();
         let dir = v3(a.cos(), 0.0, a.sin());
-        let l = r.range(1.8, 2.3);
-        let lift = r.range(0.35, 0.6);
-        let path: Vec<Vec3> = (0..5)
+        let l = r.range(2.0, 2.5);
+        let lift = r.range(0.45, 0.7);
+        let path: Vec<Vec3> = (0..6)
             .map(|k| {
-                let t = k as f32 / 4.0;
-                top + dir * l * t + Vec3::Y * l * (lift * t - 0.95 * t * t)
+                let t = k as f32 / 5.0;
+                top + dir * l * t + Vec3::Y * l * (lift * t - 1.05 * t * t)
             })
             .collect();
         let col = vary(leaf, r, 6.0, 0.08);
         m.add(leaf_geo(&path), Xf::id(), Look::flat(col).jit(0.03));
     }
-    for i in 0..3 {
-        let a = (a0 + 50.0 + i as f32 * 120.0).to_radians();
-        m.add(ico(0.13, 0).jag(0.1, 2.0, s + i), Xf::atv(top + v3(a.cos() * 0.16, -0.12, a.sin() * 0.16)), Look::flat(c(0x6b4a2a)));
+    for i in 0..2 {
+        let a = (a0 + 50.0 + i as f32 * 150.0).to_radians();
+        m.add(ico(0.14, 0).jag(0.1, 2.0, s + i), Xf::atv(top + v3(a.cos() * 0.17, -0.13, a.sin() * 0.17)), Look::flat(c(0x6b4a2a)));
     }
     m.finish(Rig::None, cyl_col(h, 0.25), flags::WIND, size)
 }
 
 fn leaf_geo(path: &[Vec3]) -> Geo {
-    leaf(path, &[0.04, 0.26, 0.3, 0.2, 0.02], Vec3::Y, 0.035)
+    leaf(path, &[0.05, 0.34, 0.42, 0.36, 0.22, 0.02], Vec3::Y, 0.06)
 }
 
 pub fn birch(cx: &mut Ctx) -> Prefab {
@@ -127,29 +128,30 @@ pub fn birch(cx: &mut Ctx) -> Prefab {
     let mut m = cx.model();
     let r = &mut cx.rng;
     let th = 3.3 * r.range(0.92, 1.1);
-    let prof = [(0.17, 0.0), (0.12, 0.4), (0.085, th)];
-    m.add(lathe(&prof, 6, true, true), Xf::id(), Look::flat(c(pal::BIRCH)).jit(0.03));
-    for i in 0..7 {
-        let y = 0.3 + (th - 0.6) * (i as f32 + r.f()) / 7.0;
-        let rad = if y < 0.4 { 0.17 - 0.125 * y } else { 0.12 - 0.035 * (y - 0.4) / (th - 0.4) };
+    let prof = [(0.24, 0.0), (0.16, 0.35), (0.12, th)];
+    m.add(lathe(&prof, 6, true, true), Xf::id().ry(30.0), Look::flat(c(pal::BIRCH)).jit(0.03));
+    let mark = c(0x34302c);
+    for i in 0..9 {
+        let y = 0.25 + (th - 0.5) * (i as f32 + r.range(0.1, 0.9)) / 9.0;
+        let rad = if y < 0.35 { 0.24 - 0.23 * y } else { 0.16 - 0.04 * (y - 0.35) / (th - 0.35) };
         let a = r.range(0.0, 360.0);
-        let w = r.range(0.07, 0.14);
+        let w = r.range(0.12, 0.22);
         let (sa, ca) = a.to_radians().sin_cos();
-        m.add(cube(v3(w, 0.035, 0.03)), Xf::at(ca * (rad + 0.004), y, sa * (rad + 0.004)).ry(-(a + 90.0)), Look::flat(c(0x3a3530)).no_occ());
+        m.add(cube(v3(w, r.range(0.035, 0.06), 0.05)), Xf::at(ca * (rad - 0.005), y, sa * (rad - 0.005)).ry(-(a + 90.0)), Look::flat(mark).jit(0.02).no_occ());
     }
     for i in 0..2 {
         let a = r.range(0.0, 360.0) + i as f32 * 180.0;
-        m.add(cone(0.04, 0.6, 4), Xf::at(0.0, th * (0.55 + 0.15 * i as f32), 0.0).ry(a).rz(-48.0), Look::flat(c(pal::BIRCH)));
+        m.add(cone(0.05, 0.7, 4), Xf::at(0.0, th * (0.55 + 0.15 * i as f32), 0.0).ry(a).rz(-48.0), Look::flat(c(pal::BIRCH)));
     }
-    let cy = th + 0.35;
-    m.add(ico(1.0, 1).jag(0.1, 1.4, s), Xf::at(0.0, cy, 0.0).s(0.95, 1.35, 0.95).ry(r.range(0.0, 90.0)), Look::flat(vary(leafc, r, 5.0, 0.05)));
+    let cy = th + 0.3;
+    m.add(ico(1.0, 1).jag(0.12, 1.4, s), Xf::at(0.0, cy, 0.0).s(1.0, 1.4, 1.0).ry(r.range(0.0, 90.0)), Look::flat(vary(leafc, r, 5.0, 0.05)));
     for i in 0..2u32 {
         let a = (r.range(0.0, 360.0) + i as f32 * 160.0).to_radians();
-        let col = vary(shade(leafc, 0.9), r, 6.0, 0.06);
-        m.add(ico(1.0, 1).jag(0.1, 1.4, s + 9 + i), Xf::at(a.cos() * 0.6, cy - 0.45 + 0.3 * i as f32, a.sin() * 0.6).s(0.6, 0.85, 0.6), Look::flat(col));
+        let col = vary(shade(leafc, 0.88 + 0.12 * i as f32), r, 6.0, 0.06);
+        m.add(ico(1.0, 1).jag(0.12, 1.4, s + 9 + i), Xf::at(a.cos() * 0.65, cy - 0.55 + 0.35 * i as f32, a.sin() * 0.65).s(0.62, 0.9, 0.62), Look::flat(col));
     }
-    let h = cy + 1.3;
-    m.finish(Rig::None, cyl_col(h, 0.2), flags::WIND, size)
+    let h = cy + 1.4;
+    m.finish(Rig::None, cyl_col(h, 0.24), flags::WIND, size)
 }
 
 pub fn dead_tree(cx: &mut Ctx) -> Prefab {
@@ -297,19 +299,29 @@ pub fn cliff(cx: &mut Ctx) -> Prefab {
     let r = &mut cx.rng;
     let layers = 3;
     let lh = h / layers as f32;
+    let depth = 2.4;
+    let mut k = 0u32;
     for i in 0..layers {
-        let k = i as f32 / layers as f32;
-        let sz = v3(w * (1.0 - 0.14 * k) + r.sym(0.2), lh * 1.08, 2.4 * (1.0 - 0.12 * k) + r.sym(0.15));
-        let g = bevel_box(sz, 0.12)
-            .jag(0.05, 0.9, s + i as u32)
-            .xf(Xf::at(r.sym(0.18), lh * (i as f32 + 0.5), r.sym(0.12)).ry(r.sym(5.0)));
-        let cc = vary(if i % 2 == 0 { col } else { shade(col, 0.9) }, r, 3.0, 0.03);
-        if grass && i == layers - 1 {
-            let (top, rest) = g.split(|_, n| n.y > 0.7);
-            m.add_geo(&rest, Look::flat(cc).jit(0.06).rough(0.95));
-            m.add_geo(&top, Look::flat(c(pal::GRASS)).jit(0.05));
-        } else {
-            m.add_geo(&g, Look::flat(cc).jit(0.06).rough(0.95));
+        let t = i as f32 / layers as f32;
+        let lw = w * (1.0 - 0.16 * t);
+        let n = 2;
+        let tone = if i % 2 == 0 { col } else { shade(col, 0.88) };
+        for j in 0..n {
+            k += 1;
+            let cw = lw / n as f32 * r.range(1.05, 1.25);
+            let x = -lw * 0.5 + lw * (j as f32 + 0.5) / n as f32 + r.sym(0.15);
+            let ch = lh * r.range(1.02, 1.22);
+            let cd = depth * (1.0 - 0.14 * t) * r.range(0.85, 1.0);
+            let g = chunk(v3(cw, ch, cd), 0.16, s + k)
+                .xf(Xf::at(x, lh * i as f32 + ch * 0.5 - 0.04, r.sym(0.18) - 0.12 * i as f32).ry(r.sym(6.0)));
+            let cc = vary(tone, r, 3.0, 0.04);
+            if grass && i == layers - 1 {
+                let (top, rest) = g.split(|_, nn| nn.y > 0.62);
+                m.add_geo(&rest, Look::flat(cc).jit(0.07).rough(0.95));
+                m.add_geo(&top, Look::flat(vary(c(pal::GRASS), r, 4.0, 0.04)).jit(0.05));
+            } else {
+                m.add_geo(&g, Look::flat(cc).jit(0.07).rough(0.95));
+            }
         }
     }
     for i in 0..2 {
@@ -318,6 +330,34 @@ pub fn cliff(cx: &mut Ctx) -> Prefab {
     }
     let col = m.auto_box();
     m.finish(Rig::None, col, 0, size)
+}
+
+fn chunk(sz: Vec3, jag: f32, seed: u32) -> Geo {
+    let mut g = Geo::new();
+    for (axis, sign) in [(0usize, 1.0f32), (0, -1.0), (1, 1.0), (1, -1.0), (2, 1.0), (2, -1.0)] {
+        let face = plane(1.0, 1.0, 2, 2);
+        let q = match (axis, sign > 0.0) {
+            (1, true) => Quat::IDENTITY,
+            (1, false) => Quat::from_rotation_x(std::f32::consts::PI),
+            (0, true) => Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
+            (0, false) => Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            (_, true) => Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            (_, false) => Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        };
+        let mut off = Vec3::ZERO;
+        off[axis] = 0.5 * sign;
+        g.append(&face.xf(Xf::atv(off).rq(q)));
+    }
+    let g = g.map(|p| {
+        let a = p.abs();
+        let edge = (a.x > 0.49) as i32 + (a.y > 0.49) as i32 + (a.z > 0.49) as i32;
+        if edge >= 2 {
+            p * 0.9
+        } else {
+            p
+        }
+    });
+    g.jag(jag, 2.2, seed).map(move |p| p * sz)
 }
 
 pub fn grass(cx: &mut Ctx) -> Prefab {
@@ -345,25 +385,34 @@ pub fn flowers(cx: &mut Ctx) -> Prefab {
     let mut m = cx.model();
     let r = &mut cx.rng;
     let n = 3 + r.int(3);
+    let lobes = 5.0;
     let petal: Vec<Vec2> = (0..15)
         .map(|i| {
             let t = i as f32 / 15.0 * std::f32::consts::TAU;
-            let rr = 0.075 * (0.62 + 0.38 * (2.5 * t).cos().abs());
+            let rr = 0.1 * (0.45 + 0.55 * (lobes * 0.5 * t).cos().abs().powf(0.7));
             Vec2::new(t.cos() * rr, t.sin() * rr)
         })
         .collect();
+    let head = extrude(&petal, 0.018).xf(Xf::id().rx(-90.0)).map(|p| {
+        let d = Vec2::new(p.x, p.z).length();
+        p + Vec3::Y * (d * d * 7.0)
+    });
     let base = *r.pick(pal::FLOWERS);
     for i in 0..n {
         let a = r.range(0.0, std::f32::consts::TAU);
-        let d = if i == 0 { 0.0 } else { r.range(0.1, 0.26) };
+        let d = if i == 0 { 0.0 } else { r.range(0.12, 0.3) };
         let (x, z) = (a.cos() * d, a.sin() * d);
-        let h = r.range(0.2, 0.38);
-        m.add(cylinder(0.014, h, 4), Xf::at(x, 0.0, z), Look::flat(c(pal::GRASS_DARK)).no_occ());
+        let hgt = r.range(0.22, 0.42);
+        let lean = r.sym(10.0);
+        m.add(cylinder(0.016, hgt, 4), Xf::at(x, 0.0, z).rz(lean), Look::flat(c(pal::GRASS_DARK)).no_occ());
+        let top = v3(x - (lean.to_radians()).sin() * hgt, hgt, z);
         let pc = user.unwrap_or_else(|| c(if r.chance(0.6) { base } else { *r.pick(pal::FLOWERS) }));
-        let tilt = r.sym(18.0);
-        m.add(extrude(&petal, 0.022), Xf::at(x, h, z).ry(r.range(0.0, 360.0)).rx(-90.0 + tilt), Look::flat(vary(pc, r, 4.0, 0.05)).rough(0.7).no_occ());
+        let tilt = r.sym(22.0);
+        m.add(head.clone(), Xf::atv(top).ry(r.range(0.0, 360.0)).rx(tilt), Look::flat(vary(pc, r, 4.0, 0.05)).rough(0.7).no_occ());
         let center = if pc.x > 0.6 && pc.y > 0.5 && pc.z < 0.2 { c(0x9a5a2a) } else { c(pal::YELLOW) };
-        m.add(ico(0.03, 0), Xf::at(x, h + 0.02, z).s(1.0, 0.6, 1.0), Look::flat(center).no_occ());
+        m.add(ico(0.035, 0), Xf::atv(top + Vec3::Y * 0.02).rx(tilt).s(1.0, 0.7, 1.0), Look::flat(center).no_occ());
+        let la = r.range(0.0, 360.0);
+        m.add(leaf(&[v3(0.0, 0.0, 0.0), v3(0.07, 0.03, 0.0), v3(0.13, 0.08, 0.0)], &[0.0, 0.05, 0.0], Vec3::Y, 0.01), Xf::at(x, hgt * 0.35, z).ry(la), Look::flat(c(pal::GRASS)).no_occ());
     }
     for _ in 0..4 {
         let a = r.range(0.0, std::f32::consts::TAU);
@@ -375,18 +424,21 @@ pub fn flowers(cx: &mut Ctx) -> Prefab {
 }
 
 pub fn mushroom(cx: &mut Ctx) -> Prefab {
-    let capc = cx.col("color", 0xe04a3f);
+    let user = cx.col_opt("color");
     let size = cx.size();
+    let kind = cx.variant(4);
     let mut m = cx.model();
     let r = &mut cx.rng;
-    let two = r.chance(0.5);
+    let capc = user.unwrap_or_else(|| c([0xe04a3f, 0xe04a3f, 0xb7773f, 0x8a63d2][kind]));
+    let spots = if kind != 2 { 6 } else { 0 };
+    let two = kind % 2 == 1 || r.chance(0.3);
     let one = |m: &mut Model, r: &mut Rng, at: Vec3, k: f32, yaw: f32| {
-        m.add(lathe(&[(0.11, 0.0), (0.13, 0.04), (0.1, 0.2), (0.085, 0.36)], 8, true, false), Xf::atv(at).su(k).ry(yaw), Look::flat(c(pal::CREAM)));
+        m.add(lathe(&[(0.11, 0.0), (0.13, 0.04), (0.1, 0.2), (0.085, 0.36)], 8, true, false), Xf::atv(at).su(k).ry(yaw), Look::flat(c(pal::CREAM)).no_ao());
         let cap = lathe(&[(0.07, 0.33), (0.36, 0.33), (0.385, 0.38), (0.33, 0.48), (0.2, 0.565), (0.0, 0.6)], 10, true, false).xf(Xf::atv(at).su(k).ry(yaw));
         let (under, top) = cap.split(|_, n| n.y < -0.5);
         m.add_geo(&top, Look::flat(capc).rough(0.5));
         m.add_geo(&under, Look::flat(c(0xf1dfc0)));
-        for i in 0..6 {
+        for i in 0..spots {
             let a = (yaw + i as f32 * 60.0 + r.sym(15.0)).to_radians();
             let (rr, y, ang) = if i % 2 == 0 { (0.3, 0.46, 50.0f32) } else { (0.16, 0.57, 25.0) };
             let p = at + v3(a.cos() * rr, y, a.sin() * rr) * k;

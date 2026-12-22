@@ -439,6 +439,8 @@ impl Sim for MockSim {
             input_map: None,
             entities: ents,
             events: self.events.clone(),
+            frozen: false,
+            race: None,
         }
     }
 

@@ -65,7 +65,8 @@ fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> Vec<u8> 
     fr.env.fog_density = 0.0;
     fr.env.shadow_distance = (dist + rad) * 2.0;
     fr.camera = Camera { eye: eye.to_array(), target: c.to_array(), up: [0.0, 1.0, 0.0], fov_y: fov, near: (dist - rad * 2.0).max(0.05), far: dist + gsize, ortho_height: 0.0 };
-    fr.instances.push(Instance { mesh: 0, model: Mat4::from_translation(Vec3::new(0.0, lo.y.min(0.0) - 0.001, 0.0)).to_cols_array_2d(), tint: [1.0; 4], emissive: 0.0, flags: playset_scene::flags::RECEIVE_SHADOW });
+    let floor = if p.flags & playset_scene::flags::WATER != 0 { -0.8 } else { lo.y.min(0.0) - 0.001 };
+    fr.instances.push(Instance { mesh: 0, model: Mat4::from_translation(Vec3::new(0.0, floor, 0.0)).to_cols_array_2d(), tint: [1.0; 4], emissive: 0.0, flags: playset_scene::flags::RECEIVE_SHADOW });
     for (i, (part, m)) in p.parts.iter().zip(poses.iter()).enumerate() {
         let id = 1000 + i as u32;
         r.upload_mesh(id, &part.mesh);
@@ -77,6 +78,25 @@ fn render(r: &mut Renderer, p: &Prefab, poses: &[Mat4], shot: &Shot) -> Vec<u8> 
         r.remove_mesh(1000 + i as u32);
     }
     img
+}
+
+fn demo_params(name: &str, params: &Params) -> Option<Params> {
+    if name != "composite" || !params.is_empty() {
+        return None;
+    }
+    let v = serde_json::json!({"parts": [
+        {"shape": "sphere", "radius": 0.6, "at": [0, 0.6, 0], "color": "white"},
+        {"shape": "sphere", "radius": 0.42, "at": [0, 1.45, 0], "color": "white"},
+        {"shape": "sphere", "radius": 0.3, "at": [0, 2.05, 0], "color": "white"},
+        {"shape": "cone", "radius": 0.06, "height": 0.3, "at": [0, 2.05, 0.38], "rot": [90, 0, 0], "color": "orange"},
+        {"shape": "sphere", "radius": 0.045, "at": [0.11, 2.15, 0.26], "color": "black", "mirror": "x"},
+        {"shape": "sphere", "radius": 0.04, "at": [0, 1.5, 0.4], "color": "black", "repeat": 3, "step": [0, -0.17, 0.02]},
+        {"shape": "cylinder", "radius": 0.22, "height": 0.32, "at": [0, 2.46, 0], "color": "#333"},
+        {"shape": "cylinder", "radius": 0.34, "height": 0.04, "at": [0, 2.31, 0], "color": "#333"},
+        {"shape": "torus", "radius": 0.3, "thickness": 0.07, "at": [0, 1.8, 0], "color": "red"},
+        {"shape": "capsule", "radius": 0.03, "height": 0.8, "at": [0.62, 1.6, 0], "rot": [0, 0, -55], "color": "brown", "mirror": "x"}
+    ]});
+    Some(v.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect())
 }
 
 fn poses_for(rig: Rig) -> Vec<(&'static str, AnimState)> {
@@ -161,7 +181,8 @@ fn main() {
         match mode.as_str() {
             "prefabs" => {
                 let t0 = std::time::Instant::now();
-                let p = prefab(info.name, &params).unwrap();
+                let demo = demo_params(info.name, &params);
+                let p = prefab(info.name, demo.as_ref().unwrap_or(&params)).unwrap();
                 let ms = t0.elapsed().as_secs_f64() * 1000.0;
                 let poses = p.pose(&AnimState { time: 0.3, grounded: true, ..Default::default() });
                 let img = render(&mut r, &p, &poses, &shot);
