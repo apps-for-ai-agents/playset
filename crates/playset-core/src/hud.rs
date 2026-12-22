@@ -136,14 +136,17 @@ impl Core {
     }
 
     fn controls_hint(&self) -> &'static str {
-        let ctrl = self.player_id().and_then(|p| self.store.get(p)).and_then(|e| e.ctrl);
+        let player = self.player_id().and_then(|p| self.store.get(p));
+        let ctrl = player.and_then(|e| e.ctrl);
+        let armed = player.is_some_and(|e| e.weapon.is_some());
         match ctrl {
             Some(CtrlKind::Platformer) => "WASD move   Space jump",
             Some(CtrlKind::Marble) => "WASD roll   Space jump",
             Some(CtrlKind::Kart) => "W/S gas and brake   A/D steer   Shift drift",
             Some(CtrlKind::TwinStick) => "WASD move   Mouse aim   Click fire   Shift dash",
+            Some(CtrlKind::TopDown) if armed => "WASD move   Space swing   E action",
             Some(CtrlKind::TopDown) => "WASD move   E action",
-            Some(CtrlKind::Flyer) => "WASD steer   Space boost",
+            Some(CtrlKind::Flyer) => "W/S climb and dive   A/D steer   Space boost   Shift slow",
             None => "Space to start",
         }
     }

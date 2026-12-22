@@ -294,6 +294,36 @@ back from the lagging eye each frame and drifted by up to 33 degrees while a twi
 strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
 controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
 
+**Melee.** `weapon` on a spawn gives an entity a `Weapon` (core `melee.rs`); a `topdown` player
+swings on Space or click (topdown has no jump, so Space was free; E stays the script action key),
+and any armed entity swings from `e.swing()`. A swing lasts 0.3 s and sets `e.action` 0 to 1,
+which drives the biped `arm_r` slash in the rig. At 55 percent it strikes once: every entity with
+health on the other side (player against the rest), within `reach` plus its own footprint
+radius and inside the arc (120 degrees, or anything already overlapping), takes `damage`, a hit
+puff and the usual damage flash and sound; a hit adds a 0.06 s hit-stop. Knockback goes through
+physics for bodies and through a decaying `knock` velocity for AI movers, which stops at static
+walls. Between 30 and 70 percent a trail of soft particles sweeps the arc from the right side to
+the left at chest height, so the swing reads from the topdown camera where the blade itself is
+hidden behind the body. Defaults: sword 1 damage, 1.6 m, 0.38 s; axe, club and hammer 2 damage
+and heavier knockback; spear and staff 2.2 m; dagger 1.2 m and 0.22 s.
+
+**Biped slash.** The rig's `arm_r` used to pitch about X for `action`. The knight holds its
+blade sideways, so that motion spun the blade about its own length and was invisible from above.
+The slash now keys (pitch, yaw, roll) through a wind-up out to the right (-20, -40, -30) at 0.3,
+across the front (-55, 40, -10) at 0.5 and a follow-through to the left (-30, 110, 0) at 0.68,
+then back to rest. A sideways blade (knight) and a forward blade (skeleton) both sweep about 150
+degrees horizontally with it.
+
+**Chasers touch.** A chaser used to stop at the sum of both entities' largest horizontal half
+extents. A skeleton's sword arm made that 1.4 m, so skeletons stopped 0.7 m short of a knight and
+never hurt it. It now uses each box's extent along the line between them, so chasers reach
+contact and the touch rule applies damage. `tests/melee.rs` checks both.
+
+**Flyer starter.** `starters/flyer.js` is a ring run over the island terrain: nine gold rings and
+a lime finish ring 40 m apart along a gentle sine course, a chime that rises in pitch per ring, a
+50 s countdown. `tests/flyer.rs` flies it with a simple autopilot and needs all nine rings and
+the win, with and without boost (29.5 s and 28.1 s).
+
 **Default look.** With no `sky`, worlds use `golden`: sun 16 degrees up, front-right of +Z, warm
 key, cool hemisphere fill. `day`, `overcast` and `dawn` are retuned in core (clear blue zenith,
 cream horizon, warm sun); other names fall back to the scene presets. `ground: false` sets the
@@ -583,7 +613,7 @@ rig falls back to `time * speed`. `AnimParams` per prefab hold `stride`, `wheel_
 
 | rig | parts it drives | motion |
 |---|---|---|
-| Biped | body, head, leg_l, leg_r, arm_l, arm_r, cape, tail, wing_l, wing_r | idle breathing and look-around; walk and run blended by speed with stride phase from distance, body bob, lean and twist; jump tuck and fall flail from vertical_speed; `action` swings arm_r (attack) |
+| Biped | body, head, leg_l, leg_r, arm_l, arm_r, cape, tail, wing_l, wing_r | idle breathing and look-around; walk and run blended by speed with stride phase from distance, body bob, lean and twist; jump tuck and fall flail from vertical_speed; `action` swings arm_r in a slash: wind-up to the right, across the front, follow-through to the left (attack) |
 | Quadruped | body, head, neck, tail, leg_fl, leg_fr, leg_bl, leg_br | diagonal gait from distance, head bob, idle grazing, tail wag |
 | Vehicle | body, wheel_fl, wheel_fr, wheel_bl, wheel_br, driver, turret, gun, prop | wheels spin by distance over wheel radius, front wheels steer with `turn` (±24°), body bob, squat on landing, pitch on acceleration, roll into turns, driver leans, turret yaws with turn, prop spins |
 | Flyer | body, wing_l, wing_r, arm_l, arm_r, prop | wing flap, hover bob, tilt into motion |

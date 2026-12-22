@@ -167,10 +167,39 @@ pub struct Entity {
     pub turn: f32,
     pub home: Vec3,
     pub projectile: Option<Projectile>,
+    pub weapon: Option<Weapon>,
+    pub knock: Vec3,
     pub pickup_value: f32,
     pub taken: bool,
     pub driven: bool,
     pub dead: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Weapon {
+    pub kind: String,
+    pub damage: f32,
+    pub reach: f32,
+    pub arc: f32,
+    pub cooldown: f32,
+    pub knock: f32,
+    pub swing: Option<f32>,
+    pub struck: bool,
+    pub cool: f32,
+}
+
+impl Weapon {
+    pub const KINDS: &'static [&'static str] = &["sword", "axe", "club", "hammer", "spear", "dagger", "staff"];
+
+    pub fn new(kind: &str) -> Weapon {
+        let (damage, reach, cooldown, knock) = match kind {
+            "axe" | "hammer" | "club" => (2.0, 1.6, 0.6, 9.0),
+            "spear" | "staff" => (1.0, 2.2, 0.5, 6.0),
+            "dagger" => (1.0, 1.2, 0.22, 4.0),
+            _ => (1.0, 1.6, 0.38, 7.0),
+        };
+        Weapon { kind: kind.to_string(), damage, reach, arc: 120.0, cooldown, knock, swing: None, struck: false, cool: 0.0 }
+    }
 }
 
 impl Entity {
@@ -226,6 +255,8 @@ impl Entity {
             turn: 0.0,
             home: pos,
             projectile: None,
+            weapon: None,
+            knock: Vec3::ZERO,
             pickup_value: 1.0,
             taken: false,
             driven: false,
@@ -331,5 +362,32 @@ impl Store {
     }
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Entity> {
         self.slots.iter_mut().filter_map(|s| s.ent.as_mut())
+    }
+}
+
+pub fn parse_weapon(v: &crate::val::Val) -> Result<Option<Weapon>, String> {
+    use crate::val::{Opts, Val};
+    let bad = |kind: &str| format!("g.spawn: unknown weapon \"{kind}\". Weapons: {}.", Weapon::KINDS.join(", "));
+    match v {
+        Val::Nil | Val::Bool(false) => Ok(None),
+        Val::Bool(true) => Ok(Some(Weapon::new("sword"))),
+        Val::Str(s) if Weapon::KINDS.contains(&s.as_str()) => Ok(Some(Weapon::new(s))),
+        Val::Str(s) => Err(bad(s)),
+        Val::Map(_) => {
+            let mut o = Opts::new(v, "g.spawn weapon")?;
+            let kind = o.str(&["type", "kind"])?.unwrap_or("sword").to_string();
+            if !Weapon::KINDS.contains(&kind.as_str()) {
+                return Err(bad(&kind));
+            }
+            let mut w = Weapon::new(&kind);
+            w.damage = o.num_or(&["damage"], w.damage)?;
+            w.reach = o.num_or(&["reach", "range"], w.reach)?.max(0.3);
+            w.arc = o.num_or(&["arc"], w.arc)?.clamp(10.0, 360.0);
+            w.cooldown = o.num_or(&["cooldown", "rate"], w.cooldown)?.max(0.1);
+            w.knock = o.num_or(&["knockback", "knock"], w.knock)?.max(0.0);
+            o.finish(&["type", "damage", "reach", "arc", "cooldown", "knockback"])?;
+            Ok(Some(w))
+        }
+        other => Err(format!("g.spawn: 'weapon' must be a name like \"sword\" or {{ type, damage, reach, cooldown, knockback }}, got {}.", other.describe())),
     }
 }

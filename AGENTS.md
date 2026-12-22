@@ -103,6 +103,7 @@ defence and sports sets. Characters and vehicles animate by themselves (walk, wh
 | `control` | a controller, see Controllers; `speed`, `jump` shortcuts |
 | `ai` | a behaviour, see AI |
 | `health` | hit points (player 3, AI enemies 1 by default) |
+| `weapon` | `"sword"` (or `axe`, `club`, `hammer`, `spear`, `dagger`, `staff`; or `{ type, damage, reach, arc, cooldown, knockback }`): on a `topdown` player Space or click swings, hitting everything with health in a 120° arc within 1.6 m for 1 damage with knockback; `e.swing()` swings from script |
 | `value` | score for a pickup (default 1) |
 | `spin`, `bob` | degrees per second about Y; bob height. On `body: "kinematic"` they move the collider too (spinning bars push the player) |
 | `light` | `true` or `{ color, intensity, range }` |
@@ -185,8 +186,8 @@ g.spawn("spaceship", { control: "flyer", tag: "player" })
 | `kart` | W/S or fire throttle and brake, A/D steer, Shift drift then release for boost | `topSpeed` 24, `accel` 16, `turn` 2.4, `drift` |
 | `marble` | WASD roll, Space jump; holding against the roll brakes hard, speed is held near `maxSpeed` even downhill | `torque` 14, `maxSpeed` 14, `jump` 1.4 |
 | `twinstick` | WASD move, mouse aim, click fire, Shift dash | `speed` 7.5, `dash` 16 |
-| `topdown` | WASD move, E action | `speed` 6.5 |
-| `flyer` | W/S pitch, A/D turn, Space climb | `speed` 14, `turn` 1.8 |
+| `topdown` | WASD move, E action, Space swing with a `weapon` | `speed` 6.5 |
+| `flyer` | W/S climb and dive, A/D steer, Space boost, Shift slow | `speed` 14, `turn` 1.8 |
 
 The camera picks a matching rig. `e.grounded`, `e.speed`, `e.state` read the controller.
 

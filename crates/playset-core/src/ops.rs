@@ -52,6 +52,7 @@ ops! {
     "heal" => op_heal,
     "kill" => op_kill,
     "squash" => op_squash,
+    "swing" => op_swing,
     "flash_entity" => op_flash_entity,
     "set_ai" => op_set_ai,
     "ray" => op_ray,
@@ -762,6 +763,14 @@ fn op_kill(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     let id = ent(c, a, 0, "e.kill")?;
     c.die(id);
     Ok(Val::Nil)
+}
+
+fn op_swing(c: &mut Core, a: &[Val]) -> Result<Val, String> {
+    let id = ent(c, a, 0, "e.swing")?;
+    if c.store.get(id).is_some_and(|e| e.weapon.is_none()) {
+        return Err("e.swing: this entity has no weapon; spawn it with weapon: \"sword\".".into());
+    }
+    Ok(Val::Bool(c.start_swing(id)))
 }
 
 fn op_squash(c: &mut Core, a: &[Val]) -> Result<Val, String> {

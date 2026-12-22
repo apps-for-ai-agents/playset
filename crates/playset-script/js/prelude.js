@@ -245,6 +245,7 @@
     heal(n) { call(OP.heal, this.id, n === undefined ? 1 : +n); return this; }
     kill() { call(OP.kill, this.id); return this; }
     squash(n) { call(OP.squash, this.id, n === undefined ? 0.3 : +n); return this; }
+    swing() { return call(OP.swing, this.id); }
     flash(color, secs) { call(OP.flash_entity, this.id, N(color === undefined ? "white" : color), secs === undefined ? 0.18 : +secs); return this; }
     attach(parent, offset) { call(OP.attach, this.id, parent ? parent.id : null, offset ? V(offset) : [0, 0, 0]); return this; }
     detach() { call(OP.attach, this.id, null); return this; }
