@@ -1,4 +1,5 @@
 use crate::bots::BotKind;
+use crate::media::{patch_median, Image};
 use crate::report::{Finding, Report};
 use crate::run::{run_one, Outcome, RunSpec};
 use crate::sim::{Body, LoadOpts, Loader, Obs};
@@ -357,6 +358,19 @@ pub fn check_verdict(r: &Report) -> String {
     } else {
         format!("NOT ok: {}, {}; fix the errors first", n(r.errors(), "error"), n(r.warnings(), "warning"))
     }
+}
+
+pub const PLAYFIELD_DARK_LUMA: f32 = 0.07;
+
+pub fn playfield_finding(img: &Image, points: &[(f32, f32)], time: f32) -> Option<Finding> {
+    let luma = patch_median(img, points)?;
+    if luma >= PLAYFIELD_DARK_LUMA {
+        return None;
+    }
+    Some(
+        Finding::warning("playfield_dark", format!("the ground around the player is nearly black at {time:.1} s: median brightness {luma:.2}, below {PLAYFIELD_DARK_LUMA:.2}"))
+            .fix("use a lighter floor or ground colour, raise g.world({ ambient }) or add g.light(...) near the player"),
+    )
 }
 
 pub fn spawn_checks(obs: &Obs, world: &World, ground: &dyn Fn(f32, f32, f32) -> Option<f32>, inside: &dyn Fn(Vec3, Vec3) -> Vec<u32>) -> Vec<Finding> {

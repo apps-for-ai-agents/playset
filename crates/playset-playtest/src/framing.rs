@@ -180,8 +180,12 @@ pub struct Retune {
     pub measured: bool,
 }
 
+fn rig_offset(cam: &Camera) -> Vec3 {
+    (Vec3::from(cam.eye) - Vec3::from(cam.target)) / playset_core::camera::arm_scale(cam.fov_y.to_degrees())
+}
+
 pub fn retune(loader: &dyn Loader, call: &CamCall, cam: &Camera, now: f32, goal: f32, enemy_now: Option<f32>) -> Retune {
-    let off = Vec3::from(cam.eye) - Vec3::from(cam.target);
+    let off = rig_offset(cam);
     let h0 = call.height.unwrap_or(off.y).max(0.1);
     let d0 = call.distance.unwrap_or_else(|| Vec3::new(off.x, 0.0, off.z).length());
     let mut k = goal_scale(now, goal);
@@ -327,7 +331,7 @@ pub fn findings(loader: &dyn Loader, genre: Genre, m: &Measured) -> Vec<Finding>
                     let r = retune(loader, cl, c, pf, goal, m.enemies);
                     let then = if r.measured { "measured with that camera" } else { "estimated" };
                     let enemy = r.enemy.map(|e| format!(", {them} about {}", one_in(e))).unwrap_or_default();
-                    let was = format!("height {}, distance {}", num(cl.height.unwrap_or(Vec3::from(c.eye).y - Vec3::from(c.target).y)), num(cl.distance.unwrap_or_else(|| { let o = Vec3::from(c.eye) - Vec3::from(c.target); Vec3::new(o.x, 0.0, o.z).length() })));
+                    let was = format!("height {}, distance {}", num(cl.height.unwrap_or(rig_offset(c).y)), num(cl.distance.unwrap_or_else(|| { let o = rig_offset(c); Vec3::new(o.x, 0.0, o.z).length() })));
                     format!(
                         "line {}: {}  (now {was}; {then}: {who} {:.0} px, {} of the view{enemy})",
                         cl.line,
@@ -345,7 +349,7 @@ pub fn findings(loader: &dyn Loader, genre: Genre, m: &Measured) -> Vec<Finding>
                 ),
                 _ if c.ortho_height > 0.0 => format!("make the orthographic view height {} instead of {} to make {who} {} of the view", num(c.ortho_height * ratio), num(c.ortho_height), one_in(goal)),
                 _ => {
-                    let o = Vec3::from(c.eye) - Vec3::from(c.target);
+                    let o = rig_offset(c);
                     let (h, d) = (round_to(o.y * ratio), round_to(Vec3::new(o.x, 0.0, o.z).length() * ratio));
                     format!("add g.camera.{}(player, {{ height: {}, distance: {} }}) (estimated: {who} about {} of the view)", rig_for(genre), num(h), num(d), one_in(goal))
                 }

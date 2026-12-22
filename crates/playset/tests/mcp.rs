@@ -100,14 +100,15 @@ fn full_session() {
 
     let made = s.tool("new_game", json!({"path": game_s, "genre": "platformer"}));
     assert_eq!(made["isError"], false, "{}", text_of(&made));
+    assert!(made.get("structuredContent").is_none() && text_of(&made).contains("g.spawn"), "{made}");
     assert!(game.exists());
     let again = s.tool("new_game", json!({"path": game_s, "genre": "platformer"}));
     assert_eq!(again["isError"], true);
 
     let pt = s.tool("playtest", json!({"path": game_s, "runs": 3, "seconds": 60}));
     assert_eq!(pt["isError"], false, "{}", text_of(&pt));
-    let report = &pt["structuredContent"];
-    assert_eq!(report["beatable"], true, "{}", text_of(&pt));
+    assert!(pt.get("structuredContent").is_none(), "{pt}");
+    assert!(text_of(&pt).lines().next().unwrap_or("").contains(": beatable"), "{}", text_of(&pt));
     assert!(text_of(&pt).contains("wins"), "{}", text_of(&pt));
 
     let steps = s.tool("run_steps", json!({"path": game_s, "inputs": "W90 WJ20 W60"}));
@@ -166,6 +167,7 @@ fn file_tools() {
     assert_eq!(w["isError"], false, "{}", text_of(&w));
     assert_eq!(std::fs::read_to_string(dir.join("games/hop.js")).unwrap().lines().count(), 2);
     let r = s.tool("read_file", json!({"path": "games/hop.js"}));
+    assert!(r.get("structuredContent").is_none(), "{r}");
     assert!(text_of(&r).contains("    2\tg.title(\"Hop\")"), "{}", text_of(&r));
     let e = s.tool("edit_file", json!({"path": "games/hop.js", "old_text": "sky: \"day\"", "new_text": "sky: \"sunset\""}));
     assert_eq!(e["isError"], false, "{}", text_of(&e));

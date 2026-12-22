@@ -962,8 +962,9 @@ pub fn handle(msg: &Value) -> Option<Value> {
             } else {
                 match call_safe(name, &args) {
                     Ok((content, structured)) => {
+                        let has_image = content.iter().any(|c| c["type"] == "image");
                         let mut r = json!({"content": content, "isError": false});
-                        if let Some(s) = structured {
+                        if let Some(s) = structured.filter(|_| has_image) {
                             r["structuredContent"] = s;
                         }
                         Ok(r)

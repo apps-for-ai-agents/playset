@@ -43,6 +43,7 @@ A game is one JavaScript file. The agent writes it, and Playset tells it the tru
 | `screenshot` | The rendered frame, from the game camera or other angles |
 | `clip` | A GIF or MP4 of a bot playing, plus a contact sheet the agent can look at |
 | `export_web` | One self-contained HTML file: WebGPU with a WebGL2 fallback, sound, keyboard, gamepad and touch |
+| `read_file`, `write_file`, `edit_file` | For clients without file tools: the game folder and nothing outside it |
 
 The novice bot plays like a first-time human: a quarter second to react, a wobbly hand, and only
 what the camera shows. When a first-timer can't make a bend, the report says where, how fast, and
@@ -59,8 +60,10 @@ fix: widen this bend or add a rail on its outside, or flatten the drop before it
 <!-- gallery table -->
 
 Each game folder in [`gallery/`](gallery) holds the game, the exact prompt, the time, the number
-of agent turns, the cost, and the full transcript of the Claude Code session. The runs used only
-the Playset MCP server and file tools, from a clean folder with no user settings.
+of agent turns, the cost, and the full transcript of the Claude Code session. Every run started
+in an empty folder with no user settings, and the only MCP server was Playset's. The fox, marble
+and siege runs had no other tools at all: no shell, no file tools, no CLAUDE.md, memory or skills.
+The others also had Claude Code's file tools.
 
 ## Numbers
 
