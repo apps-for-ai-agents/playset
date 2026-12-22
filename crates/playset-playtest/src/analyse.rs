@@ -191,7 +191,7 @@ fn race_why(world: &World, runs: &[&RunResult]) -> (Vec<String>, Option<String>,
         }
     }
     if fix.is_none() && code == Some("rivals_unbeatable") {
-        fix = Some("slower rivals: g.race({ skill: [0.75, 0.9] }) (default 0.84-0.95 of top speed), or let a podium place win: g.race({ win: 3 })".into());
+        fix = Some("slower rivals: g.race({ skill: [0.68, 0.82] }) (default 0.76-0.9 of top speed), or let a podium place win: g.race({ win: 3 })".into());
     }
     (why, fix, code)
 }
@@ -589,7 +589,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
                 out.push(f);
             } else if nrate < 0.2 {
                 let fix = if world.race_laps.is_some() {
-                    "slower rivals for everyone: g.race({ skill: [0.75, 0.9] }) (default 0.84-0.95 of top speed), or let a podium place win: g.race({ win: 3 })".to_string()
+                    "slower rivals for everyone: g.race({ skill: [0.68, 0.82] }) (default 0.76-0.9 of top speed), or let a podium place win: g.race({ win: 3 })".to_string()
                 } else {
                     "aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values".to_string()
                 };
@@ -754,7 +754,7 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
                 })
                     .at(worst.quiet.at)
                     .fix(if world.race_laps.is_some() {
-                        "keep the pack closer: narrow the rivals' skill range toward the player's pace with g.race({ skill: [lo, hi] }) (default 0.84-0.95 of top speed), or race fewer laps"
+                        "keep the pack closer: narrow the rivals' skill range toward the player's pace with g.race({ skill: [lo, hi] }) (default 0.76-0.9 of top speed), or race fewer laps"
                     } else {
                         "put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch"
                     }),

@@ -77,6 +77,14 @@ pub fn shoot(path: &str, o: &ShotOpts) -> Result<Shot, String> {
         st.state.name(),
         st.score
     );
+    let mut obs = playset_playtest::sim::Sim::observe(&d.sim);
+    obs.camera = Some(base.clone());
+    if let Some(fr) = playset_playtest::framing::measure(&obs, Some(&d.sim)) {
+        let line = playset_playtest::framing::summary(&fr, h);
+        if !line.is_empty() {
+            summary.push_str(&format!("; game camera: {line}"));
+        }
+    }
     if let Some(e) = &d.error {
         summary.push_str(&format!("\nscript error during the run: {e}"));
     }

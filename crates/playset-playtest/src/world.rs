@@ -206,9 +206,19 @@ pub struct Tile {
     pub slope: f32,
     pub up: glam::Vec2,
     pub ent: u32,
+    pub width: f32,
 }
 
 pub const WALKABLE_NY: f32 = 0.57;
+
+pub fn min_support(genre: Genre, half: Vec3) -> f32 {
+    let w = 2.0 * half.x.min(half.z);
+    if genre == Genre::Marble {
+        w * 0.9
+    } else {
+        (w * 0.5).max(0.25)
+    }
+}
 
 pub fn sample_static(sim: &dyn Sim, lo: Vec3, hi: Vec3, id: u32) -> Option<(bool, Vec<Tile>, bool)> {
     let ext = Vec3::new(hi.x - lo.x, 0.0, hi.z - lo.z);
@@ -251,7 +261,19 @@ pub fn sample_static(sim: &dyn Sim, lo: Vec3, hi: Vec3, id: u32) -> Option<(bool
             let c = glam::Vec2::new(lo.x + (i as f32 + 0.5) * sx, lo.z + (j as f32 + 0.5) * sz);
             let half = glam::Vec2::new(sx * 0.5, sz * 0.5);
             let up = glam::Vec2::new(-h.1.x, -h.1.z).normalize_or_zero();
-            tiles.push(Tile { lo: c - half, hi: c + half, top: h.0.y, slope, up, ent: id });
+            let run = |di: isize, dj: isize| -> f32 {
+                let mut n = 1;
+                for sgn in [-1isize, 1] {
+                    let mut k = 1;
+                    while at(i + di * k * sgn, j + dj * k * sgn).is_some() {
+                        n += 1;
+                        k += 1;
+                    }
+                }
+                n as f32
+            };
+            let width = (run(1, 0) * sx).min(run(0, 1) * sz);
+            tiles.push(Tile { lo: c - half, hi: c + half, top: h.0.y, slope, up, ent: id, width });
         }
     }
     Some((false, tiles, false))
@@ -342,7 +364,10 @@ impl World {
         }
         let floor_y = flat.iter().map(|s| s.1.y).chain(tiles.iter().map(|t| t.top)).fold(f32::MAX, f32::min);
         let floor_y = if floor_y == f32::MAX { 0.0 } else { floor_y };
-        let nav = Nav::build(&flat, &tiles, &round, caps.as_ref(), player_half);
+        let support = min_support(genre, player_half);
+        let walk_flat: Vec<(Vec3, Vec3, u32)> = flat.iter().copied().filter(|s| (s.1.x - s.0.x).min(s.1.z - s.0.z) >= support).collect();
+        let walk_tiles: Vec<Tile> = tiles.iter().cloned().filter(|t| t.width >= support).collect();
+        let nav = Nav::build(&walk_flat, &walk_tiles, &round, caps.as_ref(), player_half);
         let mut solids = flat.clone();
         solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
         let grid = Grid::build(&solids, (lo, hi), player_half, floor_y);

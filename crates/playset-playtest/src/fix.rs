@@ -44,11 +44,11 @@ pub fn sweep_race(loader: &dyn Loader, _world: &World, bot: BotKind, harder: boo
         &[("skill: [0.9, 0.98]", "{ skill: [0.9, 0.98] }"), ("skill: [0.95, 1]", "{ skill: [0.95, 1] }")]
     } else {
         &[
-            ("skill: [0.8, 0.92]", "{ skill: [0.8, 0.92] }"),
-            ("skill: [0.75, 0.9]", "{ skill: [0.75, 0.9] }"),
             ("skill: [0.7, 0.85]", "{ skill: [0.7, 0.85] }"),
+            ("skill: [0.65, 0.8]", "{ skill: [0.65, 0.8] }"),
+            ("skill: [0.6, 0.75]", "{ skill: [0.6, 0.75] }"),
             ("grid: 0", "{ grid: 0 }"),
-            ("grid: 0, skill: [0.75, 0.9]", "{ grid: 0, skill: [0.75, 0.9] }"),
+            ("grid: 0, skill: [0.7, 0.85]", "{ grid: 0, skill: [0.7, 0.85] }"),
             ("win: 3", "{ win: 3 }"),
         ]
     };

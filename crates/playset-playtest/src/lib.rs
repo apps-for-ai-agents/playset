@@ -2,6 +2,7 @@ pub mod analyse;
 pub mod bots;
 pub mod check;
 pub mod fix;
+pub mod framing;
 pub mod media;
 pub mod nav;
 pub mod report;
@@ -138,6 +139,16 @@ pub fn playtest(loader: &dyn Loader, cfg: &Config) -> Report {
     let mut sweeps = Vec::new();
     if cfg.fixes && world.has_player {
         apply_fixes(loader, world, cfg, main, &runs, &mut findings, &mut sweeps, &skills);
+    }
+    if world.has_player && world.race_laps.is_none() {
+        let mine: Vec<&run::RunResult> = runs.iter().filter(|r| r.spec.bot == main).collect();
+        let fp: Vec<f32> = mine.iter().flat_map(|r| r.frame_player.iter().copied()).collect();
+        let fe: Vec<f32> = mine.iter().flat_map(|r| r.frame_enemy.iter().copied()).collect();
+        let cam = mine.iter().find_map(|r| r.frame_cam.clone());
+        let pn = mine.iter().find_map(|r| r.frame_names.0.clone());
+        let en = mine.iter().find_map(|r| r.frame_names.1.clone());
+        let m = framing::Measured { player: framing::median(&fp), enemies: framing::median(&fe), cam: cam.as_ref(), player_name: pn.as_deref(), enemy_name: en.as_deref(), px: framing::VIEW_PX };
+        findings.extend(framing::findings(loader, world.genre, &m));
     }
     let sim_seconds: f32 = runs.iter().map(|r| r.time).sum::<f32>();
     let wall_ms = t0.elapsed().as_secs_f32() * 1000.0;

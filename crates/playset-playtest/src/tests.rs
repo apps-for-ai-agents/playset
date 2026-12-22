@@ -221,3 +221,34 @@ fn trace_novice() {
     }
     println!("{:?} {} jumps {} gave_up {:?}", r.outcome, r.time, r.jumps, r.gave_up);
 }
+
+#[test]
+fn framing_measures_screen_height() {
+    use crate::framing::{camera_call, frac, rewrite_call};
+    let cam = playset_scene::Camera { eye: [0.0, 0.0, 10.0], target: [0.0, 0.0, 0.0], up: [0.0, 1.0, 0.0], fov_y: 2.0 * (0.5f32).atan(), near: 0.1, far: 100.0, ortho_height: 0.0 };
+    let f = frac(&cam, Vec3::ZERO, Vec3::new(0.1, 0.5, 0.1)).unwrap();
+    assert!((f - 0.1).abs() < 0.01, "{f}");
+    let ortho = playset_scene::Camera { ortho_height: 20.0, ..cam };
+    assert!((frac(&ortho, Vec3::ZERO, Vec3::new(0.1, 1.0, 0.1)).unwrap() - 0.1).abs() < 1e-4);
+    assert!(frac(&cam, Vec3::new(0.0, 0.0, 20.0), Vec3::splat(0.5)).is_none());
+    let src = "g.title(\"x\")\n// g.camera.follow(p)\ng.camera.topdown(player, { height: 22, fov: 50 })\n";
+    let c = camera_call(src).unwrap();
+    assert_eq!((c.line, c.method.as_str(), c.height, c.distance), (3, "topdown", Some(22.0), None));
+    assert_eq!(rewrite_call(&c.text, 13.0, 5.0), "g.camera.topdown(player, { height: 13, distance: 5, fov: 50 })");
+    assert_eq!(rewrite_call("g.camera.follow(hero)", 3.5, 8.0), "g.camera.follow(hero, { height: 3.5, distance: 8 })");
+}
+
+#[test]
+fn every_core_sky_is_known() {
+    for sky in playset_core::SKIES {
+        let src = format!("g.world({{ sky: \"{sky}\" }})\n");
+        assert!(static_check(&src, &Names::engine()).is_empty(), "{sky}");
+    }
+}
+
+#[test]
+fn rails_narrower_than_a_marble_hold_no_route() {
+    use crate::world::{min_support, Genre};
+    assert!(min_support(Genre::Marble, Vec3::splat(0.5)) > 0.3);
+    assert!(min_support(Genre::Platformer, Vec3::new(0.35, 0.9, 0.35)) <= 0.35);
+}

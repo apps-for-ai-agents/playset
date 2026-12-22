@@ -107,7 +107,7 @@ impl Names<'static> {
             sfx: playset_audio::Mixer::sfx_names().to_vec(),
             music: playset_audio::Mixer::music_styles().to_vec(),
             fx: playset_fx::Fx::preset_names().to_vec(),
-            skies: playset_scene::presets::ENVIRONMENTS.to_vec(),
+            skies: playset_core::SKIES.to_vec(),
             colors: playset_scene::presets::NAMED_COLORS.iter().map(|c| c.0).collect(),
         }
     }
@@ -466,8 +466,33 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
         }
         later = sim.observe();
     }
+    let mut fp = Vec::new();
+    let mut fe = Vec::new();
+    let mut cam = None;
+    let mut names: (Option<String>, Option<String>) = (None, None);
+    for k in 0..180 {
+        if sim.step(&Input::default()).is_err() {
+            break;
+        }
+        if k % 15 == 14 {
+            let o = sim.observe();
+            if let Some(fr) = crate::framing::measure(&o, Some(sim.as_ref())) {
+                if let Some(p) = fr.player {
+                    fp.push(p);
+                    cam = o.camera.clone();
+                }
+                fe.extend(fr.enemies);
+                names.0 = names.0.or(fr.player_name);
+                names.1 = names.1.or(fr.enemy_name);
+            }
+        }
+    }
     drop(sim);
     findings.extend(camera_check(&later, &world));
+    if world.has_player && world.race_laps.is_none() {
+        let m = crate::framing::Measured { player: crate::framing::median(&fp), enemies: crate::framing::median(&fe), cam: cam.as_ref(), player_name: names.0.as_deref(), enemy_name: names.1.as_deref(), px: crate::framing::VIEW_PX };
+        findings.extend(crate::framing::findings(loader, world.genre, &m));
+    }
     if !world.has_player && world.genre != crate::world::Genre::Pointer {
         findings.push(
             Finding::error("no_player", "no entity is tagged `player` and none has a controller")

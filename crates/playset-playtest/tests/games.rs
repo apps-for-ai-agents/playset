@@ -173,3 +173,39 @@ fn starters_load_and_are_beatable() {
         assert!(r.loaded && r.beatable, "{}", r.to_text());
     }
 }
+
+fn check(name: &str) -> playset_playtest::report::Report {
+    let path = format!("{}/tests/games/{name}", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let r = playset_playtest::check::check(&loader, 6.0).report;
+    println!("{}", r.to_text());
+    r
+}
+
+#[test]
+fn far_camera_is_reported_with_a_measured_fix() {
+    for r in [check("camera_far.js"), race("camera_far.js")] {
+        let f = r.findings.iter().find(|f| f.code == "camera_far").unwrap_or_else(|| panic!("{}", r.to_text()));
+        assert_eq!(f.line, Some(4), "{}", r.to_text());
+        assert!(f.message.contains("the robot is") && f.message.contains("px tall"), "{}", f.message);
+        assert!(f.fix.starts_with("line 4: g.camera.topdown(hero, { height: "), "{}", f.fix);
+        assert!(f.fix.contains("now height 26") && f.fix.contains("measured with that camera"), "{}", f.fix);
+    }
+}
+
+#[test]
+fn close_camera_is_reported() {
+    let r = check("camera_close.js");
+    let f = r.findings.iter().find(|f| f.code == "camera_close").unwrap_or_else(|| panic!("{}", r.to_text()));
+    assert!(f.fix.starts_with("line 4: g.camera.follow(hero, { height: "), "{}", f.fix);
+    assert!(!has(&check("arena_walled.js"), "camera_far"));
+}
+
+#[test]
+fn marble_does_not_route_along_rails() {
+    let r = race("marble_rails.js");
+    assert!(r.beatable && r.errors() == 0, "{}", r.to_text());
+    assert!(!has(&r, "stuck"), "{}", r.to_text());
+    let e = r.skills.iter().find(|s| s.skill == "expert").unwrap();
+    assert_eq!(e.wins, e.runs, "{}", r.to_text());
+}
