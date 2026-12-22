@@ -69,7 +69,7 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
     }
     let aspect = w as f32 / h as f32;
     let looks_down = (glam::Vec3::from(frame.camera.target) - glam::Vec3::from(frame.camera.eye)).normalize_or_zero().y < -0.2;
-    if let Some(p) = d.sim.game.player().filter(|_| looks_down && !out.iter().any(|f| f.code == "frame_dark")) {
+    if let Some(p) = d.sim.game.player().filter(|_| looks_down && d.sim.game.status().state.name() == "playing" && !out.iter().any(|f| f.code == "frame_dark")) {
         let feet = glam::Vec3::new(p.center[0], p.center[1] - p.half_extents[1], p.center[2]);
         let points: Vec<(f32, f32)> = [1.2f32, 2.0, 2.8, 3.6]
             .iter()
