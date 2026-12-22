@@ -113,7 +113,8 @@ fn glass_frame(glass: bool) -> Frame {
     let mut f = Frame::default();
     f.instances.push(inst([0.0, 1.0, -5.0], 8.0, [0.2, 3.0, 0.5, 1.0], flags::UNLIT));
     let fl = if glass { flags::DEFAULT | flags::GLASS } else { flags::DEFAULT };
-    f.instances.push(inst([0.0, 1.0, 0.0], 1.5, [1.0, 1.0, 1.0, 1.0], fl));
+    let tint = if glass { [1.0, 8.0 / 3.0, 4.0, 1.0] } else { [1.0; 4] };
+    f.instances.push(inst([0.0, 1.0, 0.0], 1.5, tint, fl));
     f.camera.eye = [0.0, 1.0, 6.0];
     f.camera.target = [0.0, 1.0, 0.0];
     f
