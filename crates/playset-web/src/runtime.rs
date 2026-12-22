@@ -1,5 +1,5 @@
 use playset_audio::Mixer;
-use playset_core::{ops, Core, CoreOptions, CtrlKind, Val};
+use playset_core::{ops, Core, CoreOptions, Val};
 use playset_render::{wgpu, RenderOptions, Renderer};
 use playset_scene::{AudioCmd, Input};
 use wasm_bindgen::prelude::*;
@@ -192,17 +192,12 @@ impl Runtime {
     }
 
     pub fn controls(&self) -> String {
-        let kind = self.core.player_id_any().and_then(|id| self.core.store.get(id)).and_then(|e| e.ctrl);
-        let pairs: &[(&str, &str)] = match kind {
-            Some(CtrlKind::Platformer) => &[("kind", "platformer"), ("move", "run"), ("jump", "jump")],
-            Some(CtrlKind::Kart) => &[("kind", "kart"), ("move", "drive"), ("alt", "drift"), ("jump", "hop")],
-            Some(CtrlKind::Marble) => &[("kind", "marble"), ("move", "roll"), ("jump", "jump")],
-            Some(CtrlKind::TwinStick) => &[("kind", "twinstick"), ("move", "move"), ("fire", "shoot"), ("alt", "dash")],
-            Some(CtrlKind::TopDown) => &[("kind", "topdown"), ("move", "move"), ("action", "use")],
-            Some(CtrlKind::Flyer) => &[("kind", "flyer"), ("move", "steer and climb"), ("jump", "boost"), ("alt", "slow")],
-            None => return String::new(),
-        };
-        let m: serde_json::Map<String, serde_json::Value> = pairs.iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(*v))).collect();
+        let player = self.core.player_id_any().and_then(|id| self.core.store.get(id));
+        let pairs = playset_core::hud::control_labels(player.and_then(|e| e.ctrl), player.is_some_and(|e| e.weapon.is_some()));
+        if pairs.is_empty() {
+            return String::new();
+        }
+        let m: serde_json::Map<String, serde_json::Value> = pairs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(v))).collect();
         serde_json::Value::Object(m).to_string()
     }
 

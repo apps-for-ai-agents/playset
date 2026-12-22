@@ -5,6 +5,51 @@ use crate::val::{did_you_mean, Opts, Val};
 use crate::world::CtrlKind;
 use crate::{Core, GameState};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlHint {
+    pub input: &'static str,
+    pub keys: &'static str,
+    pub label: &'static str,
+}
+
+impl ControlHint {
+    pub fn text(&self) -> String {
+        format!("{} {}", self.keys, self.label)
+    }
+}
+
+const fn hint(input: &'static str, keys: &'static str, label: &'static str) -> ControlHint {
+    ControlHint { input, keys, label }
+}
+
+pub const WEB_INPUTS: [&str; 5] = ["move", "jump", "fire", "action", "alt"];
+
+pub fn control_hints(ctrl: Option<CtrlKind>, armed: bool) -> Vec<ControlHint> {
+    match ctrl {
+        Some(CtrlKind::Platformer) => vec![hint("move", "WASD", "move"), hint("jump", "Space", "jump")],
+        Some(CtrlKind::Marble) => vec![hint("move", "WASD", "roll"), hint("jump", "Space", "jump")],
+        Some(CtrlKind::Kart) => vec![hint("move", "W/S", "gas and brake"), hint("move", "A/D", "steer"), hint("alt", "Shift", "drift"), hint("jump", "Space", "hop")],
+        Some(CtrlKind::TwinStick) => vec![hint("move", "WASD", "move"), hint("aim", "Mouse", "aim"), hint("fire", "Click", "fire"), hint("alt", "Shift", "dash")],
+        Some(CtrlKind::TopDown) if armed => vec![hint("move", "WASD", "move"), hint("jump", "Space", "swing"), hint("action", "E", "use")],
+        Some(CtrlKind::TopDown) => vec![hint("move", "WASD", "move"), hint("action", "E", "use")],
+        Some(CtrlKind::Flyer) => vec![hint("move", "W/S", "climb and dive"), hint("move", "A/D", "steer"), hint("jump", "Space", "boost"), hint("alt", "Shift", "slow")],
+        None => Vec::new(),
+    }
+}
+
+pub fn control_labels(ctrl: Option<CtrlKind>, armed: bool) -> Vec<(&'static str, String)> {
+    let Some(kind) = ctrl else { return Vec::new() };
+    let hints = control_hints(ctrl, armed);
+    let mut out = vec![("kind", kind.name().to_string())];
+    for input in WEB_INPUTS {
+        let labels: Vec<&str> = hints.iter().filter(|h| h.input == input).map(|h| h.label).collect();
+        if !labels.is_empty() {
+            out.push((input, labels.join(", ")));
+        }
+    }
+    out
+}
+
 #[derive(Clone, Debug)]
 pub struct Popup {
     pub pos: Vec3,
@@ -135,20 +180,18 @@ impl Core {
         Ok(())
     }
 
-    fn controls_hint(&self) -> &'static str {
-        let player = self.player_id().and_then(|p| self.store.get(p));
+    pub fn player_controls(&self) -> (Option<CtrlKind>, Vec<ControlHint>) {
+        let player = self.player_id_any().and_then(|p| self.store.get(p));
         let ctrl = player.and_then(|e| e.ctrl);
-        let armed = player.is_some_and(|e| e.weapon.is_some());
-        match ctrl {
-            Some(CtrlKind::Platformer) => "WASD move   Space jump",
-            Some(CtrlKind::Marble) => "WASD roll   Space jump",
-            Some(CtrlKind::Kart) => "W/S gas and brake   A/D steer   Shift drift",
-            Some(CtrlKind::TwinStick) => "WASD move   Mouse aim   Click fire   Shift dash",
-            Some(CtrlKind::TopDown) if armed => "WASD move   Space swing   E action",
-            Some(CtrlKind::TopDown) => "WASD move   E action",
-            Some(CtrlKind::Flyer) => "W/S climb and dive   A/D steer   Space boost   Shift slow",
-            None => "Space to start",
+        (ctrl, control_hints(ctrl, player.is_some_and(|e| e.weapon.is_some())))
+    }
+
+    fn controls_hint(&self) -> String {
+        let hints = self.player_controls().1;
+        if hints.is_empty() {
+            return "Space to start".into();
         }
+        hints.iter().map(|h| h.text()).collect::<Vec<_>>().join("   ")
     }
 
     pub fn build_hud(&self, out: &mut Vec<HudItem>, dt: f32) {
@@ -254,7 +297,7 @@ impl Core {
                     out.push(text(goal, Anchor::Center, [0.0, 10.0], 27.0, [1.0, 1.0, 1.0, 0.9]));
                 }
                 out.push(text("Press Space to start", Anchor::Center, [0.0, 92.0], 28.0, [GOLD[0], GOLD[1], GOLD[2], pulse]));
-                out.push(text(self.controls_hint(), Anchor::Bottom, [0.0, -36.0], 21.0, [1.0, 1.0, 1.0, 0.75]));
+                out.push(text(&self.controls_hint(), Anchor::Bottom, [0.0, -36.0], 21.0, [1.0, 1.0, 1.0, 0.75]));
             }
             GameState::Won | GameState::Lost => {
                 let k = ((self.real_time - self.ended_at - 0.6) / 0.4).clamp(0.0, 1.0);
@@ -300,5 +343,37 @@ impl Core {
                 self.banner_text = None;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod control_hint_tests {
+    use super::*;
+
+    #[test]
+    fn hint_keys_match_the_input_the_browser_labels() {
+        for name in CtrlKind::NAMES {
+            let ctrl = CtrlKind::parse(name);
+            for armed in [false, true] {
+                for h in control_hints(ctrl, armed) {
+                    let ok = match h.input {
+                        "move" => matches!(h.keys, "WASD" | "W/S" | "A/D"),
+                        "jump" => h.keys == "Space",
+                        "alt" => h.keys == "Shift",
+                        "fire" => h.keys == "Click",
+                        "action" => h.keys == "E",
+                        "aim" => h.keys == "Mouse",
+                        _ => false,
+                    };
+                    assert!(ok, "{name}: {h:?}");
+                }
+            }
+        }
+        let flyer: Vec<String> = control_hints(Some(CtrlKind::Flyer), false).iter().map(|h| h.text()).collect();
+        assert_eq!(flyer, ["W/S climb and dive", "A/D steer", "Space boost", "Shift slow"]);
+        let labels = control_labels(Some(CtrlKind::TopDown), true);
+        assert!(labels.contains(&("jump", "swing".to_string())), "{labels:?}");
+        assert!(!control_labels(Some(CtrlKind::TopDown), false).iter().any(|(k, _)| *k == "jump"));
+        assert_eq!(control_labels(Some(CtrlKind::Flyer), false)[1], ("move", "climb and dive, steer".to_string()));
     }
 }

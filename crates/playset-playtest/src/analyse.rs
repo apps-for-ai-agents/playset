@@ -919,8 +919,8 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
                 .fix(format!("move the camera or the {} so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player", c.what))
         } else if kind == "close" {
             Finding::warning(code, format!("the camera comes within {:.1} m of the player's head in {} of {} runs, so the frame is filled by the player's own model: {:.1} s from {:.1} s ({}{keys}), player at {}, camera at {}", c.dist, hit.len(), runs.len(), c.len, c.start, who(r), fmt_v(c.player), fmt_v(c.eye)))
-                .why(if c.what == "pulled" { "a solid between the player and the camera pulled the camera in toward the player's head" } else { "the camera did not keep its distance from the player" })
-                .fix("keep tall solids at least the camera distance away from where the player walks, or follow with more height and a shorter distance (g.camera.follow(player, { distance, height })) so the camera looks over them")
+                .why(if c.what == "pulled" { "a solid between the player and the camera pulled the camera in toward the player's head" } else { "the camera's own distance and height put it at the player's head" })
+                .fix(if c.what == "pulled" { "keep tall solids at least the camera distance away from where the player walks, or follow with more height and a shorter distance (g.camera.follow(player, { distance, height })) so the camera looks over them" } else { "follow from further away, e.g. g.camera.follow(player, { distance: 7, height: 3 })" })
         } else {
             let falling = r.fell.is_some_and(|(t, _, _)| (t - c.start).abs() < 3.0) || c.player.y < world.floor_y - 2.0;
             let launched = r.launch.is_some_and(|l| l.0 <= c.start + 0.5);

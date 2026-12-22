@@ -9,9 +9,10 @@ const REST_S: f32 = 0.4;
 const SETTLE_MAX_S: f32 = 6.0;
 const CLIMB_M: f32 = 0.5;
 const JUMP_M: f32 = 0.3;
+const HOP_M: f32 = 0.05;
 const MOVE_M: f32 = 0.4;
 const TURN_DEG: f32 = 8.0;
-const SPEED_K: f32 = 1.15;
+const SPEED_K: f32 = 0.06;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Key {
@@ -73,6 +74,7 @@ pub enum Verb {
     Climb,
     Dive,
     Jump,
+    Hop,
     Boost,
     Slow,
     Gas,
@@ -89,7 +91,8 @@ impl Verb {
             "steer" | "steers" | "turn" | "turns" => Verb::Steer,
             "climb" | "climbs" | "rise" | "ascend" => Verb::Climb,
             "dive" | "dives" | "descend" => Verb::Dive,
-            "jump" | "jumps" | "hop" | "hops" => Verb::Jump,
+            "jump" | "jumps" => Verb::Jump,
+            "hop" | "hops" => Verb::Hop,
             "boost" | "boosts" | "dash" | "dashes" | "sprint" | "turbo" => Verb::Boost,
             "slow" | "slows" => Verb::Slow,
             "gas" | "accelerate" | "throttle" => Verb::Gas,
@@ -107,6 +110,7 @@ impl Verb {
             Verb::Climb => "climbs",
             Verb::Dive => "dives",
             Verb::Jump => "jumps",
+            Verb::Hop => "hops",
             Verb::Boost => "boosts",
             Verb::Slow => "slows down",
             Verb::Gas => "accelerates",
@@ -291,6 +295,9 @@ fn world_dir(o: &Obs, want: [f32; 2]) -> Vec3 {
 struct Probe {
     sim: Box<dyn Sim>,
     texts: Vec<String>,
+    hints: Vec<String>,
+    home: Vec3,
+    walker: bool,
 }
 
 impl Probe {
@@ -314,7 +321,35 @@ impl Probe {
             }
         }
         texts.extend(sim.hud_texts());
-        Some(Probe { sim, texts })
+        let hints = sim.control_hints();
+        let o = sim.observe();
+        let p = o.player_ent()?;
+        let walker = !matches!(p.controller, Some(playset_physics::ControllerDesc::Flyer { .. }) | Some(playset_physics::ControllerDesc::Kart { .. }) | None);
+        let home = p.pos;
+        Some(Probe { sim, texts, hints, home, walker })
+    }
+
+    fn go_home(&mut self) {
+        if !self.walker {
+            return;
+        }
+        for _ in 0..120 {
+            let o = self.sim.observe();
+            let Some(p) = o.player_ent() else { return };
+            let d = Vec3::new(self.home.x - p.pos.x, 0.0, self.home.z - p.pos.z);
+            if d.length() < 1.0 || o.won || o.lost {
+                break;
+            }
+            let i = Input { move_dir: o.to_input(d.normalize()), ..Input::default() };
+            if self.sim.step(&i).is_err() {
+                return;
+            }
+        }
+        for _ in 0..24 {
+            if self.sim.step(&Input::default()).is_err() {
+                return;
+            }
+        }
     }
 
     fn hold(&mut self, keys: &[Key]) -> Option<Seg> {
@@ -341,16 +376,16 @@ impl Probe {
             self.sim.step(&i).ok()?;
             let o = self.sim.observe();
             for e in &o.events {
-                if f < n + 6 {
-                    if let Event::Spawned { .. } = e {
-                        seg.spawned += 1;
-                    }
+                match e {
+                    Event::Spawned { .. } if f < n + 6 => seg.spawned += 1,
+                    Event::Hit { target, .. } | Event::Died { id: target } if *target == p0.id => return None,
+                    _ => {}
                 }
             }
             if o.weapon.as_ref().is_some_and(|w| !w.ready) && f < n {
                 seg.swung = true;
             }
-            let Some(p) = o.player_ent() else { break };
+            let Some(p) = o.player_ent() else { return None };
             top = top.max(p.pos.y);
             if f < n {
                 speeds += Vec3::new(p.vel.x, 0.0, p.vel.z).length();
@@ -358,7 +393,7 @@ impl Probe {
                 end_obs = o.clone();
             }
             if o.won || o.lost {
-                break;
+                return None;
             }
         }
         let d = end.pos - p0.pos;
@@ -390,6 +425,9 @@ pub fn probe(loader: &dyn Loader) -> Vec<Finding> {
         return Vec::new();
     }
     let mut reloads = 0;
+    for t in &pr.hints {
+        found.extend(claims(t, "the controls hint, on screen and in the browser bar"));
+    }
     for t in &pr.texts {
         found.extend(claims(t, "on screen"));
     }
@@ -407,7 +445,7 @@ pub fn probe(loader: &dyn Loader) -> Vec<Finding> {
     if uniq.is_empty() {
         return Vec::new();
     }
-    let mut plan: Vec<Vec<Key>> = vec![vec![], vec![Key::W], vec![Key::S], vec![Key::A], vec![Key::D], vec![Key::Space], vec![Key::Shift], vec![Key::Click], vec![Key::E], vec![Key::W], vec![Key::W, Key::Shift], vec![Key::W], vec![Key::W, Key::Space], vec![Key::W, Key::A], vec![Key::W, Key::D]];
+    let mut plan: Vec<Vec<Key>> = vec![vec![], vec![Key::Space], vec![Key::Click], vec![Key::E], vec![Key::Shift], vec![Key::W], vec![Key::S], vec![Key::A], vec![Key::D], vec![Key::W], vec![Key::W, Key::Shift], vec![Key::W], vec![Key::W, Key::Space], vec![Key::W, Key::A], vec![Key::W, Key::D]];
     for c in &uniq {
         if let Key::Letter(_) = c.key {
             for p in [vec![c.key], vec![Key::W, c.key]] {
@@ -420,6 +458,7 @@ pub fn probe(loader: &dyn Loader) -> Vec<Finding> {
     let mut segs: BTreeMap<Vec<Key>, (Seg, f32)> = BTreeMap::new();
     let mut w_runs: Vec<Seg> = Vec::new();
     for keys in &plan {
+        pr.go_home();
         let before = pr.sim.observe();
         let p0 = before.player_ent().map(|p| p.pos).unwrap_or(Vec3::ZERO);
         let mut s = pr.hold(keys);
@@ -467,14 +506,19 @@ pub fn probe(loader: &dyn Loader) -> Vec<Finding> {
                     format!("{said}, but {k} changed the altitude by {rel:.1} m{alt}")
                 })
             }
-            Verb::Jump => {
-                let rel = z(s.rise - base.rise);
-                (rel < JUMP_M).then(|| {
-                    let alt = best(&|s, _| s.rise - base.rise).filter(|b| b.1 >= JUMP_M).map(|(b, v)| format!(" while {} lifted the player {v:.1} m", b.name())).unwrap_or_default();
-                    format!("{said}, but {k} lifted the player {rel:.1} m{alt}")
+            Verb::Jump | Verb::Hop => {
+                let need = if c.verb == Verb::Hop { HOP_M } else { JUMP_M };
+                let rel = s.rise - base.rise;
+                (rel < need).then(|| {
+                    let alt = best(&|s, _| s.rise - base.rise).filter(|b| b.1 >= need).map(|(b, v)| format!(" while {} lifted the player {v:.2} m", b.name())).unwrap_or_default();
+                    format!("{said}, but {k} lifted the player {:.2} m{alt}", z(rel))
                 })
             }
-            Verb::Move => (c.key.dir().is_some() && mv < MOVE_M && (s.turn - base.turn).abs() < TURN_DEG && (s.lateral - base.lateral).abs() < MOVE_M).then(|| format!("{said}, but holding {k} for {HOLD_S} s moved the player {mv:.1} m that way and turned it {:.0} degrees", (s.turn - base.turn).abs())),
+            Verb::Move => {
+                let moves = |x: Key| one(x).is_some_and(|(s, m)| m >= MOVE_M || (s.turn - base.turn).abs() >= TURN_DEG || (s.lateral - base.lateral).abs() >= MOVE_M);
+                let working = [Key::W, Key::A, Key::S, Key::D].into_iter().filter(|x| moves(*x)).count();
+                (c.key.dir().is_some() && !moves(c.key) && working < 2).then(|| format!("{said}, but holding {k} for {HOLD_S} s moved the player {:.1} m that way, and only {working} of W, A, S and D moved it at all", z(mv)))
+            }
             Verb::Steer => {
                 let (s, base) = match (segs.get(&vec![Key::W, c.key]), &w) {
                     (Some(ws), Some(w0)) if s.mean_speed < 1.0 => (ws.0.clone(), w0.clone()),
@@ -499,7 +543,7 @@ pub fn probe(loader: &dyn Loader) -> Vec<Finding> {
                 let Some((wk, _)) = segs.get(&vec![Key::W, c.key]).cloned() else { continue };
                 let wgain = w_runs.iter().map(|r| r.gain).sum::<f32>() / w_runs.len().max(1) as f32;
                 let wmean = w_runs.iter().map(|r| r.mean_speed).sum::<f32>() / w_runs.len().max(1) as f32;
-                let need = (wmean * (SPEED_K - 1.0)).max(0.5);
+                let need = (wmean * SPEED_K).max(0.5);
                 let ok = if c.verb == Verb::Boost { wk.gain - wgain >= need } else { wgain - wk.gain >= need };
                 (!ok).then(|| {
                     let other = [Key::Space, Key::Shift].into_iter().filter(|x| *x != c.key).filter_map(|x| segs.get(&vec![Key::W, x]).map(|s| (x, s.0.gain - wgain))).find(|(_, d)| if c.verb == Verb::Boost { *d >= need } else { -*d >= need });
