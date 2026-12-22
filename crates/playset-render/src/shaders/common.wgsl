@@ -178,10 +178,16 @@ fn amb_hue(c: vec3<f32>, tgt: f32) -> vec3<f32> {
     return min(mix(gray, n, 0.7), vec3<f32>(tgt * 3.0));
 }
 
+fn sky_blue(c: vec3<f32>) -> vec3<f32> {
+    let gg = max(c.g, c.b * 0.55);
+    let r = min(c.r, gg * 0.7);
+    return vec3<f32>(r, gg, c.b);
+}
+
 fn hemi_ambient(n: vec3<f32>) -> vec3<f32> {
-    let zen = amb_hue(g.sky_zenith.rgb, 0.42);
+    let zen = mix(vec3<f32>(0.42), amb_hue(sky_blue(g.sky_zenith.rgb), 0.42), 0.8);
     let hor = amb_hue(g.sky_horizon.rgb, 0.42);
-    let sky_up = mix(zen, hor, 0.22);
+    let sky_up = mix(zen, hor, 0.3);
     let side = mix(zen, hor, 0.5) * 0.85;
     let grd = amb_hue(g.ground.rgb, 0.22) * 0.6 + hor * 0.06;
     let up = n.y * 0.5 + 0.5;
@@ -196,6 +202,14 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let dist = length(delta);
     let dir = delta / max(dist, 0.0001);
     return mix(col, fog_tint(dir), fog_factor(cam, dir, dist));
+}
+
+fn tame_albedo(c: vec3<f32>) -> vec3<f32> {
+    let gd = clamp((c.g - max(c.r, c.b)) / max(c.g, 1e-4), 0.0, 1.0);
+    let l = luminance(c);
+    var o = mix(c, vec3<f32>(l), 0.44 * gd);
+    o = o * vec3<f32>(1.0 + 0.2 * gd, 1.0 - 0.1 * gd, 1.0 - 0.5 * gd);
+    return o;
 }
 
 fn surface_variation(world: vec3<f32>, flags: f32) -> vec3<f32> {
