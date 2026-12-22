@@ -308,6 +308,9 @@
   }
 
   const down = new Set()
+  const held = new Map()
+  const latch = (k) => held.set(k, performance.now() + 50)
+  const tapped = (k) => (held.get(k) || 0) > performance.now()
   const axes = new Float32Array(14)
   const mouse = { x: 0.5, y: 0.5, valid: false, left: false, right: false }
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
@@ -319,6 +322,7 @@
     if (GAME_KEYS.has(e.code)) e.preventDefault()
     if (e.code === 'KeyM' && !e.repeat) toggleMute()
     down.add(e.code)
+    if (!e.repeat) latch(e.code)
   })
   addEventListener('keyup', (e) => { down.delete(e.code) })
   addEventListener('blur', () => {
@@ -342,8 +346,8 @@
     if (e.pointerType === 'touch') return
     canvas.focus()
     pointerPos(e)
-    if (e.button === 0) mouse.left = true
-    if (e.button === 2) mouse.right = true
+    if (e.button === 0) { mouse.left = true; latch('mouse0') }
+    if (e.button === 2) { mouse.right = true; latch('mouse2') }
     if (controls && controls.look === 'mouse' && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
       try { canvas.requestPointerLock() } catch (err) {}
     }
@@ -369,12 +373,12 @@
   function dead0(v, z) { return Math.abs(v) < z ? 0 : (v - Math.sign(v) * z) / (1 - z) }
 
   function pollInput() {
-    const k = (c) => (down.has(c) ? 1 : 0)
+    const k = (c) => (down.has(c) || tapped(c) ? 1 : 0)
     let mx = Math.max(k('KeyD'), k('ArrowRight')) - Math.max(k('KeyA'), k('ArrowLeft'))
     let my = Math.max(k('KeyW'), k('ArrowUp')) - Math.max(k('KeyS'), k('ArrowDown'))
     let ax = 0, ay = 0, aimOn = false
-    let jump = down.has('Space'), fire = down.has('KeyF') || mouse.left, action = down.has('KeyE')
-    let alt = down.has('ShiftLeft') || down.has('ShiftRight') || mouse.right
+    let jump = !!k('Space'), fire = !!k('KeyF') || mouse.left || tapped('mouse0'), action = !!k('KeyE')
+    let alt = !!k('ShiftLeft') || !!k('ShiftRight') || mouse.right || tapped('mouse2')
     let pause = down.has('Escape') || down.has('KeyP')
     const pads = navigator.getGamepads ? navigator.getGamepads() : []
     for (const gp of pads) {
@@ -416,10 +420,11 @@
         mx = dx * s
         my = -dy * s
       }
-      jump = jump || touch.btn.has('jump')
-      fire = fire || touch.btn.has('fire')
-      action = action || touch.btn.has('action')
-      alt = alt || touch.btn.has('alt')
+      const tb = (n) => touch.btn.has(n) || tapped('touch-' + n)
+      jump = jump || tb('jump')
+      fire = fire || tb('fire')
+      action = action || tb('action')
+      alt = alt || tb('alt')
     }
     axes[0] = mx; axes[1] = my; axes[2] = ax; axes[3] = ay; axes[4] = aimOn ? 1 : 0
     axes[5] = jump ? 1 : 0; axes[6] = fire ? 1 : 0; axes[7] = action ? 1 : 0; axes[8] = alt ? 1 : 0; axes[9] = pause ? 1 : 0
@@ -443,7 +448,7 @@
       b.type = 'button'
       b.textContent = c[k]
       if (cls) b.className = cls
-      const on = (e) => { e.preventDefault(); touch.btn.add(k); b.classList.add('down') }
+      const on = (e) => { e.preventDefault(); touch.btn.add(k); latch('touch-' + k); b.classList.add('down') }
       const off = (e) => { e.preventDefault(); touch.btn.delete(k); b.classList.remove('down') }
       b.addEventListener('pointerdown', on)
       b.addEventListener('pointerup', off)
