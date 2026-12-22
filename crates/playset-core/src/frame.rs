@@ -9,15 +9,7 @@ use crate::Core;
 
 impl Core {
     pub fn local_matrix(&self, e: &Entity) -> Mat4 {
-        let mut pos = e.pos;
-        let mut rot = e.rot;
-        if e.bob != 0.0 {
-            pos.y += (self.time * 2.4 + e.bob_phase).sin() * e.bob;
-        }
-        if e.spin != Vec3::ZERO {
-            let a = e.spin * self.time;
-            rot *= Quat::from_euler(glam::EulerRot::YXZ, a.y.to_radians(), a.x.to_radians(), a.z.to_radians());
-        }
+        let (pos, rot) = e.animated_pose(self.time);
         let s = e.squash;
         let sq = Vec3::new(1.0 + s * 0.5, 1.0 - s, 1.0 + s * 0.5);
         Mat4::from_scale_rotation_translation(e.scale * sq, rot, pos)
@@ -108,6 +100,22 @@ impl Core {
             f.fade = [0.02, 0.02, 0.05, self.fade_a.max(f.fade[3])];
         }
         self.build_hud(&mut f.hud, 0.0);
+        const K: f32 = 1.5;
+        for h in f.hud.iter_mut() {
+            match h {
+                playset_scene::HudItem::Text { offset, size, .. } => {
+                    *offset = [offset[0] * K, offset[1] * K];
+                    *size *= K;
+                }
+                playset_scene::HudItem::Rect { offset, size, radius, .. } | playset_scene::HudItem::Bar { offset, size, radius, .. } => {
+                    *offset = [offset[0] * K, offset[1] * K];
+                    *size = [size[0] * K, size[1] * K];
+                    *radius *= K;
+                }
+                playset_scene::HudItem::WorldText { size, .. } => *size *= K,
+                playset_scene::HudItem::WorldBar { .. } => {}
+            }
+        }
         f
     }
 }

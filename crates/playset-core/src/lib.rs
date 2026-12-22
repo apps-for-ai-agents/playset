@@ -549,6 +549,19 @@ impl Core {
                 e.prev_pos = e.pos;
                 e.driven = false;
             }
+            let t1 = self.time + dt;
+            let spinners: Vec<(playset_physics::BodyId, Vec3, Quat)> = self
+                .store
+                .iter()
+                .filter(|e| e.body == BodyMode::Kinematic && e.ctrl.is_none() && e.ai.is_none() && e.parent.is_none() && (e.spin != Vec3::ZERO || e.bob != 0.0))
+                .filter_map(|e| {
+                    let (p, r) = e.animated_pose(t1);
+                    Some((e.body_id?, p + r * e.pose_off, r))
+                })
+                .collect();
+            for (b, p, r) in spinners {
+                self.physics.move_kinematic(b, p, r);
+            }
             let contacts = self.physics.step(dt);
             self.sync_from_physics(dt);
             self.step_lifetimes(dt);

@@ -207,10 +207,11 @@ impl Core {
             }
             let mover = e.ctrl.is_some() || e.ai.is_some() || e.projectile.is_some() || e.body == BodyMode::Dynamic || e.body == BodyMode::Kinematic;
             let sensor = e.body == BodyMode::Sensor;
-            if !mover && !sensor {
+            let tagged_solid = e.body == BodyMode::Static && !e.tags.is_empty() && !e.is_scenery();
+            if !mover && !sensor && !tagged_solid {
                 continue;
             }
-            let pad = if mover { 0.06 } else { 0.0 };
+            let pad = if mover { 0.06 } else if tagged_solid { 0.1 } else { 0.0 };
             let h = e.half * e.scale.abs() + Vec3::splat(pad);
             let c = e.world_center();
             let wh = e.world_half() + Vec3::splat(pad);

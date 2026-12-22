@@ -261,10 +261,10 @@ impl Core {
         let mut out = Vec::new();
         for k in 0..n {
             let a = std::f32::consts::TAU * k as f32 / n as f32;
-            let mut r = t.radius * (0.66 + 0.09 * (2.0 * a + ph).sin() + 0.05 * (3.0 * a + ph2).sin());
+            let mut r = t.radius * (0.78 + 0.05 * (2.0 * a + ph).sin() + 0.03 * (3.0 * a + ph2).sin());
             for _ in 0..12 {
                 let h = t.height(a.cos() * r, a.sin() * r);
-                if h < 1.6 {
+                if h < 1.3 {
                     r -= t.radius * 0.03;
                 } else if h > 7.0 {
                     r += t.radius * 0.03;

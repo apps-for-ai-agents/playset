@@ -238,7 +238,8 @@ impl Core {
             let k_in = (age / 0.18).min(1.0);
             let k_out = ((life - age) / 0.35).clamp(0.0, 1.0);
             let a = k_in.min(k_out);
-            let size = 58.0 * (0.85 + 0.15 * crate::tween::Ease::BackOut.apply(k_in));
+            let base = if t.chars().count() <= 3 { 130.0 } else { 58.0 };
+            let size = base * (0.85 + 0.15 * crate::tween::Ease::BackOut.apply(k_in));
             out.push(HudItem::Text { text: t.clone(), anchor: Anchor::Center, offset: [0.0, -150.0], size, color: [1.0, 1.0, 1.0, a], shadow: true, align: Anchor::Center });
         }
         match self.state {
