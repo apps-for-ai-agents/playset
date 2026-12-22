@@ -133,7 +133,10 @@ fn platformer() {
         }
         println!("  apex {:.4} m at {:.3} s (target {:.2} m, error {:+.2}%), air time {:.3} s", top.0, top.1, t.jump_height, (top.0 - t.jump_height) / t.jump_height * 100.0, air as f32 * STEP);
     }
+    let t0 = std::time::Instant::now();
     let r = capabilities(&d);
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    println!("-- capabilities() measured by simulation in {ms:.1} ms");
     println!("-- running jump arc (dx, dy) every 4 frames");
     for (i, p) in r.arc.iter().enumerate() {
         if i % 4 == 0 || i + 1 == r.arc.len() {
@@ -264,15 +267,17 @@ fn kart() {
             }
         }
     }
+    let t0 = std::time::Instant::now();
     let r = capabilities(&d);
-    println!("-- reach: {}", r.summary());
+    println!("-- reach ({:.1} ms): {}", t0.elapsed().as_secs_f64() * 1000.0, r.summary());
 }
 
 fn others() {
     for n in ["marble", "twinstick", "topdown", "flyer"] {
         let d = ControllerDesc::default_for(n).unwrap();
+        let t0 = std::time::Instant::now();
         let r = capabilities(&d);
-        println!("\n== {} {:?}\n  {}", n.to_uppercase(), d, r.summary());
+        println!("\n== {} {:?}\n  {} ({:.1} ms)", n.to_uppercase(), d, r.summary(), t0.elapsed().as_secs_f64() * 1000.0);
     }
     let d = ControllerDesc::default_for("twinstick").unwrap();
     let mut w = flat();

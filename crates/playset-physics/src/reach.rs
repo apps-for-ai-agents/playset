@@ -276,8 +276,9 @@ fn platformer_reach(p: &PlatformerTuning) -> Reach {
         let mut w = PhysicsWorld::new(Vec3::new(0.0, -9.81, 0.0));
         ground_box(&mut w, Vec3::new(-5.0, -2.0, -30.0), Vec3::new(5.0, 0.0, 0.0));
         ground_box(&mut w, Vec3::new(-5.0, -2.0, gap), Vec3::new(5.0, 0.0, gap + 30.0));
-        let id = spawn_tuned(&mut w, &t, Vec3::new(0.0, 0.0, -14.0), 0.0);
+        let id = spawn_tuned(&mut w, &t, Vec3::new(0.0, 0.0, -2.0), 0.0);
         settle(&mut w, id, 3);
+        w.set_velocity(id, Vec3::Z * r.run_speed);
         let mut jumped = false;
         let mut phase = 0;
         let mut was_air = false;

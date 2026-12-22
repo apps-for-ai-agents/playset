@@ -229,3 +229,16 @@ fn flyer_flies_boosts_and_survives_crash() {
     run(&mut w, id, 120, inp(Vec3::new(1.0, 0.0, 0.0), false, false));
     assert!(pos(&w, id).is_finite());
 }
+
+#[test]
+fn kart_drifts_with_alt_too() {
+    let mut w = flat();
+    let id = spawn(&mut w, kart(), Vec3::ZERO);
+    run(&mut w, id, 300, inp(Vec3::Z, false, false));
+    let drift = ControlInput { move_dir: Vec3::new(1.0, 0.0, 1.0), aim: Vec3::ZERO, jump: false, jump_held: false, alt: true };
+    run(&mut w, id, 80, drift);
+    let s = st(&w, id);
+    assert!(s.drifting && s.drift_level >= 1 && s.drift_dir > 0.0, "{s:?}");
+    run(&mut w, id, 1, inp(Vec3::Z, false, false));
+    assert!(!st(&w, id).drifting && st(&w, id).boost > 0.0);
+}
