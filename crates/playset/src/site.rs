@@ -93,7 +93,7 @@ fn card(e: &Entry) -> String {
         prompt = prompt,
         followups = followups,
         made = made,
-        mb = e.bytes as f64 / 1_048_576.0
+        mb = e.bytes as f64 / 1e6
     )
 }
 

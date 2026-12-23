@@ -201,7 +201,7 @@ pub fn main(args: &[String]) -> i32 {
                 eprintln!("error: cannot write {}: {e}", out.display());
                 return 1;
             }
-            println!("wrote {} ({:.2} MB, engine {:.2} MB packed); open it in a browser or put it on any static host", out.display(), html.len() as f64 / 1_048_576.0, WASM_DEFLATED.len() as f64 / 1_048_576.0);
+            println!("wrote {} ({:.2} MB, engine {:.2} MB packed); open it in a browser or put it on any static host", out.display(), html.len() as f64 / 1e6, WASM_DEFLATED.len() as f64 / 1e6);
             0
         }
         Err(e) => {
