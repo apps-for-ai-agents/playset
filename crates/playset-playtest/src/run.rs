@@ -504,7 +504,7 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut last_score = obs.score;
     let mut last_health = obs.health;
     let mut total_us = 0f64;
-    let mut window: Vec<(f32, Vec3, f32)> = Vec::new();
+    let mut window: Vec<StuckSample> = Vec::new();
     let mut stuck_open: Option<Spell> = None;
     let mut last_ground = world.start;
     let mut ground_t = 0.0f32;
@@ -738,15 +738,12 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
             }
             if step % 15 == 0 && !frozen {
                 res.path.push((now, me.pos));
-                let push = input.move_dir[0].abs() + input.move_dir[1].abs() > 0.5;
-                window.push((now, me.pos, if push { 1.0 } else { 0.0 }));
-                while window.first().is_some_and(|w| now - w.0 > 3.0) {
+                window.push(StuckSample { t: now, pos: me.pos, push: input.move_dir });
+                while window.first().is_some_and(|w| now - w.t > 3.0) {
                     window.remove(0);
                 }
-                let span = window.first().map(|w| now - w.0).unwrap_or(0.0);
-                let moved = window.iter().map(|w| (w.1 - me.pos).length()).fold(0.0, f32::max);
-                let pushing = window.iter().map(|w| w.2).sum::<f32>() / window.len().max(1) as f32;
-                if span > 2.7 && moved < 1.0 && pushing > 0.7 {
+                let span = window.first().map(|w| now - w.t).unwrap_or(0.0);
+                if stuck_window(&window, me.pos) {
                     match stuck_open.as_mut() {
                         Some(s) => s.len = now - s.start,
                         None => stuck_open = Some(Spell { at: me.pos, start: now - span, len: span }),
@@ -844,6 +841,30 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         }
     }
     res
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct StuckSample {
+    pub t: f32,
+    pub pos: Vec3,
+    pub push: [f32; 2],
+}
+
+pub const STUCK_WINDOW_S: f32 = 2.7;
+pub const STUCK_MOVED_M: f32 = 1.0;
+pub const STUCK_PUSHING: f32 = 0.7;
+pub const STUCK_STEADY: f32 = 0.5;
+
+pub fn stuck_window(window: &[StuckSample], now_pos: Vec3) -> bool {
+    let (Some(first), Some(last)) = (window.first(), window.last()) else { return false };
+    if last.t - first.t <= STUCK_WINDOW_S {
+        return false;
+    }
+    let moved = window.iter().map(|w| (w.pos - now_pos).length()).fold(0.0, f32::max);
+    let pushes: Vec<glam::Vec2> = window.iter().map(|w| glam::Vec2::from(w.push)).filter(|v| v.x.abs() + v.y.abs() > 0.5).collect();
+    let pushing = pushes.len() as f32 / window.len() as f32;
+    let steady = pushes.iter().map(|v| v.normalize_or_zero()).sum::<glam::Vec2>().length() / pushes.len().max(1) as f32;
+    moved < STUCK_MOVED_M && pushing > STUCK_PUSHING && steady > STUCK_STEADY
 }
 
 pub fn threads() -> usize {

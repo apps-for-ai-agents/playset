@@ -341,3 +341,12 @@ fn starters_meet_their_own_framing_rules() {
         assert!(!has(&r, "camera_close") && !has(&r, "camera_far"), "{g}: {}", r.to_text());
     }
 }
+
+#[test]
+fn a_bot_dodging_in_the_middle_of_an_arena_is_not_stuck() {
+    let path = format!("{}/tests/games/courtyard_waves.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let cfg = Config { runs_per_skill: 4, max_time: 90.0, threads: 8, fixes: false, ..Config::default() };
+    let r = playtest(&loader, &cfg);
+    assert!(!has(&r, "stuck"), "{}", r.to_text());
+}

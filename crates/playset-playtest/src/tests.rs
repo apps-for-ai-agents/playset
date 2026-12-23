@@ -287,3 +287,18 @@ fn masked_brightness_looks_only_at_what_differs_from_the_sky() {
     assert!(masked_mean_luma(&dark, &dark, &sky, 12).unwrap() < 0.14);
     assert_eq!(masked_mean_luma(&sky, &sky, &sky, 12), None);
 }
+
+#[test]
+fn stuck_needs_a_steady_push_not_a_dodge_on_the_spot() {
+    use crate::run::{stuck_window, StuckSample};
+    let at = glam::Vec3::new(0.4, 0.8, 0.0);
+    let wall: Vec<StuckSample> = (0..13).map(|i| StuckSample { t: i as f32 * 0.25, pos: at + glam::Vec3::X * 0.02 * (i % 2) as f32, push: [0.9, 0.3] }).collect();
+    assert!(stuck_window(&wall, at));
+    let dodge: Vec<StuckSample> = (0..13).map(|i| {
+        let a = i as f32 * 2.3;
+        StuckSample { t: i as f32 * 0.25, pos: at + glam::Vec3::new(a.cos(), 0.0, a.sin()) * 0.3, push: [a.cos(), a.sin()] }
+    }).collect();
+    assert!(!stuck_window(&dodge, at));
+    let short: Vec<StuckSample> = wall.iter().take(8).copied().collect();
+    assert!(!stuck_window(&short, at));
+}
