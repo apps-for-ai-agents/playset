@@ -2006,6 +2006,67 @@ that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages c
   are single HTML files of 3,237,275 to 3,242,235 bytes, 3.2 MB each; the engine is 2.29 MB of
   that, packed.
 
+#### Playtest speed, measured on 23 Dec 2026
+
+The README's "times real time" is seconds of simulated play divided by wall-clock seconds, as
+`playset playtest` prints it on its `ran` line: the 28 main runs (8 novice, 8 good, 8 expert,
+3 idle, 1 explorer; 24 for races) to the win, the loss or 120 s, without the fix sweeps
+(`--no-fix`), on 6 bot threads (`--threads 6`), on an Apple M4 Max, with the dev-profile binary the
+gallery is made with (workspace crates at opt-level 1, dependencies at 3; the release binary is
+not measured here). Two runs per game, both shown:
+
+| game | bot | runs | play | wall | x real time |
+|---|---|---|---|---|---|
+| Palm Cove Grand Prix (kart, 6 karts) | racing line | 24 | 2,294 s | 14.7 s, 14.7 s | 156, 156 |
+| Skeleton Siege (twin-stick, 5 waves) | twinstick | 28 | 1,650 s | 16.1 s, 14.8 s | 102, 111 |
+| Canyon Ringrunner (flyer) | flyer | 28 | 1,326 s | 4.4 s, 4.3 s | 304, 308 |
+| Asteroid Run (flyer, space) | flyer | 28 | 1,063 s | 2.5 s, 2.4 s | 427, 434 |
+| Fox Sky Hop (platformer) | platformer | 28 | 490 s | 0.8 s, 0.8 s | 616, 629 |
+| Sky Marble (marble) | marble | 28 | 978 s | 1.2 s, 1.2 s | 795, 799 |
+| Bunny Bop (click game) | pointer | 28 | 1,033 s | 0.3 s, 0.3 s | 2,954, 3,154 |
+
+The race and the shooter are the slowest: six karts drive the full physics for three laps with
+every rival on the racing-line AI, and Skeleton Siege moves up to a dozen sword-swinging skeletons
+that the script also pushes off walls and each other every step. A click game has no player body
+and its pointer bot costs nothing. Speed depends on the game, not only the genre: the earlier
+Skeleton Siege, a different run of the same prompt, played at 914 and 932 times real time on the
+same machine. The
+physics bench above measures the engine alone and gives higher numbers; these are what an agent
+sees.
+
+#### Playset against plain Claude Code, measured on 23 Dec 2026
+
+The README's side-by-side (`docs/vs-plain-claude-code.png`) gives one prompt to the same model
+twice, one run each:
+
+- Prompts: "Use playset to make a kart racing game on a tropical island where I race five rivals
+  over three laps, then export it as a web page." and "Make a kart racing game on a tropical
+  island where I race five rivals over three laps, as one self-contained web page, index.html."
+- Both are `claude -p` (Claude Code 2.1.357, `claude-opus-5-5`) in a new empty folder, with a
+  minimal environment and `--setting-sources ""`: no settings, CLAUDE.md, memory or skills, only
+  Claude Code's built-in plugins. The Playset run has only the Playset MCP server's tools
+  (`--strict-mcp-config` with only that server, `--tools ""`); the plain run has Read, Write, Edit,
+  Glob and Grep and no MCP server. Neither has a shell or a browser.
+- Time is the session's wall clock and cost is the session's `total_cost_usd`, both from the
+  final `result` line of `--output-format stream-json`.
+- "Does it work" is one autopilot that plays both pages in headless Chrome: it holds the gas and
+  steers along the trail of the leading rival, for up to 240 s, and logs console errors. A run
+  counts as working if it finishes three laps with no error.
+
+| | Playset | plain Claude Code |
+|---|---|---|
+| wall time | 288 s | 713 s |
+| cost | $0.25 | $2.40 |
+| agent turns, tool calls | 15, 14 | 9, 8 |
+| output | `game.js`, 8 lines; one 3.24 MB HTML file | `index.html`, 1,186 lines, 60,064 bytes |
+| tested by the agent | `check` twice, 4 playtests (72 bot races), a clip and a screenshot | not run; it says "I haven't run it in a browser" |
+| autopilot | 3 laps, 6th of 6 in 2:24.7, no console errors | 3 laps, 6th of 6 in 1:50.6, no console errors |
+
+The autopilot is weaker than the rivals in both games, so both finish last; it shows that each
+race starts, counts three laps and ends, not which is harder. One run each is a sample, not a
+distribution. A mini-golf prompt run the same way earlier that day gave 357 s and $1.41 for Playset
+against 970 s and $2.92 for plain Claude Code, and the plain golf game was as playable.
+
 #### Unity and Godot, measured on 22 Dec 2026
 
 Reproduce with `python3 scripts/rival-sizes.py` (standard library only). `--stream` adds the
