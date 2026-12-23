@@ -231,6 +231,7 @@ impl Pilot {
 }
 
 pub const CAM_MIN_S: f32 = 0.3;
+pub const NOVICE_FIRST_LOOK_S: f32 = 2.5;
 pub const LAUNCH_VY: f32 = 40.0;
 
 #[allow(clippy::too_many_arguments)]
@@ -524,6 +525,8 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
     let mut keylog = KeyLog::default();
     let track_len = world.track_length().max(1.0);
     let fall_y = world.bounds.0.y.min(world.floor_y) - 15.0;
+    let mut first_look = world.race_laps.is_none() && !matches!(spec.bot, BotKind::Pointer | BotKind::Idle | BotKind::Explorer);
+    let mut look_from: Option<f32> = None;
     for step in 0..max_steps {
         let seen_owned = pilot.see(&obs);
         let seen: &Obs = &seen_owned;
@@ -552,6 +555,16 @@ pub fn run_one(loader: &dyn Loader, world: &World, spec: &RunSpec) -> RunResult 
         } else {
             let raw = bot.act(seen, world, &mut ctx);
             input = if spec.bot == BotKind::Pointer { raw } else { pilot.press(raw) };
+        }
+        if spec.skill == Skill::Novice && first_look && !obs.frozen && obs.race.is_none() {
+            if look_from.is_none() {
+                look_from = Some(obs.time);
+            }
+            if obs.time - look_from.unwrap_or(0.0) < NOVICE_FIRST_LOOK_S {
+                input = Input::default();
+            } else {
+                first_look = false;
+            }
         }
         let t0 = Instant::now();
         keylog.see(&input, obs.time);

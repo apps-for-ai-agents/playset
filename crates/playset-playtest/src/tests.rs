@@ -191,7 +191,7 @@ fn error_parsing() {
 #[test]
 fn names_did_you_mean() {
     assert_eq!(did_you_mean("plaformer", crate::check::CONTROLLERS), Some("platformer"));
-    assert_eq!(did_you_mean("onupdate", crate::check::API), Some("onUpdate"));
+    assert_eq!(did_you_mean("onupdate", crate::check::g_api()), Some("onUpdate"));
     let names = Names { prefabs: vec!["coin", "flag", "marble", "hero"], sfx: vec!["coin", "jump"], music: vec!["upbeat"], fx: vec!["sparkle"], skies: vec!["day", "sunset"], colors: vec!["crimson", "gold"] };
     let src = "g.world({ sky: \"sunst\" })\nconst b = g.spawn(\"marbel\", { at: [0,1,0], colr: \"crimson\", control: \"marble\" })\ng.sfx(\"coin\")\ng.onUpdat(dt => {})\n";
     let f = static_check(src, &names);

@@ -72,7 +72,12 @@ g.world({ gravity: 12, killY: -20 })                  // lower gravity, fall lim
 ```js
 g.title("Lava Leap")                       // title card and window title
 g.goal("Reach the top without touching lava")   // what winning means, shown and given to bots
+g.title("Putt Park", { goal: "Sink the ball in three holes", controls: "A/D aim, W/S power, Space putt" })
 ```
+
+The title card and the controls hint show the keys of the player's controller. When your game
+reads keys itself (`g.key`, `g.onKey`), say what they do with `controls`: comma-separated items,
+each the keys then what they do.
 
 ## Spawning
 
@@ -415,12 +420,22 @@ where players die and what feels off. Help it:
 - Declare the numbers worth tuning: `const jump = g.tune("jump", 2.4, { min: 1.5, max: 4 })`.
   The playtester sweeps them and reports which values make the game best.
 - Record what matters: `g.metric("height", hero.y)`, `g.metric("enemies", g.count("enemy"))`.
+- The novice bot waits 2.5 s before its first input, as a first-time player reading the controls
+  does. If standing still loses (a wall straight ahead, fuel or a timer running out), `check`
+  reports `lose_at_start`: start the player facing open space and give the first seconds a grace.
 - If winning needs more than walking to the goal, give the bot a hint or a policy:
 
 ```js
 g.bot({ order: ["key", "door", "goal"] })                 // hints: visit these in order
 g.bot((obs) => ({ move: [0, 1], jump: obs.player.y < 1 }))    // or play directly: stick [x, y]
 ```
+
+## When a game is done
+
+A game is done when `check` has no errors and the last `playtest` has no `too_easy`, `too_hard`,
+`stuck`, `lose_at_start` or `goal_overshoot` finding. Those findings describe what a first-time
+player meets in the first minute; fix the game (or the tuned values) rather than arguing with them.
+Then look at `screenshot` and `clip` once more before `export_web`.
 
 ## Gotchas
 

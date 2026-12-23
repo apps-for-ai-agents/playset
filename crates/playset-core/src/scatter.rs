@@ -501,7 +501,7 @@ impl Core {
                 ("tags".to_string(), Val::List(vec![Val::Str("backdrop".into())])),
             ];
             if style == "hills" {
-                so.push(("snow".into(), Val::Bool(false)));
+                so.push(("params".into(), Val::Map(vec![("snow".into(), Val::Bool(false))])));
             }
             if let Some(c) = color {
                 so.push(("color".into(), Val::Str(c.into())));

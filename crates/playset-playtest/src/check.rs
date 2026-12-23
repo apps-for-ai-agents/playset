@@ -9,20 +9,42 @@ use crate::skill::Skill;
 use crate::world::{fmt_v, World, GOAL};
 use std::collections::BTreeMap;
 
-pub const API: &[&str] = &[
-    "title", "world", "spawn", "model", "camera", "score", "sfx", "music", "fx", "win", "lose", "restart", "onUpdate", "after", "every", "tween", "shake",
-    "hitstop", "slowmo", "flash", "ui", "tune", "metric", "goal", "rand", "time", "dt", "health", "lives", "timer", "wave", "waves", "track", "terrain",
-    "water", "on", "onKey", "onPointer", "pointer", "key", "keys", "bot", "find", "findAll", "all", "destroy", "state", "data", "label", "banner", "player",
-    "input", "light", "sky", "fog", "sun", "ground", "gravity", "pick", "ray", "raycast", "overlap", "path", "spline", "random", "clamp", "lerp", "vec",
-];
+pub fn g_api() -> &'static [&'static str] {
+    static API: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    API.get_or_init(|| {
+        let mut out: Vec<&'static str> = Vec::new();
+        let mut inside = false;
+        for line in playset_script::PRELUDE.lines() {
+            let t = line.trim_start();
+            let indent = line.len() - t.len();
+            if indent == 2 {
+                if inside {
+                    break;
+                }
+                inside = t.starts_with("const g = {");
+                continue;
+            }
+            if !inside || indent != 4 {
+                continue;
+            }
+            let t = t.strip_prefix("get ").or_else(|| t.strip_prefix("set ")).unwrap_or(t);
+            let end = t.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).unwrap_or(t.len());
+            let name = &t[..end];
+            if !name.is_empty() && !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        out
+    })
+}
 
 pub const CONTROLLERS: &[&str] = &["platformer", "kart", "marble", "twinstick", "topdown", "flyer"];
 pub const AIS: &[&str] = &["chase", "patrol", "wander", "path", "turret", "racer", "flee", "follow"];
-pub const SPAWN_OPTS: &[&str] = &[
-    "at", "pos", "color", "colour", "scale", "size", "rot", "rotation", "yaw", "tag", "tags", "control", "ai", "body", "mass", "data", "speed", "jump",
-    "health", "static", "sensor", "params", "target", "path", "range", "emissive", "shadow", "name", "friction", "bounce", "gravity", "label", "parent",
-    "radius", "height", "width", "depth", "length", "kind", "variant", "seed", "flip", "spin", "bob", "glow", "light", "text", "solid", "trigger", "glass",
-];
+pub fn spawn_opts() -> Vec<&'static str> {
+    let mut v = playset_core::spawn::SPAWN_OPTS.to_vec();
+    v.extend(["data", "prefab", "type", "model"]);
+    v
+}
 
 pub fn edit_distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.to_ascii_lowercase().chars().collect();
@@ -109,7 +131,7 @@ impl Names<'static> {
             music: playset_audio::Mixer::music_styles().to_vec(),
             fx: playset_fx::Fx::preset_names().to_vec(),
             skies: playset_core::SKIES.to_vec(),
-            colors: playset_scene::presets::NAMED_COLORS.iter().map(|c| c.0).collect(),
+            colors: playset_scene::presets::NAMED_COLORS.iter().map(|c| c.0).chain(playset_core::val::TOY_PALETTE.iter().map(|c| c.0)).chain(playset_core::val::CSS_COLORS.iter().map(|c| c.0)).collect(),
         }
     }
 }
@@ -152,6 +174,7 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut seen: Vec<(String, String)> = Vec::new();
     let models = user_models(source);
+    let spawn_known = spawn_opts();
     let mut prefabs = names.prefabs.clone();
     prefabs.extend(models.iter().map(|m| m.as_str()));
     for (i, raw) in source.lines().enumerate() {
@@ -192,7 +215,7 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
         while let Some(p) = line[from..].find("color:") {
             let at = from + p + 6;
             if let Some(name) = string_arg(&line[at..]) {
-                if !name.starts_with('#') && !name.starts_with("rgb") {
+                if !name.starts_with('#') && !name.starts_with("rgb") && playset_core::Val::Str(name.clone()).color().is_none() {
                     push(unknown("color", &name, ln, &names.colors), ("color".into(), name));
                 }
             }
@@ -204,8 +227,8 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
             let before = line[..from + p].chars().last().unwrap_or(' ');
             if !before.is_ascii_alphanumeric() && before != '_' && before != '.' {
                 let id = ident_after(&line[at..]);
-                if !id.is_empty() && !API.contains(&id.as_str()) {
-                    if let Some(m) = did_you_mean(&id, API) {
+                if !id.is_empty() && !g_api().contains(&id.as_str()) {
+                    if let Some(m) = did_you_mean(&id, g_api()) {
                         push(
                             Some(Finding::warning("unknown_api", format!("line {ln}: g.{id} is not part of the API")).line(Some(ln)).fix(format!("did you mean g.{m}?"))),
                             ("api".into(), id),
@@ -236,8 +259,8 @@ pub fn static_check(source: &str, names: &Names) -> Vec<Finding> {
                         '}' | ']' | ')' => depth -= 1,
                         ':' if depth == 0 && in_key => {
                             let k = key.trim().to_string();
-                            if !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !SPAWN_OPTS.contains(&k.as_str()) {
-                                if let Some(m) = did_you_mean(&k, SPAWN_OPTS) {
+                            if !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !spawn_known.contains(&k.as_str()) {
+                                if let Some(m) = did_you_mean(&k, &spawn_known) {
                                     push(
                                         Some(Finding::warning("unknown_option", format!("line {ln}: g.spawn option \"{k}\" is not known")).line(Some(ln)).fix(format!("did you mean \"{m}\"?"))),
                                         ("opt".into(), k.clone()),
@@ -349,6 +372,72 @@ pub fn walk_camera(loader: &dyn Loader, secs: f32) -> Vec<Finding> {
     out
 }
 
+pub const OVERSHOOT_PAST_M: f32 = 15.0;
+pub const OVERSHOOT_RUNS_ON_S: f32 = 6.0;
+
+pub fn overshoot_probe(loader: &dyn Loader, world: &World, secs: f32) -> Option<Finding> {
+    if world.genre != crate::world::Genre::Flyer {
+        return None;
+    }
+    let goal = world.goals.first()?;
+    let start = world.start;
+    let axis = Vec3::new(goal.pos.x - start.x, 0.0, goal.pos.z - start.z).normalize_or_zero();
+    if axis == Vec3::ZERO {
+        return None;
+    }
+    let goal_along = (goal.pos - start).dot(axis);
+    let side_r = goal.half.x.max(goal.half.z) + 6.0;
+    for side in [1.0f32, -1.0] {
+        let Ok(mut sim) = loader.load(&LoadOpts { seed: 1, ..LoadOpts::default() }) else { return None };
+        let lateral = axis.cross(Vec3::Y) * side;
+        let beside = goal.pos + lateral * side_r;
+        let mut passed: Option<(f32, Vec3)> = None;
+        let steps = (secs * 60.0) as u32;
+        let mut input = Input::default();
+        for step in 0..steps {
+            if sim.step(&input).is_err() {
+                break;
+            }
+            if step % 3 != 0 {
+                continue;
+            }
+            let obs = sim.observe();
+            if obs.won || obs.lost {
+                break;
+            }
+            let Some(p) = obs.player_ent() else { break };
+            let along = (p.pos - start).dot(axis);
+            let target = if along < goal_along { beside } else { beside + axis * 400.0 };
+            let to = Vec3::new(target.x - p.pos.x, 0.0, target.z - p.pos.z).normalize_or_zero();
+            let fwd = if p.vel.length_squared() > 0.5 { p.vel } else { p.fwd };
+            let fwd = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or_zero();
+            let mut diff = to.x.atan2(to.z) - fwd.x.atan2(fwd.z);
+            while diff > std::f32::consts::PI {
+                diff -= std::f32::consts::TAU;
+            }
+            while diff < -std::f32::consts::PI {
+                diff += std::f32::consts::TAU;
+            }
+            input = Input { move_dir: [(-diff * 3.0).clamp(-1.0, 1.0), ((target.y - p.pos.y) * 0.25).clamp(-1.0, 1.0)], jump: true, ..Input::default() };
+            if along > goal_along + goal.half.z.max(goal.half.x) + OVERSHOOT_PAST_M && passed.is_none() {
+                passed = Some((obs.time, p.pos));
+            }
+            if let Some((t, at)) = passed {
+                if obs.time - t >= OVERSHOOT_RUNS_ON_S {
+                    let beyond = along - goal_along;
+                    return Some(
+                        Finding::warning("goal_overshoot", format!("flying on past the {} (boost held, passing {:.0} m to its side), the player is {:.0} m beyond it at {:.1} s and the game is still running: nothing ends the run, turns the player back or shows the way back", goal.name, side_r, beyond, obs.time))
+                            .at(at)
+                            .line(goal.line)
+                            .fix("when the player passes the goal, end the run (g.lose(\"You missed the station\")) or turn them back with a visible guide, or make the goal a gate wider than the route so passing it counts"),
+                    );
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn check_verdict(r: &Report) -> String {
     let n = |k: usize, w: &str| format!("{k} {w}{}", if k == 1 { "" } else { "s" });
     if !r.loaded {
@@ -361,6 +450,7 @@ pub fn check_verdict(r: &Report) -> String {
 }
 
 pub const PLAYFIELD_DARK_LUMA: f32 = 0.07;
+pub const IDLE_CHECK_S: f32 = 8.0;
 
 pub fn playfield_finding(img: &Image, points: &[(f32, f32)], time: f32) -> Option<Finding> {
     let luma = patch_median(img, points)?;
@@ -533,7 +623,8 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let main = if world.race_laps.is_some() { BotKind::Script } else { BotKind::for_genre(world.genre) };
     let mut runs = Vec::new();
     for (i, bot) in [BotKind::Idle, main, BotKind::Explorer].iter().enumerate() {
-        let spec = RunSpec { index: i, bot: *bot, skill: Skill::Good, seed: 1 + i as u64, max_time: seconds, tunables: BTreeMap::new(), overrides: BTreeMap::new() };
+        let max_time = if *bot == BotKind::Idle { seconds.max(IDLE_CHECK_S) } else { seconds };
+        let spec = RunSpec { index: i, bot: *bot, skill: Skill::Good, seed: 1 + i as u64, max_time, tunables: BTreeMap::new(), overrides: BTreeMap::new() };
         runs.push(run_one(loader, &world, &spec));
     }
     if world.has_player && world.race_laps.is_none() {
@@ -545,8 +636,14 @@ pub fn check(loader: &dyn Loader, seconds: f32) -> CheckRun {
     let idle = &runs[0];
     if let Some((t, from, _)) = idle.fell {
         findings.push(Finding::error("falls_at_start", format!("standing still, the player falls out of the world after {:.1} s from {}: nothing holds it up", t, fmt_v(from))).at(from).fix("put a floor under the spawn point or spawn the player on top of one"));
-    } else if idle.outcome == Outcome::Lost && idle.time < seconds {
-        findings.push(Finding::warning("lose_at_start", format!("standing still, the player loses after {:.1} s: \"{}\"", idle.time, idle.message)));
+    } else if idle.outcome == Outcome::Lost && idle.time < seconds.max(IDLE_CHECK_S) {
+        findings.push(
+            Finding::warning("lose_at_start", format!("standing still, the player loses after {:.1} s: \"{}\"; a first-time player reads the controls for a few seconds before touching anything", idle.time, idle.message))
+                .fix("start the player facing open space along the route, and give the first seconds a grace period before damage, fuel or score losses"),
+        );
+    }
+    if world.has_player {
+        findings.extend(overshoot_probe(loader, &world, 90.0));
     }
     let inp = crate::analyse::Input { world: &world, runs: &runs, main, source: loader.source(), label: &label };
     let (more, _, _) = crate::analyse::analyse(&inp);
