@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A WebGPU game engine that exports one HTML file: Playset</title>
+<meta name="description" content="Playset exports a 3D game as one 3.2 MB HTML file: WebGPU with a WebGL2 fallback, sound, keyboard, gamepad and touch. First frame in 220 ms on an M4 Max.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/web-export/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="One HTML file, WebGPU with a WebGL2 fallback">
+<meta property="og:description" content="A 3.2 MB file per game, first frame in 220 ms, 60 fps on both backends.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/web-export/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:One-file web export-->
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap split">
+<div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / One-file web export</nav>
+<h1>One HTML file, WebGPU with a WebGL2 fallback</h1>
+<p class="lede">Every Playset game exports as one self-contained HTML file of about 3.2 MB: WebGPU with a WebGL2 fallback, sound, keyboard, gamepad and touch. On an M4 Max the first frame appears in 220 ms on WebGPU and 310 ms on WebGL2, and the games run at 60 fps on both backends.</p>
+</div>
+<div class="media-frame" data-reveal>
+<img src="../island-kart/cover.jpg" width="1280" height="720" alt="Screenshot of Palm Cove Grand Prix, the kart race" decoding="async">
+<video muted loop playsinline preload="none" data-autoplay data-src="../assets/media/kart-loop-640.mp4" aria-hidden="true"></video>
+</div>
+</div>
+</section>
+
+<section class="sec" id="inside" aria-labelledby="inside-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="inside-h">What is in the file</h2>
+<p>The engine runs in the browser as WebAssembly: core, physics, meshes, effects, the renderer and the audio mixer. The game script runs in the browser's own JavaScript engine. Nothing is fetched; the file works from any static host and from <code>file://</code>.</p>
+</div>
+<div data-in>
+<div class="filebar" role="img" aria-label="Of a 3.24 MB exported game, the engine is 2.29 MB, packed"><div class="eng">Engine, packed: 2.29 MB</div><div class="rest">Page, host, audio and game</div></div>
+<div class="filebar-l"><span>0</span><span>3.24 MB, one HTML file</span></div>
+</div>
+<div class="cols gap-top">
+<div><h3>The engine</h3><p>The wgpu renderer, Rapier physics and the rest of the engine, written in Rust and compiled to WebAssembly, stored in the page as raw-deflated base64 and unpacked by the browser while the loading bar follows the bytes.</p></div>
+<div style="--d:100"><h3>The game</h3><p>The agent's <code>game.js</code>, kept as written, so script errors in the browser point at the same lines the agent wrote.</p></div>
+<div style="--d:200"><h3>The page</h3><p>A loader, a title card with the controls, touch controls on phones, a pause screen, sound through an AudioWorklet, and buttons for mute and full screen.</p></div>
+</div>
+</div>
+</section>
+
+<section class="sec" id="numbers" aria-labelledby="numbers-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="numbers-h">Numbers</h2>
+<p>Measured on 22 and 23 December 2026; the browser figures are from an Apple M4 Max.</p>
+</div>
+<div class="speed" data-in>
+<div class="row"><b>First frame, WebGPU</b><span class="meter ps" aria-hidden="true"><i style="--v:.7097"></i></span><span>220 ms</span></div>
+<div class="row"><b>First frame, WebGL2</b><span class="meter ps" aria-hidden="true"><i style="--v:1"></i></span><span>310 ms</span></div>
+</div>
+<table class="figs gap-top" data-reveal>
+<tbody>
+<tr><th scope="row">Exported web game</th><td class="ps">3.2 MB, one HTML file; the engine is 2.29 MB of that, packed</td></tr>
+<tr><th scope="row">Frame rate in the browser</th><td class="ps">60 fps, p95 16.8 ms, on both backends</td></tr>
+<tr><th scope="row">Backends</th><td class="ps">WebGPU first, WebGL2 automatically when WebGPU is missing or fails</td></tr>
+<tr><th scope="row">Input</th><td class="ps">Keyboard, gamepad and touch</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="sec" id="host" aria-labelledby="host-h">
+<div class="wrap split">
+<div class="sec-head">
+<h2 id="host-h">Host it anywhere</h2>
+<p>An exported game is a static file. Put it on any static host; this gallery is served by GitHub Pages, one folder per game.</p>
+<div class="cta"><a class="btn btn-primary" href="../island-kart/">Play Palm Cove Grand Prix</a><a class="btn btn-ghost" href="../#games">All seven games</a></div>
+</div>
+<div class="code" style="--d:120"><pre><span class="c"># the MCP tool the agent calls</span>
+<span class="cmd">export_web</span>
+<span class="c"># the same from the command line</span>
+<span class="cmd">playset export game.js -o game.html</span></pre></div>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>Is Playset built on three.js?</summary><div class="a"><p>No. Playset has its own wgpu renderer in Rust, compiled for the browser; it uses WebGPU where available and falls back to WebGL2.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">Keep reading</h2>
+<div class="related">
+<a href="../"><b>Playset</b><span>Unity for AI agents: the engine, the playtest bots and the gallery.</span></a>
+<a href="../vs-unity/"><b>Playset vs Unity</b><span>18.2 MB against a 9.26 GB editor, measured.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>

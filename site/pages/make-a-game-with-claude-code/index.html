@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a 3D game with Claude Code from one sentence</title>
+<meta name="description" content="Claude Code made a kart race in 4 min 48 s for $0.25 with Playset, and its bots tested the difficulty. Seven playable games, prompts and transcripts.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/make-a-game-with-claude-code/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Make a 3D game with Claude Code">
+<meta property="og:description" content="A kart race in 4 min 48 s for $0.25, tested by bots. Seven playable games with prompts and transcripts.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/make-a-game-with-claude-code/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:Make a game with Claude Code-->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"HowTo","name":"Make a 3D game with Claude Code and Playset","step":[{"@type":"HowToStep","name":"Install Playset","text":"Download the Playset release for your system: one curl line on macOS or Linux, a zip on Windows."},{"@type":"HowToStep","name":"Add it to Claude Code","text":"Run claude mcp add playset with the path to the playset binary and the word mcp."},{"@type":"HowToStep","name":"Describe the game in one sentence","text":"Ask Claude Code: Use playset to make a kart racing game on a tropical island where I race five rivals over three laps, then export it as a web page."},{"@type":"HowToStep","name":"Play the exported page","text":"Open the one HTML file Playset exported in any browser with WebGPU or WebGL2."}]}
+</script>
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap split">
+<div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / Make a game with Claude Code</nav>
+<h1>Make a game with Claude Code</h1>
+<p class="lede">Claude Code can write a whole game by hand, but it cannot play it to see whether it is fun or even winnable. With Playset, it writes a short game script, runs bots that playtest it, and fixes what they report. One kart prompt took 4 min 48 s and $0.25 with Playset, against 11 min 53 s and $2.40 by hand.</p>
+<div class="cta"><a class="btn btn-primary" href="#setup">Set it up</a><a class="btn btn-ghost" href="#prompts">See the prompts</a></div>
+</div>
+<div class="media-frame" data-reveal>
+<img src="../assets/media/how-poster.webp" width="800" height="450" alt="" decoding="async">
+<video muted loop playsinline preload="none" data-autoplay data-src="../assets/media/how.mp4" aria-label="Claude Code makes a canyon flying game from one sentence; Playset's check catches a soft-lock and its playtest calls the game too easy; Claude adds rock spires and tunes them until novice bots win 5 of 8; the game plays in a browser"></video>
+</div>
+</div>
+</section>
+
+<section class="sec" id="setup" aria-labelledby="setup-h">
+<div class="wrap try">
+<div class="sec-head">
+<h2 id="setup-h">Set it up in a minute</h2>
+<p>Playset is one file. Download it and add it to Claude Code as an MCP server; nothing else to install.</p>
+<p class="small">More detail on the <a href="../install/">install page</a>.</p>
+</div>
+<div style="--d:120">
+<!--#install-->
+</div>
+</div>
+</section>
+
+<section class="sec" id="prompts" aria-labelledby="prompts-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="prompts-h">Prompts that worked</h2>
+<p>Each gallery game came from one of these sentences, run by Claude Code (claude-opus-5-5) in a new empty folder with no settings, CLAUDE.md, memory or skills. Its only tools were Playset's: no shell and none of Claude Code's own file tools.</p>
+</div>
+<ol class="prs">
+<!--#prompts-->
+</ol>
+</div>
+</section>
+
+<section class="sec" id="session" aria-labelledby="session-h">
+<div class="wrap split" style="align-items:start">
+<div class="sec-head">
+<h2 id="session-h">What happens during a session</h2>
+<p>A game is one JavaScript file. The agent writes it, and Playset tells it the truth about it. Every tool reads and writes only inside the folder the server runs in.</p>
+</div>
+<ul class="tools">
+<li><code>guide</code><span>The whole API in one read: prefabs, controllers, camera, rules, tuning</span></li>
+<li><code>api_search</code><span>Finds a function, prefab, option or colour by name, with "did you mean"</span></li>
+<li><code>new_game</code><span>A small, beatable starter for a genre</span></li>
+<li><code>check</code><span>Script errors with line numbers, unknown names with "did you mean", things inside each other or under the ground, a camera that shows only sky, a game you lose by reading the controls, a goal you can fly past forever</span></li>
+<li><code>playtest</code><span>Bots at novice, good and expert skill play the real physics at 100 to 3,000 times real time, then report win rates, where and why runs fail, boredom, difficulty, and fixes measured by re-running with changed values</span></li>
+<li><code>run_steps</code><span>Exact key presses frame by frame, with the player's position every 0.5 s, events and errors</span></li>
+<li><code>screenshot</code><span>The rendered frame, from the game camera or other angles</span></li>
+<li><code>clip</code><span>A GIF or MP4 of a bot playing, plus a contact sheet the agent can look at</span></li>
+<li><code>export_web</code><span>One self-contained HTML file: WebGPU with a WebGL2 fallback, sound, keyboard, gamepad and touch</span></li>
+<li><code>read_file</code>, <code>write_file</code>, <code>edit_file</code><span>For clients without file tools</span></li>
+</ul>
+</div>
+</section>
+
+<section class="sec" id="compare" aria-labelledby="compare-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="compare-h">With Playset and without</h2>
+<p>One kart prompt, the same model, one run each.</p>
+</div>
+<table class="cmp" data-in>
+<thead><tr><th scope="col"><span class="vh">Measure</span></th><th scope="col" class="ps">Claude Code with Playset</th><th scope="col">Plain Claude Code</th></tr></thead>
+<tbody>
+<tr><th scope="row">Time</th><td class="ps" data-l="With Playset"><strong>4 min 48 s</strong><span class="meter" aria-hidden="true"><i style="--v:.4039"></i></span></td><td data-l="Plain Claude Code"><strong>11 min 53 s</strong><span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td></tr>
+<tr><th scope="row">Cost</th><td class="ps" data-l="With Playset"><strong>$0.25</strong><span class="meter" aria-hidden="true"><i style="--v:.1042"></i></span></td><td data-l="Plain Claude Code"><strong>$2.40</strong><span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td></tr>
+<tr><th scope="row">What it wrote</th><td class="ps" data-l="With Playset">8 lines of <code>game.js</code></td><td data-l="Plain Claude Code">1,186 lines of HTML and JavaScript, its own renderer, physics and rival AI</td></tr>
+<tr><th scope="row">Did it test the game?</th><td class="ps" data-l="With Playset">4 playtests of 18 bot races: every bot won, so it sped the rivals up; then no novice won, so it settled in between at novice 3 of 6</td><td data-l="Plain Claude Code">No: "I haven't run it in a browser"</td></tr>
+<tr><th scope="row">Does it play?</th><td class="ps" data-l="With Playset">Yes, 3 laps with no errors</td><td data-l="Plain Claude Code">Yes, 3 laps with no errors, and a fuller race UI (minimap, standings, results table)</td></tr>
+</tbody>
+</table>
+<p class="vs-sum">Plain Claude Code can write a working kart race blind. Playset made one in 40 % of the time for a tenth of the cost, and its difficulty was measured, not guessed. How it was run is in <a href="https://github.com/mikamika06/playset/blob/main/DESIGN.md#playset-against-plain-claude-code-measured-on-23-dec-2026">DESIGN.md</a>.</p>
+</div>
+</section>
+
+<section class="sec" id="tips" aria-labelledby="tips-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="tips-h">Tips from the gallery runs</h2>
+</div>
+<div class="cols">
+<div><h3>Expect a follow-up</h3><p>The gallery games are picked, not first tries: each is the best of 2 to 6 runs of its prompt, and two other prompts never made a game good enough to show. A first run of your own sentence may need a follow-up or two.</p></div>
+<div style="--d:100"><h3>Watch the novice</h3><p>The novice bot sees only the camera view, reads the controls for a couple of seconds, reacts a quarter second late and brakes too late, so it fails where a first-time player would. <a href="../playtest/">How the playtest works</a>.</p></div>
+<div style="--d:200"><h3>Ask for the web page</h3><p>End the sentence with "then export it as a web page", as every gallery prompt does, and the agent finishes with <code>export_web</code>: one HTML file you can host anywhere.</p></div>
+</div>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>Can Claude make a game?</summary><div class="a"><p>Yes. Claude Code can write a playable browser game by hand; in our test it wrote 1,186 lines for a kart race in 11 min 53 s for $2.40 but did not test it. With Playset it wrote 8 lines of game script, playtested it with bots and finished in 4 min 48 s for $0.25.</p></div></details>
+<details><summary>How do I make a game with AI?</summary><div class="a"><p>Use a coding agent such as Claude Code with a game engine it can drive. With Playset: install it, add it with <code>claude mcp add playset</code>, and describe the game in one sentence. The agent writes the game, bots playtest it, and it exports a web page.</p></div></details>
+<details><summary>Can Claude make a game in Unity?</summary><div class="a"><p>Claude Code can work on Unity projects through community Unity MCP servers, which need the Unity editor installed. Playset is a separate 18 MB engine built for agents: no editor, and games export as one HTML file.</p></div></details>
+<details><summary>How much does it cost to make a game with Claude Code?</summary><div class="a"><p>In the Playset gallery, each game cost $0.34 to $1.25 in Claude usage and took 74 s to 12 minutes from one sentence. Playset itself is free and open source.</p></div></details>
+<details><summary>Can Claude Code test its own game?</summary><div class="a"><p>With Playset, yes: the <code>playtest</code> tool runs bots at three skill levels and reports win rates, where players fail and what to change, and <code>clip</code> returns a GIF of a bot playing for the agent to look at.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">More for agents that make things</h2>
+<div class="related">
+<a href="https://mikamika06.github.io/ledge/"><b>Ledge</b><span>Making 2D levels in Godot? Ledge plays a Godot level headless and says which jump is too high.</span></a>
+<a href="https://mikamika06.github.io/voxyard/"><b>voxyard</b><span>To let Claude Code build in a voxel world, see voxyard.</span></a>
+<a href="https://mikamika06.github.io/earful/"><b>earful</b><span>For a soundtrack written by the same agent, earful renders and masters it.</span></a>
+<a href="../unity-mcp/"><b>Unity MCP or Playset</b><span>When a Unity MCP server is the better choice, and when it is not.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>

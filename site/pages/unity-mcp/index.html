@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unity MCP or Playset? Game making with Claude Code</title>
+<meta name="description" content="A Unity MCP server connects Claude Code to the Unity editor. Playset is an 18 MB engine the agent drives directly, with bots that playtest every game.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/unity-mcp/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Unity MCP, or an engine built for the agent">
+<meta property="og:description" content="Unity MCP drives the Unity editor. Playset is an 18 MB engine the agent drives directly, with playtest bots.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/unity-mcp/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:Unity MCP or Playset-->
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / Unity MCP or Playset</nav>
+<h1>Unity MCP, or an engine built for the agent</h1>
+<p class="lede">A Unity MCP server connects an AI agent to the Unity editor, so it can manage assets, edit scenes and scripts in a project you already have. Playset takes another route: an 18 MB engine the agent drives on its own, where it writes a game script, bots playtest it, and the result exports as one HTML file.</p>
+</div>
+</section>
+
+<section class="sec" id="two-ways" aria-labelledby="two-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="two-h">Two ways to make a game with an agent</h2>
+</div>
+<table class="cmp" data-in>
+<thead><tr><th scope="col"><span class="vh">Question</span></th><th scope="col">A Unity MCP server</th><th scope="col" class="ps">Playset</th></tr></thead>
+<tbody>
+<tr><th scope="row">What you install</th><td data-l="Unity MCP"><strong>9.26 GB</strong>Unity 6.7 LTS editor on Linux (10.64 GB on macOS), plus the MCP bridge<span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td><td class="ps" data-l="Playset"><strong>18.2 MB</strong>one binary: engine, physics, scripting, audio, playtester, MCP server and web exporter<span class="meter" aria-hidden="true"><i style="--v:.00197"></i></span></td></tr>
+<tr><th scope="row">What the agent edits</th><td data-l="Unity MCP">A Unity project: scenes, assets and scripts</td><td class="ps" data-l="Playset">One <code>game.js</code></td></tr>
+<tr><th scope="row">Testing</th><td data-l="Unity MCP">What you build yourself</td><td class="ps" data-l="Playset">Bots at novice, good and expert skill play the real physics and report where players fail</td></tr>
+<tr><th scope="row">Output</th><td data-l="Unity MCP">Whatever Unity builds</td><td class="ps" data-l="Playset">One 3.2 MB HTML file that plays in any browser with WebGPU or WebGL2</td></tr>
+</tbody>
+</table>
+<div class="scale gap-top" data-in>
+<div class="scale-copy">
+<p>The install sizes on Linux, drawn to scale by area. The small square in the corner is all of Playset.</p>
+<p class="small">Unity figures are Unity 6.7 LTS (6000.7.1f1), measured on 22 December 2026. <a href="../vs-unity/">Method and the full table</a>.</p>
+</div>
+<!--#squares-->
+</div>
+</div>
+</section>
+
+<section class="sec" id="when-unity" aria-labelledby="when-h">
+<div class="wrap split" style="align-items:start">
+<div class="sec-head">
+<h2 id="when-h">When a Unity MCP server is the right choice</h2>
+</div>
+<div class="prose" style="--d:100">
+<p>If you already have a Unity project, a team that works in the editor, or you need console or mobile builds and the Asset Store, a Unity MCP server lets your agent help inside that world. Playset does none of that: it has no editor, no mobile or console builds and no asset store.</p>
+<p>Playset fits a different job: an agent making a small 3D game for the browser from one sentence, with bots that play it to check it can be won, and one HTML file at the end. Every Unity MCP server we know of is listed in <a href="https://mikamika06.github.io/awesome-app-mcp/#unity">Awesome App MCP</a>.</p>
+</div>
+</div>
+</section>
+
+<section class="sec" id="setup" aria-labelledby="setup-h">
+<div class="wrap try">
+<div class="sec-head">
+<h2 id="setup-h">Set up Playset's MCP server</h2>
+<p>One file, then one <code>claude mcp add</code> line. The agent gets twelve tools, from <code>guide</code> to <code>export_web</code>.</p>
+<p class="small"><a href="../make-a-game-with-claude-code/#session">What each tool does</a></p>
+</div>
+<div style="--d:120">
+<!--#install-->
+</div>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>What is Unity MCP?</summary><div class="a"><p>Unity MCP servers give AI assistants such as Claude Code tools to work inside the Unity editor over the Model Context Protocol: manage assets, control scenes and edit scripts. They need Unity installed and running.</p></div></details>
+<details><summary>Is Playset a Unity MCP server?</summary><div class="a"><p>No. Playset is its own 3D engine with its own MCP server. It does not connect to Unity or open Unity projects, and it is not affiliated with Unity Technologies.</p></div></details>
+<details><summary>How much does Playset cost?</summary><div class="a"><p>Nothing. Playset is open source under the MIT licence. You pay only for your agent's usage; the gallery games cost $0.34 to $1.25 each in Claude usage.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">Keep reading</h2>
+<div class="related">
+<a href="../make-a-game-with-claude-code/"><b>Make a game with Claude Code</b><span>Setup, the seven prompts that worked, and what happens in a session.</span></a>
+<a href="../vs-unity/"><b>Playset vs Unity</b><span>Measured sizes, and what Unity does that Playset does not.</span></a>
+<a href="../#games"><b>Play the gallery</b><span>Seven games Claude Code made with Playset.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>

@@ -1,0 +1,51 @@
+# Playset
+
+> Playset is Unity for AI agents: a small 3D game engine in one 18 MB file that your coding agent drives. Claude Code writes the game, Playset's bots playtest it at novice, good and expert skill and say where players fail, and the game exports as one HTML file that plays in any browser. Unity's editor is 9.26 GB on Linux. Playset is not affiliated with or endorsed by Unity Technologies.
+
+Playset runs natively on macOS (Apple silicon) and Linux x86_64; Windows x86_64 builds come from the release workflow. Exported games run in any browser with WebGPU or WebGL2. Its MCP server gives the agent twelve tools: guide, api_search, new_game, check, playtest, run_steps, screenshot, clip, export_web, read_file, write_file, edit_file. MIT licence, version 0.1.0.
+
+## Docs
+
+- [Playset home and gallery](https://mikamika06.github.io/playset/): seven games Claude Code made, how a game gets made, numbers, FAQ
+- [Make a game with Claude Code](https://mikamika06.github.io/playset/make-a-game-with-claude-code/): setup, the prompts that worked, what happens in a session, Playset against plain Claude Code
+- [Unity MCP or Playset](https://mikamika06.github.io/playset/unity-mcp/): driving the Unity editor through MCP compared with an engine built for the agent
+- [Playset vs Unity](https://mikamika06.github.io/playset/vs-unity/): measured install sizes and what each is for
+- [Playtest bots](https://mikamika06.github.io/playset/playtest/): the novice, good and expert bots, a report, playtest speed
+- [One-file web export](https://mikamika06.github.io/playset/web-export/): what is inside a 3.2 MB exported game
+- [Install](https://mikamika06.github.io/playset/install/): download, add to Claude Code, build from source
+- [README](https://github.com/mikamika06/playset/blob/main/README.md)
+- [DESIGN.md](https://github.com/mikamika06/playset/blob/main/DESIGN.md): how the engine fits together and how every number was measured
+- [AGENTS.md](https://github.com/mikamika06/playset/blob/main/AGENTS.md): the guide agents read
+
+## Games
+
+- [Canyon Ringrunner](https://mikamika06.github.io/playset/canyon-flyer/): flying game
+- [Palm Cove Grand Prix](https://mikamika06.github.io/playset/island-kart/): kart race
+- [Fox Sky Hop](https://mikamika06.github.io/playset/fox-islands/): 3D platformer
+- [Sky Marble](https://mikamika06.github.io/playset/sky-marble/): marble game
+- [Asteroid Run](https://mikamika06.github.io/playset/space-run/): spaceship through an asteroid field
+- [Skeleton Siege](https://mikamika06.github.io/playset/skeleton-siege/): twin-stick shooter
+- [Bunny Bop](https://mikamika06.github.io/playset/bunny-garden/): click game
+
+## Install
+
+macOS (Apple silicon):
+
+```sh
+curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz
+claude mcp add playset -- "$PWD/playset-macos-arm64/playset" mcp
+```
+
+Linux x86_64:
+
+```sh
+curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz
+claude mcp add playset -- "$PWD/playset-linux-x86_64/playset" mcp
+```
+
+Windows x86_64: download `playset-windows-x86_64.zip` from the latest release.
+
+## Optional
+
+- [Repository](https://github.com/mikamika06/playset)
+- [Latest release](https://github.com/mikamika06/playset/releases/latest)

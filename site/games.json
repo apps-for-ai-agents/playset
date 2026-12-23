@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "canyon-flyer",
+    "kind": "Flying game",
+    "line": "Pilot a little plane through rings across a red desert canyon at sunset.",
+    "page_title": "Canyon Ringrunner: a flying game Claude Code made",
+    "description": "Pilot a little plane through rings across a red desert canyon at sunset. Made by Claude Code with Playset from one sentence in 111 s. Plays in your browser.",
+    "size": "w7 tall"
+  },
+  {
+    "slug": "island-kart",
+    "kind": "Kart race",
+    "line": "Race five rivals over three laps on a tropical island.",
+    "page_title": "Palm Cove Grand Prix: a kart race Claude Code made",
+    "description": "Race five rivals over three laps on a tropical island. Made by Claude Code with Playset from one sentence in 145 s for $0.40. Plays in your browser.",
+    "size": "w5 tall"
+  },
+  {
+    "slug": "fox-islands",
+    "kind": "3D platformer",
+    "line": "Hop a little fox across floating sky islands, collect gems and reach the flag.",
+    "page_title": "Fox Sky Hop: a 3D platformer Claude Code made",
+    "description": "Hop a little fox across floating sky islands, collect gems and reach the flag. Made by Claude Code with Playset in 82 s. Plays in your browser.",
+    "size": ""
+  },
+  {
+    "slug": "sky-marble",
+    "kind": "Marble game",
+    "line": "Roll a glass marble down a twisting sky track past ramps and spinning bars.",
+    "page_title": "Sky Marble: a marble game Claude Code made",
+    "description": "Roll a glass marble down a twisting sky track past ramps and spinning bars. Made by Claude Code with Playset from one sentence. Plays in your browser.",
+    "size": ""
+  },
+  {
+    "slug": "space-run",
+    "kind": "Space game",
+    "line": "Fly a little spaceship through an asteroid field to a space station.",
+    "page_title": "Asteroid Run: a space game Claude Code made",
+    "description": "Fly a little spaceship through an asteroid field to a space station. Made by Claude Code with Playset from one sentence in 82 s. Plays in your browser.",
+    "size": ""
+  },
+  {
+    "slug": "skeleton-siege",
+    "kind": "Twin-stick shooter",
+    "line": "Defend a castle courtyard from waves of skeletons as a little robot.",
+    "page_title": "Skeleton Siege: a twin-stick shooter Claude Code made",
+    "description": "Defend a castle courtyard from waves of skeletons as a little robot. Made by Claude Code with Playset from one sentence. Plays in your browser.",
+    "size": "w5 tall"
+  },
+  {
+    "slug": "bunny-garden",
+    "kind": "Click game",
+    "line": "Bop the bunnies popping out of a vegetable garden before they eat the carrots.",
+    "page_title": "Bunny Bop: a click game Claude Code made",
+    "description": "Bop the bunnies popping out of a vegetable garden before they eat the carrots. Made by Claude Code with Playset in 74 s. Plays in your browser.",
+    "size": "w7 tall"
+  }
+]

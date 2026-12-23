@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playset vs Unity: 18.2 MB against a 9.26 GB editor</title>
+<meta name="description" content="Unity 6.7 LTS is 9.26 GB on Linux and 10.64 GB on macOS; Playset is 18.2 MB. What each is for, what Playset cannot do, and the measured numbers.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/vs-unity/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Playset vs Unity: 18.2 MB vs 9.26 GB">
+<meta property="og:description" content="What each is for, what Playset cannot do, and the measured sizes.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/vs-unity/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:Playset vs Unity-->
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / Playset vs Unity</nav>
+<h1>Playset and Unity, compared honestly</h1>
+<p class="lede">Unity is a full game engine and editor for people and teams; Playset is a small engine for an AI agent to drive. Measured on 22 and 23 December 2026, Unity 6.7 LTS installs to 9.26 GB on Linux and 10.64 GB on macOS. Playset is one 18.2 MB binary, and its web games are 3.2 MB each.</p>
+</div>
+</section>
+
+<section class="sec" id="sizes" aria-labelledby="sizes-h">
+<div class="wrap">
+<div class="scale" data-in>
+<div class="scale-copy">
+<h2 id="sizes-h">Sizes, measured</h2>
+<p style="margin-top:20px">Install sizes on Linux, drawn to scale by area: Unity 6.7 LTS with Web Build Support, the editor alone, and Playset 0.1 in the corner. 1 MB is 10<sup>6</sup> bytes and 1 GB is 10<sup>9</sup> bytes, as download pages count.</p>
+</div>
+<!--#squares-->
+</div>
+<table class="figs" data-reveal>
+<thead><tr><th scope="col">Unity 6000.7.1f1</th><th scope="col">Editor download</th><th scope="col">Editor installed</th><th scope="col">Web Build Support installed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Linux x86_64</th><td data-l="Editor download">4.17 GB</td><td data-l="Editor installed">9.26 GB, measured</td><td data-l="Web Build Support installed">7.61 GB, measured</td></tr>
+<tr><th scope="row">macOS arm64</th><td data-l="Editor download">5.10 GB</td><td data-l="Editor installed">10.64 GB (Unity's API)</td><td data-l="Web Build Support installed">6.78 GB (Unity's API)</td></tr>
+<tr><th scope="row">Windows x86_64</th><td data-l="Editor download">3.88 GB</td><td data-l="Editor installed">9.20 GB (Unity's API)</td><td data-l="Web Build Support installed">6.30 GB (Unity's API)</td></tr>
+</tbody>
+</table>
+<p class="note">Making a browser game with Unity takes the editor plus Web Build Support: on Linux that is 16.87 GB on disk, measured. Playset 0.1 for x86_64 Linux is 18,245,968 bytes, 18.2 MB, and each exported gallery game is a single HTML file of 3.2 MB.</p>
+</div>
+</section>
+
+<section class="sec" id="unity-does" aria-labelledby="unity-h">
+<div class="wrap">
+<div class="cols">
+<div>
+<h2 id="unity-h" style="font-size:clamp(26px,2.6vw,34px);margin-bottom:18px">What Unity does that Playset does not</h2>
+<p>Unity has an editor for people, console and mobile builds, the Asset Store and a large community. Playset has no editor, no mobile or console builds and no asset store. For a person or team building a commercial game for consoles or phones, Unity is the tool.</p>
+</div>
+<div style="--d:100">
+<h2 style="font-size:clamp(26px,2.6vw,34px);margin-bottom:18px">What Playset does for an agent</h2>
+<p>Bots at novice, good and expert skill playtest every game and say where players fail. Twelve MCP tools let the agent write, check, test, look at and export the game. The result is one HTML file with WebGPU and a WebGL2 fallback.</p>
+</div>
+<div style="--d:200">
+<h2 style="font-size:clamp(26px,2.6vw,34px);margin-bottom:18px">Method</h2>
+<p>Downloads are Unity's release API figures, checked against the download servers. The Linux installed sizes were measured by streaming the archives. Every step is in <a href="https://github.com/mikamika06/playset/blob/main/DESIGN.md#packaging-and-numbers">DESIGN.md, Packaging and numbers</a>.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>How big is Unity?</summary><div class="a"><p>Unity 6.7 LTS (6000.7.1f1) measured 9.26 GB installed on Linux and 10.64 GB on macOS (Unity's API figure); with Web Build Support, 16.87 GB on Linux. Download sizes were 4.17 GB and 5.10 GB.</p></div></details>
+<details><summary>Is Playset a Unity alternative?</summary><div class="a"><p>For an agent making a small 3D game for the browser, yes. For a person or team building a commercial game for consoles or phones in an editor, no: Playset has no editor, no mobile or console builds and no asset store.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">Keep reading</h2>
+<div class="related">
+<a href="../unity-mcp/"><b>Unity MCP or Playset</b><span>Driving the Unity editor through MCP, compared with an engine built for the agent.</span></a>
+<a href="../web-export/"><b>One HTML file</b><span>What is inside a 3.2 MB Playset export.</span></a>
+<a href="../#games"><b>Play the gallery</b><span>Seven games Claude Code made with Playset.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>

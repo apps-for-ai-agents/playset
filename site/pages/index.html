@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playset: Unity for AI agents, a 3D engine with playtest bots</title>
+<meta name="description" content="An 18 MB 3D game engine your coding agent drives. It writes the game, bots playtest it at three skill levels, and it exports one HTML file for any browser.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Playset: Unity for AI agents">
+<meta property="og:description" content="An 18 MB 3D engine your agent drives. It writes the game, bots playtest it, and it exports one HTML file. Seven games to play.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/">
+<!--#og-->
+<!--#head-->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Playset","description":"A small 3D game engine in one 18 MB file that your coding agent drives: it writes the game, bots playtest it at three skill levels and say where players fail, and it exports one HTML file that plays in any browser.","applicationCategory":"DeveloperApplication","applicationSubCategory":"3D game engine for AI agents","operatingSystem":"macOS, Linux, Windows","softwareVersion":"0.1.0","fileSize":"18 MB","downloadUrl":"https://github.com/mikamika06/playset/releases/latest","installUrl":"https://mikamika06.github.io/playset/install/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"isAccessibleForFree":true,"license":"https://github.com/mikamika06/playset/blob/main/LICENSE","url":"https://mikamika06.github.io/playset/","codeRepository":"https://github.com/mikamika06/playset","sameAs":["https://github.com/mikamika06/playset"],"image":"https://mikamika06.github.io/playset/social-preview.png","screenshot":["https://raw.githubusercontent.com/mikamika06/playset/main/gallery/island-kart/cover.jpg","https://raw.githubusercontent.com/mikamika06/playset/main/docs/vs-plain-claude-code.jpg"],"author":{"@type":"Person","name":"mikamika06","url":"https://github.com/mikamika06"}}
+</script>
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+
+<section class="hero" aria-labelledby="h1">
+<div class="wrap hero-grid">
+<div class="hero-copy">
+<h1 id="h1"><span class="h1-name">Playset<span class="vh">:</span></span> <span class="h1-sub">Unity for AI agents</span></h1>
+<p class="lede"><strong>Playset is a small 3D game engine in one 18&nbsp;MB file that your coding agent drives.</strong> Claude Code writes the game, Playset's bots playtest it at novice, good and expert skill and say where players fail, and the game exports as one HTML file that plays in any browser. Unity's editor is 9.26&nbsp;GB on Linux.</p>
+<div class="cta">
+<a class="btn btn-primary" href="#games">Play the gallery</a>
+<a class="btn btn-ghost" href="install/">Install Playset</a>
+</div>
+</div>
+<figure class="stage" data-stage>
+<div class="glow" aria-hidden="true"><canvas width="32" height="18"></canvas></div>
+<div class="window">
+<picture class="poster">
+<source type="image/avif" srcset="assets/media/kart-poster-960.avif 960w, assets/media/kart-poster-1280.avif 1280w" sizes="(min-width: 900px) 56vw, 100vw">
+<img src="assets/media/kart-poster-960.webp" srcset="assets/media/kart-poster-960.webp 960w, assets/media/kart-poster-1280.webp 1280w" sizes="(min-width: 900px) 56vw, 100vw" width="1280" height="720" alt="Palm Cove Grand Prix, the kart race Claude Code made with Playset: a red kart chases five rivals around a tropical island track" fetchpriority="high">
+</picture>
+<video class="loop" muted loop playsinline preload="none" aria-hidden="true" data-src="assets/media/kart-loop-1280.mp4" data-src-sm="assets/media/kart-loop-640.mp4"></video>
+<div class="window-bar">
+<span class="live"><i></i>Recorded<span class="lx">: a Playset bot drives</span></span>
+<a class="btn btn-primary btn-play" href="island-kart/" data-play><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.4 0-1.8L8.6 3.7C7.9 3.3 7 3.8 7 4.6z"/></svg>Play it here</a>
+</div>
+<div class="game-ui">
+<a href="island-kart/">Full screen</a>
+<button type="button" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Close</button>
+</div>
+</div>
+<figcaption><a href="island-kart/">Palm Cove Grand Prix</a>, a kart race Claude Code made from one sentence in 2 min 25 s for $0.40. Arrow keys or WASD to drive, Shift to drift.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="sec" id="games" aria-labelledby="games-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="games-h">Play seven games Claude Code made</h2>
+<p>Each began as one sentence to Claude Code, which had only Playset's tools. Each is one HTML file that plays in your browser, with keyboard, gamepad and touch.</p>
+</div>
+<div class="bento">
+<!--#cards-->
+</div>
+<p class="note">Each is the best of 2 to 6 runs of its prompt, and two other prompts never made a game good enough to show. The prompt, the time, the cost and the full transcript of every session are <a href="https://github.com/mikamika06/playset/tree/main/gallery">in the repo</a>, and <a href="make-a-game-with-claude-code/">the prompts that worked</a> are listed in the guide.</p>
+</div>
+</section>
+
+<section class="sec" id="how" aria-labelledby="how-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="how-h">How a game gets made</h2>
+<p>One sentence goes in. Playset's check catches a soft-lock, its playtest calls the game too easy, and Claude adds rock spires and tunes them until novice bots win 5 of 8.</p>
+</div>
+<div class="how">
+<div class="how-media" data-reveal>
+<img src="assets/media/how-poster.webp" width="800" height="450" alt="" loading="lazy" decoding="async">
+<video id="how-video" muted loop playsinline preload="none" data-autoplay data-src="assets/media/how.mp4" aria-label="Claude Code makes a canyon flying game from one sentence; Playset's check catches a soft-lock and its playtest calls the game too easy; Claude adds rock spires and tunes them until novice bots win 5 of 8; the game plays in a browser"></video>
+</div>
+<ol class="chapters" data-for="how-video" data-reveal style="--d:120">
+<li data-t="0"><span class="ch-k">The prompt</span><p>"Use playset to make a flying game where I pilot a little plane through rings across a red desert canyon at sunset, then export it as a web page."</p></li>
+<li data-t="3"><span class="ch-k">Claude writes the game</span><p>84 lines of JavaScript, built from Playset's controllers, prefabs and rules.</p></li>
+<li data-t="5.6"><span class="ch-k">check catches a soft-lock</span><p><code>goal_overshoot</code>: flying on past the goal, the player is 106 m beyond it at 48.7 s and the game is still running. Claude makes the run end if you fly wide past the finish.</p></li>
+<li data-t="9.8"><span class="ch-k">playtest says too easy</span><p>28 bot runs, 1,356 s of play, in 2.6 s: novice 8/8, good 8/8, expert 8/8, <code>too_easy</code>. Claude adds rock spires and sweeps their distance: 2 m off the line gives novice 2/8, 3 m gives novice 5/8 and expert 8/8.</p></li>
+<li data-t="14.8"><span class="ch-k">A novice bot flies it</span><p>It now has to dodge the spires. It reacts late, steers with a wobbly hand and sees only the camera view.</p></li>
+<li data-t="19.3"><span class="ch-k">export_web</span><p>One 3.2 MB HTML file that plays in any browser, made in 1 min 51 s for $0.34. <a href="canyon-flyer/">Play Canyon Ringrunner</a>.</p></li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="sec" id="report" aria-labelledby="report-h">
+<div class="wrap report-grid">
+<div class="sec-head">
+<h2 id="report-h">What the agent gets back</h2>
+<p>After a playtest the agent reads a report like this one, from the <a href="fox-islands/">Fox Sky Hop</a> gallery game: how often each skill level wins, where a first-timer falls, the line of the script that built that spot, and what to change.</p>
+<p><a href="playtest/">How the playtest works</a></p>
+</div>
+<!--#report-->
+</div>
+</section>
+
+<section class="sec" id="vs" aria-labelledby="vs-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="vs-h">Playset against plain Claude Code</h2>
+<p>One kart prompt, the same model, one run each.</p>
+</div>
+<table class="cmp" data-in>
+<thead><tr><th scope="col"><span class="vh">Measure</span></th><th scope="col" class="ps">Claude Code with Playset</th><th scope="col">Plain Claude Code</th></tr></thead>
+<tbody>
+<tr><th scope="row">Time</th><td class="ps" data-l="With Playset"><strong>4 min 48 s</strong><span class="meter" aria-hidden="true"><i style="--v:.4039"></i></span></td><td data-l="Plain Claude Code"><strong>11 min 53 s</strong><span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td></tr>
+<tr><th scope="row">Cost</th><td class="ps" data-l="With Playset"><strong>$0.25</strong><span class="meter" aria-hidden="true"><i style="--v:.1042"></i></span></td><td data-l="Plain Claude Code"><strong>$2.40</strong><span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td></tr>
+<tr><th scope="row">What it wrote</th><td class="ps" data-l="With Playset"><strong>8 lines</strong>of <code>game.js</code><span class="meter" aria-hidden="true"><i style="--v:.0067"></i></span></td><td data-l="Plain Claude Code"><strong>1,186 lines</strong>of HTML and JavaScript, its own renderer, physics and rival AI<span class="meter" aria-hidden="true"><i style="--v:1"></i></span></td></tr>
+<tr><th scope="row">Did it test the game?</th><td class="ps" data-l="With Playset">4 playtests of 18 bot races: every bot won, so it sped the rivals up; then no novice won, so it settled in between at novice 3 of 6</td><td data-l="Plain Claude Code">No: "I haven't run it in a browser"</td></tr>
+<tr><th scope="row">Does it play?</th><td class="ps" data-l="With Playset">Yes, 3 laps with no errors</td><td data-l="Plain Claude Code">Yes, 3 laps with no errors, and a fuller race UI (minimap, standings, results table)</td></tr>
+</tbody>
+</table>
+<p class="vs-sum">Plain Claude Code can write a working kart race blind. Playset made one in 40 % of the time for a tenth of the cost, and its difficulty was measured, not guessed.</p>
+<figure class="vs-img" data-reveal>
+<a href="assets/media/vs-plain-claude-code.webp"><img src="assets/media/vs-plain-claude-code.webp" width="1600" height="1098" alt="Side by side: the same kart prompt given to Claude Code with Playset and to plain Claude Code, with screenshots of both races, the code each wrote, and the time, cost and test results" loading="lazy" decoding="async"></a>
+<figcaption>How it was run is in <a href="https://github.com/mikamika06/playset/blob/main/DESIGN.md#playset-against-plain-claude-code-measured-on-23-dec-2026">DESIGN.md</a>. More in <a href="make-a-game-with-claude-code/">Make a game with Claude Code</a>.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="sec" id="numbers" aria-labelledby="numbers-h">
+<div class="wrap">
+<div class="scale" data-in>
+<div class="scale-copy">
+<h2 id="numbers-h">Numbers</h2>
+<p style="margin-top:20px">Measured on 22 and 23 December 2026. The squares are drawn to scale by area: Unity 6.7 LTS on Linux, with and without Web Build Support, and Playset 0.1, the small square in the corner.</p>
+</div>
+<!--#squares-->
+</div>
+<table class="figs" data-reveal>
+<thead><tr><th scope="col"><span class="vh">Measure</span></th><th scope="col" class="ps">Playset 0.1</th><th scope="col">Unity 6.7 LTS</th></tr></thead>
+<tbody>
+<tr><th scope="row">Install size, Linux</th><td class="ps" data-l="Playset">18.2 MB, one binary</td><td data-l="Unity">9.26 GB editor, 16.87 GB with Web Build Support</td></tr>
+<tr><th scope="row">Install size, macOS</th><td class="ps" data-l="Playset"></td><td data-l="Unity">10.64 GB editor</td></tr>
+<tr><th scope="row">Exported web game</th><td class="ps" data-l="Playset">3.2 MB, one HTML file</td><td data-l="Unity"></td></tr>
+<tr><th scope="row">First frame in the browser, M4 Max</th><td class="ps" data-l="Playset">220 ms WebGPU, 310 ms WebGL2</td><td data-l="Unity"></td></tr>
+<tr><th scope="row">Frame rate in the browser</th><td class="ps" data-l="Playset">60 fps, p95 16.8 ms, on both backends</td><td data-l="Unity"></td></tr>
+<tr><th scope="row">Headless playtest speed, 6 threads, M4 Max</th><td class="ps" data-l="Playset">100 to 3,000 times real time across the gallery: about 100 for the twin-stick shooter, 160 for the kart race, 300 to 800 for the flying, platform and marble games, 3,000 for the click game (<a href="https://github.com/mikamika06/playset/blob/main/DESIGN.md#playtest-speed-measured-on-23-dec-2026">method</a>)</td><td data-l="Unity"></td></tr>
+</tbody>
+</table>
+<p class="note">Sizes and their method are in <a href="vs-unity/">Playset vs Unity</a>; the one-file export is explained in <a href="web-export/">One HTML file, WebGPU with a WebGL2 fallback</a>.</p>
+</div>
+</section>
+
+<section class="sec" id="try" aria-labelledby="try-h">
+<div class="wrap try">
+<div class="sec-head">
+<h2 id="try-h">Try it with Claude Code</h2>
+<p>Download one file, add it to Claude Code as an MCP server, and ask for a game in one sentence.</p>
+<p class="small">Every tool reads and writes only inside the folder the server runs in. <a href="install/">Install notes</a></p>
+</div>
+<div>
+<!--#install-->
+<blockquote class="prompt" data-in><span class="who">Then ask</span><span class="t">Use playset to make a kart racing game on a tropical island where I race five rivals over three laps, then export it as a web page.</span></blockquote>
+</div>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>What is Playset?</summary><div class="a"><p>Playset is an open-source 3D game engine for AI coding agents, in one 18 MB binary for macOS and Linux. An agent such as Claude Code writes the game as one JavaScript file through Playset's MCP tools; bots playtest it, and it exports one HTML file that runs in any browser.</p></div></details>
+<details><summary>Is Playset Unity?</summary><div class="a"><p>No. Playset is a separate, much smaller engine written in Rust with its own renderer, physics and prefabs. It does not open Unity projects or control the Unity editor, and it is not affiliated with Unity Technologies.</p></div></details>
+<details><summary>How does the playtest work?</summary><div class="a"><p>Bots at novice, good and expert skill play the real physics at 100 to 3,000 times real time. The report gives win rates, where and why runs fail, boredom and difficulty, and fixes measured by re-running with changed values. The novice bot reacts late and sees only the camera view.</p></div></details>
+<details><summary>Can I play the games on a phone?</summary><div class="a"><p>Every exported game is one HTML file with keyboard, gamepad and touch input, and it runs in any browser with WebGPU or WebGL2. Bunny Bop is a click game, so it is the easiest one to try on a phone.</p></div></details>
+<details><summary>Do the games work on the first try?</summary><div class="a"><p>Not always. The gallery shows the best of 2 to 6 runs of each prompt, and two prompts never made a game good enough to show. Expect a first run of your own sentence to need a follow-up or two.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec endcta" aria-labelledby="end-h">
+<div class="wrap" data-reveal>
+<h2 id="end-h">Seven games, one file each</h2>
+<p class="note" style="margin:0 auto 32px">Made by Claude Code with Playset in 1 to 12 minutes for $0.34 to $1.25 each.</p>
+<div class="cta"><a class="btn btn-primary" href="#games">Play the gallery</a><a class="btn btn-ghost" href="https://github.com/mikamika06/playset">Playset on GitHub</a></div>
+</div>
+</section>
+
+</main>
+<!--#footer-->
+</body>
+</html>

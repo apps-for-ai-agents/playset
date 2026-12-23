@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Playset on macOS, Linux or Windows</title>
+<meta name="description" content="One curl line on macOS or Linux, a zip on Windows, then add Playset to Claude Code with one command. Build from source with Rust and Node.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/install/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Install Playset">
+<meta property="og:description" content="One curl line on macOS or Linux, a zip on Windows, then add Playset to Claude Code with one command.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/install/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:Install Playset-->
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / Install</nav>
+<h1>Install Playset</h1>
+<p class="lede">Playset is one 18 MB file. Download it with one curl line on macOS or Linux, or a zip on Windows, then add it to Claude Code as an MCP server with one command.</p>
+</div>
+</section>
+
+<section class="sec" id="download" aria-labelledby="download-h">
+<div class="wrap try">
+<div class="sec-head">
+<h2 id="download-h">Download and add it</h2>
+<p>The first line downloads and unpacks Playset; the second registers it with Claude Code. Every tool reads and writes only inside the folder the server runs in.</p>
+</div>
+<div style="--d:120">
+<!--#install-->
+<blockquote class="prompt" data-in><span class="who">Then ask Claude Code</span><span class="t">Use playset to make a kart racing game on a tropical island where I race five rivals over three laps, then export it as a web page.</span></blockquote>
+</div>
+</div>
+</section>
+
+<section class="sec" id="source" aria-labelledby="source-h">
+<div class="wrap try">
+<div class="sec-head">
+<h2 id="source-h">Build from source</h2>
+<p>With Rust, Node, <code>wasm-bindgen-cli</code> 0.2.130 and <code>wasm-opt</code> on the path.</p>
+</div>
+<div class="code" style="--d:120"><pre><span class="cmd">cargo install wasm-bindgen-cli --version 0.2.130</span>
+<span class="cmd">git clone https://github.com/mikamika06/playset && cd playset</span>
+<span class="cmd">bash web/build.sh && cargo build --release -p playset</span></pre><button class="copy" type="button" aria-label="Copy commands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></button></div>
+</div>
+</section>
+
+<section class="sec" id="cli" aria-labelledby="cli-h">
+<div class="wrap split" style="align-items:start">
+<div class="sec-head">
+<h2 id="cli-h">Without an agent</h2>
+<p>The same binary is a command-line tool. <code>playset --help</code> lists every command.</p>
+</div>
+<ul class="tools">
+<li><code>new</code><span>Write a starter game: platformer, kart, marble, twinstick, topdown, pointer, flyer</span></li>
+<li><code>run</code><span>Play the game in a window</span></li>
+<li><code>check</code><span>Load it, run a few seconds and list errors and warnings with fixes</span></li>
+<li><code>playtest</code><span>Bots play it at three skill levels: win rates, where players fall or get stuck</span></li>
+<li><code>shot</code><span>Save a screenshot</span></li>
+<li><code>clip</code><span>Save a short GIF or MP4 of a bot playing</span></li>
+<li><code>export</code><span>Write the game as one web page</span></li>
+<li><code>site</code><span>Build a web gallery of several games</span></li>
+<li><code>mcp</code><span>Serve the tools to an agent over MCP (stdio)</span></li>
+</ul>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>macOS will not run the binary. What do I do?</summary><div class="a"><p>Run <code>xattr -d com.apple.quarantine playset-macos-arm64/playset</code> once; curl downloads do not set that flag.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">Next</h2>
+<div class="related">
+<a href="../make-a-game-with-claude-code/"><b>Make a game with Claude Code</b><span>The seven prompts that worked, with time, turns and cost.</span></a>
+<a href="../playtest/"><b>Playtest bots</b><span>What the novice, good and expert bots report.</span></a>
+<a href="https://github.com/mikamika06/playset/releases/latest"><b>Latest release</b><span>Every download on GitHub.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>

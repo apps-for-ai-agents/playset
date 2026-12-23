@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated playtesting with bots at three skill levels</title>
+<meta name="description" content="Playset's bots play the real physics at 100 to 3,000 times real time and report win rates, where players fail and why, and fixes measured by re-running.">
+<link rel="canonical" href="https://mikamika06.github.io/playset/playtest/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Playset">
+<meta property="og:title" content="Bots that playtest your agent's game">
+<meta property="og:description" content="Novice, good and expert bots at 100 to 3,000x real time: win rates, where players fail, measured fixes.">
+<meta property="og:url" content="https://mikamika06.github.io/playset/playtest/">
+<!--#og-->
+<!--#head-->
+<!--#crumbs:Playtest bots-->
+<!--#faqld-->
+</head>
+<body>
+<!--#nav-->
+<main id="main">
+<section class="page-hero">
+<div class="wrap split">
+<div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Playset</a> / Playtest bots</nav>
+<h1>Bots that playtest the game your agent made</h1>
+<p class="lede">Playset's playtest runs bots at novice, good and expert skill through the real physics of the game, at 100 to 3,000 times real time. The report says how often each skill level wins, where and why runs fail, and which change would help, measured by re-running the game with that change, not guessed.</p>
+</div>
+<div class="media-frame" data-reveal>
+<img src="../assets/media/how-poster.webp" width="800" height="450" alt="" decoding="async">
+<video muted loop playsinline preload="none" data-autoplay data-src="../assets/media/how.mp4" aria-label="Playset's playtest calls a canyon flying game too easy; Claude adds rock spires and tunes them until novice bots win 5 of 8"></video>
+</div>
+</div>
+</section>
+
+<section class="sec" id="bots" aria-labelledby="bots-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="bots-h">The three bots</h2>
+<p>Every bot plays the real physics of the game through its controls, so a jump that is too long fails for a bot as it would for a person. They differ the way people do, not by cheating.</p>
+</div>
+<div class="cols">
+<div><h3>Novice</h3><p>A first-time player. It sees only the camera view, reads the controls for 1.5 to 3.5 s before its first input, reacts in 250 ms, aims 10 degrees off, steers with a wobbly hand and plans its braking with 1.8 times the deceleration the controller really has, so it enters turns too fast.</p></div>
+<div style="--d:100"><h3>Good</h3><p>Knows the course. It reacts in 130 ms, aims within 4 degrees and wanders 0.5 m off the racing line. When good bots win and novices do not, the report points at the spot that separates them.</p></div>
+<div style="--d:200"><h3>Expert</h3><p>Knows the course and reacts in 50 ms, aiming within 1 degree and wandering 0.1 m off the line. When every bot wins, novice included, and no run takes damage, the report says <code>too_easy</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="sec" id="report" aria-labelledby="report-h">
+<div class="wrap report-grid">
+<div class="sec-head">
+<h2 id="report-h">A report</h2>
+<p>From the <a href="../fox-islands/">Fox Sky Hop</a> gallery game: who wins, where a first-timer falls, the script line that built the spot, and what to change.</p>
+</div>
+<!--#report-->
+</div>
+<div class="wrap gap-top">
+<div class="report" data-in>
+<pre class="rep"><span class="l" style="--i:0"><span class="k">falls_here:</span> a first-timer falls off at the bend near (1.5, 36.4, 22.7): 7 of 8 novice runs, leaving the track at 11 m/s; the course turns 25 deg here right after a 2.3 m drop</span><span class="l" style="--i:1"><span class="k">fix:</span> widen this bend or add a rail on its outside, or flatten the drop before it</span></pre>
+</div>
+<p class="note">When the novice cannot make a bend, the report says where, how fast, and what to change.</p>
+</div>
+</section>
+
+<section class="sec" id="speed" aria-labelledby="speed-h">
+<div class="wrap">
+<div class="sec-head">
+<h2 id="speed-h">Speed</h2>
+<p>Seconds of simulated play divided by wall-clock seconds, for the 28 main runs of each gallery game (24 for the race) on 6 bot threads on an Apple M4 Max, measured on 23 December 2026. Two runs per game; the bar shows their mean on a log scale.</p>
+</div>
+<div class="speed" data-in>
+<div class="row"><b>Bunny Bop, click game</b><span class="meter ps" aria-hidden="true"><i style="--v:.8283"></i></span><span>2,954, 3,154</span></div>
+<div class="row"><b>Sky Marble, marble</b><span class="meter ps" aria-hidden="true"><i style="--v:.6338"></i></span><span>795, 799</span></div>
+<div class="row"><b>Fox Sky Hop, platformer</b><span class="meter ps" aria-hidden="true"><i style="--v:.5980"></i></span><span>616, 629</span></div>
+<div class="row"><b>Asteroid Run, flyer in space</b><span class="meter ps" aria-hidden="true"><i style="--v:.5447"></i></span><span>427, 434</span></div>
+<div class="row"><b>Canyon Ringrunner, flyer</b><span class="meter ps" aria-hidden="true"><i style="--v:.4952"></i></span><span>304, 308</span></div>
+<div class="row"><b>Palm Cove Grand Prix, 6 karts</b><span class="meter ps" aria-hidden="true"><i style="--v:.3977"></i></span><span>156, 156</span></div>
+<div class="row"><b>Skeleton Siege, twin-stick</b><span class="meter ps" aria-hidden="true"><i style="--v:.3424"></i></span><span>102, 111</span></div>
+<div class="axis" aria-hidden="true"><span></span><div><span>10×</span><span>100×</span><span>1,000×</span><span>10,000×</span></div><span></span></div>
+</div>
+<p class="note">The race and the shooter are the slowest: six karts drive the full physics for three laps, and Skeleton Siege moves up to a dozen sword-swinging skeletons. A click game has no player body, so its pointer bot costs nothing. <a href="https://github.com/mikamika06/playset/blob/main/DESIGN.md#playtest-speed-measured-on-23-dec-2026">Method</a>.</p>
+</div>
+</section>
+
+<section class="sec" id="use" aria-labelledby="use-h">
+<div class="wrap split" style="align-items:start">
+<div class="sec-head">
+<h2 id="use-h">How the agent uses it</h2>
+<p>Three tools close the loop between what the agent wrote and what a player would meet.</p>
+</div>
+<ul class="tools">
+<li><code>playtest</code><span>Bots at novice, good and expert skill play the real physics at 100 to 3,000 times real time, then report win rates, where and why runs fail, boredom, difficulty, and fixes measured by re-running with changed values</span></li>
+<li><code>run_steps</code><span>Exact key presses frame by frame, with the player's position every 0.5 s, events and errors</span></li>
+<li><code>clip</code><span>A GIF or MP4 of a bot playing, plus a contact sheet the agent can look at</span></li>
+</ul>
+</div>
+</section>
+
+<section class="sec" id="faq" aria-labelledby="faq-h">
+<div class="wrap narrow">
+<h2 id="faq-h" style="margin-bottom:40px">FAQ</h2>
+<div class="faq">
+<details><summary>What does the novice bot do differently?</summary><div class="a"><p>It sees only the camera view, reads the controls for a couple of seconds before its first input, reacts a quarter second late, steers with a wobbly hand and brakes too late, so it fails where a first-time player would.</p></div></details>
+<details><summary>How fast is the playtest?</summary><div class="a"><p>On an Apple M4 Max with 6 threads, 100 to 3,000 times real time across the gallery: about 100 for the twin-stick shooter, 160 for the kart race, 300 to 800 for flying, platform and marble games, 3,000 for the click game.</p></div></details>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="more-h">
+<div class="wrap">
+<h2 id="more-h" style="margin-bottom:36px">Keep reading</h2>
+<div class="related">
+<a href="../make-a-game-with-claude-code/"><b>Make a game with Claude Code</b><span>Setup, prompts and a session from start to export.</span></a>
+<a href="../#games"><b>Play the gallery</b><span>Seven games the bots tested before they shipped.</span></a>
+</div>
+</div>
+</section>
+</main>
+<!--#footer-->
+</body>
+</html>
