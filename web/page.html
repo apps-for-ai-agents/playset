@@ -17,7 +17,7 @@
 html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:var(--font);overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
 canvas#view{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;outline:none;background:var(--ink)}
 .layer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
-.layer>*{pointer-events:auto}
+.layer>*{pointer-events:auto}#title-card,#paused{pointer-events:auto}
 [hidden]{display:none!important}
 #loader{background:radial-gradient(120% 90% at 50% 40%,#1c2136 0%,var(--ink) 70%);flex-direction:column;gap:22px;transition:opacity .45s ease}
 #loader.gone,#loader.gone>*{pointer-events:none}#loader.gone{opacity:0}

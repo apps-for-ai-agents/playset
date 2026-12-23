@@ -1849,6 +1849,9 @@ the page ships no font files.
   included. `.layer>*` sets `pointer-events: auto` on every layer's children, so before this the
   invisible bar and text swallowed clicks in a band across the middle of the screen for the whole
   game: in Bunny Bop the title click there and the centre holes never registered.
+- The title card and the pause screen take the pointer across the whole screen, so a click
+  anywhere on them plays or resumes, as their pointer cursor and "Click to play" promise. As
+  plain layers only their text and button took clicks; the rest fell through to the canvas.
   `web/test/harness.js` samples 45 points after Play and prints any that hit something other
   than the canvas, the corner pill or the touch controls.
 Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
