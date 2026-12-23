@@ -705,7 +705,10 @@ top (y = 0) and hangs below it: a grass disc with a noisy rim and a grass lip, t
 bands that narrow to an off-centre point, with rock lumps, sometimes a second spike, hanging roots
 and loose floating pebbles. `radius` (default 3) sets the width and `depth` (default radius × 1.0
 to 1.6 by seed) the height of the underside. With `decor` on (default) a radius of 1.8 or more
-usually grows a tree or pine on top, plus rocks, bushes and grass tufts. Collider hint is convex.
+usually grows a tree or pine on top, plus rocks, bushes and grass tufts. The collider is
+`ColliderHint::Hull` over the 20 rim points of the grass top, 0.07 m above the rim and 0.6 of the
+depth thick. The cylinder it replaces was 95 % of the narrower axis and left up to 1.8 m of
+visible grass without support; `tests/island.rs` in the playtest crate holds it to 0.15 m.
 
 Mechanism parts work on any rig and follow `action` (0..1): `lid` opens (chest), `door` swings
 (door; -1..1 picks the direction), `cap` presses (button), `top` extends (spring), `recoil` kicks
