@@ -22,7 +22,9 @@ const fn hint(input: &'static str, keys: &'static str, label: &'static str) -> C
     ControlHint { input, keys, label }
 }
 
-pub const WEB_INPUTS: [&str; 5] = ["move", "jump", "fire", "action", "alt"];
+pub const WEB_INPUTS: [&str; 6] = ["move", "jump", "fire", "action", "alt", "pointer"];
+
+pub const POINTER_HINT: ControlHint = hint("pointer", "Mouse", "point and click");
 
 pub fn control_hints(ctrl: Option<CtrlKind>, armed: bool) -> Vec<ControlHint> {
     match ctrl {
@@ -37,10 +39,11 @@ pub fn control_hints(ctrl: Option<CtrlKind>, armed: bool) -> Vec<ControlHint> {
     }
 }
 
-pub fn control_labels(ctrl: Option<CtrlKind>, armed: bool) -> Vec<(&'static str, String)> {
-    let Some(kind) = ctrl else { return Vec::new() };
-    let hints = control_hints(ctrl, armed);
-    let mut out = vec![("kind", kind.name().to_string())];
+pub fn control_labels(ctrl: Option<CtrlKind>, hints: &[ControlHint]) -> Vec<(&'static str, String)> {
+    if hints.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![("kind", ctrl.map(|k| k.name()).unwrap_or("pointer").to_string())];
     for input in WEB_INPUTS {
         let labels: Vec<&str> = hints.iter().filter(|h| h.input == input).map(|h| h.label).collect();
         if !labels.is_empty() {
@@ -183,7 +186,11 @@ impl Core {
     pub fn player_controls(&self) -> (Option<CtrlKind>, Vec<ControlHint>) {
         let player = self.player_id_any().and_then(|p| self.store.get(p));
         let ctrl = player.and_then(|e| e.ctrl);
-        (ctrl, control_hints(ctrl, player.is_some_and(|e| e.weapon.is_some())))
+        let mut hints = control_hints(ctrl, player.is_some_and(|e| e.weapon.is_some()));
+        if ctrl.is_none() && self.subs.iter().any(|s| s.kind == crate::events::EvKind::Click) {
+            hints.push(POINTER_HINT);
+        }
+        (ctrl, hints)
     }
 
     fn controls_hint(&self) -> String {
@@ -371,9 +378,11 @@ mod control_hint_tests {
         }
         let flyer: Vec<String> = control_hints(Some(CtrlKind::Flyer), false).iter().map(|h| h.text()).collect();
         assert_eq!(flyer, ["W/S climb and dive", "A/D steer", "Space boost", "Shift slow"]);
-        let labels = control_labels(Some(CtrlKind::TopDown), true);
+        let labels = control_labels(Some(CtrlKind::TopDown), &control_hints(Some(CtrlKind::TopDown), true));
         assert!(labels.contains(&("jump", "swing".to_string())), "{labels:?}");
-        assert!(!control_labels(Some(CtrlKind::TopDown), false).iter().any(|(k, _)| *k == "jump"));
-        assert_eq!(control_labels(Some(CtrlKind::Flyer), false)[1], ("move", "climb and dive, steer".to_string()));
+        assert!(!control_labels(Some(CtrlKind::TopDown), &control_hints(Some(CtrlKind::TopDown), false)).iter().any(|(k, _)| *k == "jump"));
+        assert_eq!(control_labels(Some(CtrlKind::Flyer), &control_hints(Some(CtrlKind::Flyer), false))[1], ("move", "climb and dive, steer".to_string()));
+        assert_eq!(control_labels(None, &[POINTER_HINT]), [("kind", "pointer".to_string()), ("pointer", "point and click".to_string())]);
+        assert!(control_labels(None, &[]).is_empty());
     }
 }

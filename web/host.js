@@ -224,9 +224,9 @@
     if (t) for (const line of t.split('\n')) console.log('[game] ' + line)
   }
 
-  const KEY_LABEL = { move: ['WASD', 'arrows'], jump: ['Space'], fire: ['Click', 'F'], action: ['E'], alt: ['Shift'] }
-  const PAD_ORDER = ['move', 'jump', 'fire', 'action', 'alt']
-  const PAD_LABEL = { move: ['L stick'], jump: ['A'], fire: ['X', 'RT'], action: ['B'], alt: ['LB', 'RB'] }
+  const KEY_LABEL = { move: ['WASD', 'arrows'], jump: ['Space'], fire: ['Click', 'F'], action: ['E'], alt: ['Shift'], pointer: ['Mouse'] }
+  const PAD_ORDER = ['move', 'jump', 'fire', 'action', 'alt', 'pointer']
+  const PAD_LABEL = { move: ['L stick'], jump: ['A'], fire: ['X', 'RT'], action: ['B'], alt: ['LB', 'RB'], pointer: ['Mouse'] }
   const KART_PAD_LABEL = { move: ['RT', 'LT', 'L stick'], jump: ['A'], fire: ['X'], action: ['B'], alt: ['RB'] }
   let padMode = false
   const coarse = !!(globalThis.matchMedia && matchMedia('(pointer: coarse)').matches)
@@ -255,8 +255,19 @@
     return c
   }
 
+  const pointerGame = () => !!(controls && controls.kind === 'pointer')
+
   function touchHint(c) {
     const frag = document.createDocumentFragment()
+    if (c.kind === 'pointer') {
+      const span = document.createElement('span')
+      const kb = document.createElement('kbd')
+      kb.textContent = 'Tap'
+      span.appendChild(kb)
+      span.appendChild(document.createTextNode(' to play'))
+      frag.appendChild(span)
+      return frag
+    }
     if (c.move) {
       const span = document.createElement('span')
       const kb = document.createElement('kbd')
@@ -343,7 +354,7 @@
     pointerPos(e)
   })
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') return
+    if (e.pointerType === 'touch' && !pointerGame()) return
     canvas.focus()
     pointerPos(e)
     if (e.button === 0) { mouse.left = true; latch('mouse0') }
@@ -353,7 +364,7 @@
     }
   })
   addEventListener('pointerup', (e) => {
-    if (e.pointerType === 'touch') return
+    if (e.pointerType === 'touch' && !pointerGame()) return
     if (e.button === 0) mouse.left = false
     if (e.button === 2) mouse.right = false
   })
@@ -428,7 +439,7 @@
     }
     axes[0] = mx; axes[1] = my; axes[2] = ax; axes[3] = ay; axes[4] = aimOn ? 1 : 0
     axes[5] = jump ? 1 : 0; axes[6] = fire ? 1 : 0; axes[7] = action ? 1 : 0; axes[8] = alt ? 1 : 0; axes[9] = pause ? 1 : 0
-    axes[10] = mouse.valid ? 1 : 0; axes[11] = mouse.x; axes[12] = mouse.y; axes[13] = mouse.left ? 1 : 0
+    axes[10] = mouse.valid ? 1 : 0; axes[11] = mouse.x; axes[12] = mouse.y; axes[13] = mouse.left || tapped('mouse0') ? 1 : 0
     let keys = ''
     for (const c of down) keys += (keys ? ' ' : '') + keyName(c)
     rt.set_input(axes, keys)
@@ -498,7 +509,7 @@
     $('touch').hidden = false
     $('hud-hint').hidden = true
   }
-  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') enableTouch() }, true)
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !pointerGame()) enableTouch() }, true)
 
   const audio = { ctx: null, node: null, gain: null, mode: '', sent: 0, played: 0, muted: false }
 

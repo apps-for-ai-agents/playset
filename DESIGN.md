@@ -1636,7 +1636,7 @@ less than 0.8 s ahead, or shorten the gap.
   title line joins "keys label" with three spaces ("W/S climb and dive   A/D steer   Space
   boost   Shift slow"; "WASD move   Space swing   E use" for an armed top-down hero, "WASD move   E
   use" without a weapon). `control_labels` turns the same rows into the browser's pairs: `kind`,
-  then for each of move, jump, fire, action and alt the labels of that input joined with ", "
+  then for each of move, jump, fire, action, alt and pointer the labels of that input joined with ", "
   (flyer move "climb and dive, steer"), which `Runtime::controls()` writes as the JSON object
   `host.js` already reads, keys and all. Rows with an input the page has no key label for (aim)
   show only on the title line. The kart row gained "Space hop" on the title line, which the
@@ -1830,19 +1830,24 @@ the page ships no font files.
 - move: WASD or arrows; `move_dir[1] > 0` is forward. Diagonals are normalised.
 - jump Space; fire left mouse button or F; action E; alt Shift or right mouse button; pause Esc or P.
 - `pointer` is the mouse position in [0, 1] from the top-left corner (core's `pointer_ray`
-  convention), `pointer_down` the left button.
+  convention), `pointer_down` the left button, held for at least 50 ms after it goes down. A
+  trackpad tap or a scripted click sends down and up within one frame; before the latch the
+  core never saw the button down, and `g.onClick` games ignored those clicks.
 - `keys` holds layout-independent lowercase names from `KeyboardEvent.code` (`w`, `e`, `1`,
   `space`, `arrowup`, `shift`), which is what `Core::key_down` compares.
 - Gamepad (standard mapping): left stick or d-pad move, right stick `aim` (with `aim_active`),
   A jump, B action, X or RT fire, Y, bumpers or LT alt, Start pause; radial dead zone 0.15.
 - Touch: the first touch shows a floating stick on the left half (radius 56 px) and round buttons
-  on the right for the actions the game declares, jump largest.
+  on the right for the actions the game declares, jump largest. A pointer game (controls `kind`
+  `pointer`) gets no stick or buttons: a tap is a click at that spot.
 Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
 
-**Controls hint.** From `Runtime::controls()`: until the core exposes declared controls it maps
-the player's controller kind to labels (platformer run/jump, kart drive/drift/hop, marble
-roll/jump, twinstick move/shoot/dash, topdown move/use, flyer steer/climb/boost). The same labels
-name the touch buttons.
+**Controls hint.** From `Runtime::controls()`, which turns `Core::player_controls()` into labels
+per input (platformer move/jump, kart gas and brake, steer, drift, hop, marble roll/jump,
+twinstick move/fire/dash, topdown move/use or swing, flyer climb and dive, steer, boost, slow).
+A game with no controlled player and a `g.onClick` handler is a pointer game: kind `pointer` and
+one row "Mouse point and click" ("Tap to play" on touch). Before that row existed the page fell
+back to "WASD move, Space jump" on click games. The same labels name the touch buttons.
 
 **Audio.** The mixer runs in the wasm on the main thread. With an AudioWorklet the main thread
 keeps about 60 ms of interleaved stereo queued in the worklet (rendered on each animation frame

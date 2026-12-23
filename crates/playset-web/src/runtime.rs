@@ -192,8 +192,8 @@ impl Runtime {
     }
 
     pub fn controls(&self) -> String {
-        let player = self.core.player_id_any().and_then(|id| self.core.store.get(id));
-        let pairs = playset_core::hud::control_labels(player.and_then(|e| e.ctrl), player.is_some_and(|e| e.weapon.is_some()));
+        let (ctrl, hints) = self.core.player_controls();
+        let pairs = playset_core::hud::control_labels(ctrl, &hints);
         if pairs.is_empty() {
             return String::new();
         }
