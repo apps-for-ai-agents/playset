@@ -439,7 +439,7 @@ pub fn prepare(
         sky_horizon: [env.sky_horizon[0], env.sky_horizon[1], env.sky_horizon[2], env.stars.clamp(0.0, 1.0)],
         ground: [env.ground[0], env.ground[1], env.ground[2], ambient],
         fog_color: [env.fog_color[0], env.fog_color[1], env.fog_color[2], env.fog_density.max(0.0)],
-        fog: [env.fog_start.max(0.0), env.fog_height_falloff, env.water_level.unwrap_or(0.0), if has_water { 1.0 } else if !env.open_below { 0.0 } else if env.deep_space { -2.0 } else { -1.0 }],
+        fog: [env.fog_start.max(0.0), env.fog_height_falloff, env.water_level.unwrap_or(0.0), if has_water { 1.0 } else if env.open_below && env.deep_space { -1.0 } else { 0.0 }],
         water_color: [env.water_color[0], env.water_color[1], env.water_color[2], env.ao.clamp(0.0, 2.0)],
         screen: [w, h, 1.0 / w, 1.0 / h],
         splits: [splits[0], splits[1], splits[2], if cascade_count > 0 { shadow_dist } else { 0.0 }],

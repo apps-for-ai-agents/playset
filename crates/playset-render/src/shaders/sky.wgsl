@@ -53,7 +53,7 @@ fn clouds(dir: vec3<f32>, col_in: vec3<f32>) -> vec3<f32> {
 
 fn stars(dir: vec3<f32>) -> vec3<f32> {
     let amount = g.sky_horizon.w;
-    if (amount <= 0.001 || (dir.y <= -0.02 && !open_below())) {
+    if (amount <= 0.001 || (dir.y <= -0.02 && !deep_space())) {
         return vec3<f32>(0.0);
     }
     var acc = vec3<f32>(0.0);
@@ -79,7 +79,7 @@ fn stars(dir: vec3<f32>) -> vec3<f32> {
     }
     let neb = fbm(neb_uv) * band;
     acc = acc + vec3<f32>(0.35, 0.3, 0.6) * neb * 0.12;
-    let above = select(smoothstep(-0.02, 0.15, dir.y), 1.0, open_below());
+    let above = select(smoothstep(-0.02, 0.15, dir.y), 1.0, deep_space());
     return acc * amount * above;
 }
 

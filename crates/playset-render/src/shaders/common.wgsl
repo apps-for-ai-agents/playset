@@ -151,12 +151,8 @@ fn fog_factor(cam: vec3<f32>, dir: vec3<f32>, dist: f32) -> f32 {
     return clamp(f, 0.0, 1.0);
 }
 
-fn open_below() -> bool {
-    return g.fog.w < -0.5;
-}
-
 fn deep_space() -> bool {
-    return g.fog.w < -1.5;
+    return g.fog.w < -0.5;
 }
 
 fn space_sky(dir: vec3<f32>) -> vec3<f32> {
@@ -176,10 +172,6 @@ fn sky_base(dir: vec3<f32>) -> vec3<f32> {
     }
     if (dir.y >= 0.0) {
         return sky_above(dir);
-    }
-    if (open_below()) {
-        let flat_dir = normalize(vec3<f32>(dir.x + 1e-5, 0.0, dir.z));
-        return mix(sky_above(flat_dir), g.ground.rgb, smoothstep(0.0, -0.5, dir.y));
     }
     let cam = g.cam_pos.xyz;
     let plane_h = select(0.0, g.fog.z, g.fog.w > 0.5);
@@ -230,7 +222,7 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let dist = length(delta);
     let dir = delta / max(dist, 0.0001);
     var tint = fog_tint(dir);
-    if (deep_space() || (open_below() && dir.y < 0.0)) {
+    if (deep_space()) {
         tint = sky_base(dir);
     }
     return mix(col, tint, fog_factor(cam, dir, dist));
