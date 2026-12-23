@@ -360,6 +360,24 @@ impl<'a> HudBuilder<'a> {
     }
 }
 
+pub fn bottom_band(items: &[HudItem], w: f32, h: f32) -> f32 {
+    let k = hud_scale(w, h);
+    let mut band = 0.0f32;
+    for it in items {
+        let top = match it {
+            HudItem::Text { text, anchor: Anchor::Bottom, offset, size, align, .. } => {
+                let lines = text.split('\n').count().max(1) as f32;
+                let bh = size * k * (1.0 + (lines - 1.0) * LINE);
+                -offset[1] * k + bh * frac(*align)[1]
+            }
+            HudItem::Rect { anchor: Anchor::Bottom, offset, size, .. } | HudItem::Bar { anchor: Anchor::Bottom, offset, size, .. } => -offset[1] * k + size[1] * k,
+            _ => continue,
+        };
+        band = band.max(top);
+    }
+    band.clamp(0.0, h * 0.5)
+}
+
 pub fn build_hud(font: &Font, items: &[HudItem], cam: &Camera, w: u32, h: u32) -> Vec<HudVert> {
     if items.is_empty() {
         return Vec::new();

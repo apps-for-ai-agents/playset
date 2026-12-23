@@ -1,6 +1,7 @@
 mod builtin;
 mod gpu;
 mod hud;
+pub use hud::bottom_band;
 mod prep;
 
 pub use prep::{MESH_CUBE, MESH_SHARD};

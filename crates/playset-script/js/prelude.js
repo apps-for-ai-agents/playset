@@ -349,7 +349,7 @@
   }
 
   const g = {
-    title(t, o) { call(OP.title, String(t)); if (o && o.goal) g.goal(o.goal); },
+    title(t, o) { call(OP.title, String(t), o && o.controls ? String(o.controls) : null); if (o && o.goal) g.goal(o.goal); },
     goal(t) { call(OP.goal, String(t)); },
     world(o) { call(OP.world, opts(o, "g.world")); },
     rules(o) { call(OP.rules, opts(o, "g.rules")); },

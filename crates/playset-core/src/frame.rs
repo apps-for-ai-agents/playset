@@ -7,6 +7,13 @@ use playset_scene::{flags, Frame, Instance, PointLight};
 use crate::world::{Entity, EntityId, Skel};
 use crate::Core;
 
+pub const FADE_HIDE_NEAR_M: f32 = 1.5;
+pub const FADE_HIDE_SPAN: f32 = 1.25;
+
+pub fn fills_view(eye: Vec3, center: Vec3, half: Vec3) -> bool {
+    ((eye - center).abs() - half).max_element() < FADE_HIDE_NEAR_M || eye.distance(center) < half.length() * FADE_HIDE_SPAN
+}
+
 impl Core {
     pub fn local_matrix(&self, e: &Entity) -> Mat4 {
         let (pos, rot) = e.animated_pose(self.time);
@@ -40,10 +47,14 @@ impl Core {
     }
 
     pub fn build_frame(&self, camera: playset_scene::Camera) -> Frame {
+        let eye = Vec3::from(camera.eye);
         let mut f = Frame { camera, env: self.env.clone(), time: self.real_time, ..Frame::default() };
         f.instances.reserve(self.store.count * 2);
         for e in self.store.iter() {
             if !e.visible {
+                continue;
+            }
+            if e.cam_fade > 0.5 && e.parent.is_none() && fills_view(eye, e.world_center(), e.world_half()) {
                 continue;
             }
             if e.invuln > 0.0 && ((e.invuln * 14.0) as i32) % 2 == 1 {
@@ -123,5 +134,19 @@ impl Core {
             }
         }
         f
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_faded_banner_over_the_camera_is_hidden_but_a_far_tree_still_dithers() {
+        let banner_half = Vec3::new(6.0, 2.0, 0.2);
+        assert!(fills_view(Vec3::new(0.0, 5.0, -1.0), Vec3::new(0.0, 5.0, 0.0), banner_half));
+        assert!(fills_view(Vec3::new(1.0, 4.0, -4.0), Vec3::new(0.0, 5.0, 0.0), banner_half));
+        let tree_half = Vec3::new(1.5, 3.0, 1.5);
+        assert!(!fills_view(Vec3::new(0.0, 3.0, -9.0), Vec3::new(0.0, 3.0, 0.0), tree_half));
     }
 }

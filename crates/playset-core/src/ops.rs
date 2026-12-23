@@ -180,6 +180,10 @@ fn op_error_text(c: &mut Core, a: &[Val]) -> Result<Val, String> {
 fn op_title(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     c.title = s(a, 0).to_string();
     c.has_title = !c.title.is_empty();
+    c.custom_controls = match a.get(1) {
+        Some(Val::Str(t)) if !t.trim().is_empty() => Some(t.trim().to_string()),
+        _ => None,
+    };
     Ok(Val::Nil)
 }
 

@@ -19,6 +19,7 @@ pub struct Runtime {
     input: Input,
     backend: &'static str,
     info: String,
+    hud_bottom: f32,
 }
 
 fn new_core(seed: u64) -> Core {
@@ -70,7 +71,7 @@ impl Runtime {
         };
         let mut core = new_core(seed as u64);
         core.viewport = [w as f32, h as f32];
-        Ok(Runtime { core, renderer, mixer: None, held_audio: Vec::new(), input: Input::default(), backend, info })
+        Ok(Runtime { core, renderer, mixer: None, held_audio: Vec::new(), input: Input::default(), backend, info, hud_bottom: 0.0 })
     }
 
     pub fn prelude() -> String {
@@ -134,6 +135,7 @@ impl Runtime {
             self.renderer.upload_mesh(id, &mesh);
         }
         let frame = self.core.frame();
+        self.hud_bottom = playset_render::bottom_band(&frame.hud, self.renderer.width as f32, self.renderer.height as f32);
         self.renderer.render(&frame);
     }
 
@@ -194,11 +196,20 @@ impl Runtime {
     pub fn controls(&self) -> String {
         let (ctrl, hints) = self.core.player_controls();
         let pairs = playset_core::hud::control_labels(ctrl, &hints);
-        if pairs.is_empty() {
+        if pairs.is_empty() && self.core.custom_controls.is_none() {
             return String::new();
         }
-        let m: serde_json::Map<String, serde_json::Value> = pairs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(v))).collect();
+        let mut m: serde_json::Map<String, serde_json::Value> = pairs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::from(v))).collect();
+        if let Some(c) = &self.core.custom_controls {
+            let parts: Vec<serde_json::Value> = playset_core::hud::custom_control_parts(c).into_iter().map(|(k, l)| serde_json::json!([k, l])).collect();
+            m.insert("custom".into(), serde_json::Value::from(parts));
+            m.entry("kind").or_insert_with(|| serde_json::Value::from("custom"));
+        }
         serde_json::Value::Object(m).to_string()
+    }
+
+    pub fn hud_bottom(&self) -> f32 {
+        self.hud_bottom
     }
 
     pub fn status(&self) -> String {

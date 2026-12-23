@@ -39,6 +39,17 @@ pub fn control_hints(ctrl: Option<CtrlKind>, armed: bool) -> Vec<ControlHint> {
     }
 }
 
+pub fn custom_control_parts(text: &str) -> Vec<(String, String)> {
+    text.split([',', ';', '\u{b7}', '|'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| match p.split_once(char::is_whitespace) {
+            Some((k, l)) => (k.trim().to_string(), l.trim().to_string()),
+            None => (p.to_string(), String::new()),
+        })
+        .collect()
+}
+
 pub fn control_labels(ctrl: Option<CtrlKind>, hints: &[ControlHint]) -> Vec<(&'static str, String)> {
     if hints.is_empty() {
         return Vec::new();
@@ -194,6 +205,9 @@ impl Core {
     }
 
     fn controls_hint(&self) -> String {
+        if let Some(c) = &self.custom_controls {
+            return custom_control_parts(c).iter().map(|(k, l)| format!("{k} {l}")).collect::<Vec<_>>().join("   ");
+        }
         let hints = self.player_controls().1;
         if hints.is_empty() {
             return "Space to start".into();
@@ -384,5 +398,11 @@ mod control_hint_tests {
         assert_eq!(control_labels(Some(CtrlKind::Flyer), &control_hints(Some(CtrlKind::Flyer), false))[1], ("move", "climb and dive, steer".to_string()));
         assert_eq!(control_labels(None, &[POINTER_HINT]), [("kind", "pointer".to_string()), ("pointer", "point and click".to_string())]);
         assert!(control_labels(None, &[]).is_empty());
+    }
+
+    #[test]
+    fn custom_controls_split_into_keys_and_labels() {
+        let parts = custom_control_parts("A/D aim, W/S power \u{b7} Space putt; R");
+        assert_eq!(parts, vec![("A/D".to_string(), "aim".to_string()), ("W/S".to_string(), "power".to_string()), ("Space".to_string(), "putt".to_string()), ("R".to_string(), String::new())]);
     }
 }

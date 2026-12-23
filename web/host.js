@@ -291,8 +291,25 @@
     return frag
   }
 
+  function customHint(parts) {
+    const frag = document.createDocumentFragment()
+    for (const [keys, label] of parts) {
+      const span = document.createElement('span')
+      String(keys).split('/').forEach((key, i) => {
+        if (i) span.appendChild(document.createTextNode('/'))
+        const kb = document.createElement('kbd')
+        kb.textContent = key
+        span.appendChild(kb)
+      })
+      if (label) span.appendChild(document.createTextNode(' ' + label))
+      frag.appendChild(span)
+    }
+    return frag
+  }
+
   function hintHtml(c, pad) {
-    if (coarse && !pad) return touchHint(c)
+    if (coarse && !pad && (c.move || c.kind === 'pointer')) return touchHint(c)
+    if (Array.isArray(c.custom) && c.custom.length && !pad) return customHint(c.custom)
     const frag = document.createDocumentFragment()
     for (const k of PAD_ORDER) {
       if (!c[k]) continue
@@ -328,9 +345,38 @@
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
   const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'])
 
+  const HINT_MAX_MS = 6000
+  const HINT_AFTER_INPUT_MS = 1500
+  let hintFade = 0
+  let hintInput = false
+  function fadeHint() {
+    clearTimeout(hintFade)
+    $('hud-hint').classList.add('fade')
+  }
+  function hintSawInput() {
+    if (hintInput || P.state !== 'playing') return
+    hintInput = true
+    clearTimeout(hintFade)
+    hintFade = setTimeout(fadeHint, HINT_AFTER_INPUT_MS)
+  }
+  let hintLift = -1
+  function liftHint() {
+    const hint = $('hud-hint')
+    if (hint.hidden || hint.classList.contains('fade')) return
+    let band = 0
+    try { band = rt.hud_bottom() } catch (e) { band = 0 }
+    const k = canvas.clientHeight > 0 ? canvas.clientHeight / Math.max(1, canvas.height) : 1
+    const lift = band > 0 ? Math.round(22 + band * k + 10) : 22
+    if (lift !== hintLift) {
+      hintLift = lift
+      hint.style.bottom = lift + 'px'
+    }
+  }
+
   addEventListener('keydown', (e) => {
     if (P.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); play(); return }
     if (P.state !== 'playing') return
+    hintSawInput()
     if (GAME_KEYS.has(e.code)) e.preventDefault()
     if (e.code === 'KeyM' && !e.repeat) toggleMute()
     down.add(e.code)
@@ -358,6 +404,7 @@
     if (e.pointerType === 'touch' && !pointerGame()) return
     canvas.focus()
     pointerPos(e)
+    if (P.state === 'playing') hintSawInput()
     if (e.button === 0) { mouse.left = true; mouse.px = mouse.x; mouse.py = mouse.y; latch('mouse0') }
     if (e.button === 2) { mouse.right = true; latch('mouse2') }
     if (controls && controls.look === 'mouse' && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
@@ -675,6 +722,7 @@
     }
     P.frames++
     if ((P.frames & 15) === 0) P.gameState = rt.state()
+    if ((P.frames & 7) === 0) liftHint()
     pumpAudio()
   }
 
@@ -687,7 +735,7 @@
     $('corner').hidden = false
     const hint = $('hud-hint')
     hint.hidden = !$('play-hint').childNodes.length || touch.on
-    setTimeout(() => hint.classList.add('fade'), 6000)
+    hintFade = setTimeout(fadeHint, HINT_MAX_MS)
     startAudio()
     if (controls && controls.look === 'mouse' && canvas.requestPointerLock) { try { canvas.requestPointerLock() } catch (e) {} }
     canvas.focus()
