@@ -536,6 +536,11 @@ wall at once, at 40 degrees 67% and at once, at 70 degrees it bounces back (31% 
 and drives along the wall 0.5 s later; no angle stalls. Rivals use the same controller. On a bumpy heightfield for 900 steps the kart never goes below the ground
 and its up vector stays above 0.6.
 
+A glance has a cost that grows with the angle: about 3% of speed below sin 0.3, 17-21% at
+0.3-0.6 and about 56% above 0.6 (playtest racing line, 23.12). A wobbly novice grazes walls
+several times a lap, so this decides close races: on the kart starter without boost pads the
+novice wins 2/8 with glancing and 8/8 with it switched off (lap 45.4 s against 43.8 s).
+
 #### Marble
 
 A dynamic ball (radius 0.5, friction 1, restitution 0.25) that really rolls. Input applies torque
