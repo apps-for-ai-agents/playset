@@ -539,7 +539,7 @@ and its up vector stays above 0.6.
 A glance has a cost that grows with the angle: about 3% of speed below sin 0.3, 17-21% at
 0.3-0.6 and about 56% above 0.6 (playtest racing line, 23.12). A wobbly novice grazes walls
 several times a lap, so this decides close races: on the kart starter without boost pads the
-novice wins 2/8 with glancing and 8/8 with it switched off (lap 45.4 s against 43.8 s).
+novice wins 2/8 with glancing and 8/8 with it switched off (mean lap 44.9 s against 43.6 s).
 
 #### Marble
 
