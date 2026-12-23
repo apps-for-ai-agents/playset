@@ -5,7 +5,7 @@ complete, good-looking games that play in any browser.
 
 ![Games made by Claude Code with Playset, each from one sentence](docs/hero.gif)
 
-**One 17.8 MB binary. Unity's editor is 9.3 GB.**
+**One 18.2 MB binary. Unity's editor is 9.3 GB.**
 Engine, physics, scripting, audio, headless playtester, MCP server and web exporter, all in it.
 
 [**Play the gallery in your browser**](https://mikamika06.github.io/playset/): every game on it
@@ -79,9 +79,9 @@ Measured on 22 December 2026.
 
 | | Playset 0.1 | Unity 6.7 LTS |
 |---|---|---|
-| Install size, Linux | 17.8 MB, one binary | 9.26 GB editor, 16.87 GB with Web Build Support |
+| Install size, Linux | 18.2 MB, one binary | 9.26 GB editor, 16.87 GB with Web Build Support |
 | Install size, macOS | | 10.64 GB editor |
-| Exported web game | 3.0 MB, one HTML file | |
+| Exported web game | 3.2 MB, one HTML file | |
 | First frame in the browser, M4 Max | 220 ms WebGPU, 310 ms WebGL2 | |
 | Frame rate in the browser | 60 fps, p95 16.8 ms, on both backends | |
 | Headless playtest speed | 1,000 to 7,800 times real time | |

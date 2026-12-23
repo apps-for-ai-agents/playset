@@ -1838,6 +1838,14 @@ from `twiggy top` on a names-preserving build (`PLAYSET_KEEP_NAMES=1 web/build.s
 Every number a README or release states comes from a measurement listed here, with the command
 that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages count.
 
+#### Playset, measured on 23 Dec 2026
+
+- The release `playset` for x86_64 Linux (`cargo build --release -p playset` with the web
+  runtime embedded; fat LTO, one codegen unit, stripped) at commit 19a00f0 is 18,219,056 bytes,
+  18.2 MB.
+- The seven gallery games exported with `playset export` at the same commit are single HTML
+  files of 3,231,884 to 3,236,281 bytes, 3.2 MB each; the engine is 2.18 MiB of that, packed.
+
 #### Unity and Godot, measured on 22 Dec 2026
 
 Reproduce with `python3 scripts/rival-sizes.py` (standard library only). `--stream` adds the
