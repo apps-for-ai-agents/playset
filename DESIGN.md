@@ -101,7 +101,9 @@ Pieces the API must cover, all with defaults that already look and feel good:
 - Events: touch/enter/exit by tag, hit, death, timers (`g.after`, `g.every`), `g.onUpdate`, key
   and pointer events, pointer picking (ray into the world).
 - Game flow: score, health, lives, timer, waves, `g.win`, `g.lose`, `g.restart`, simple states
-  (title, playing, over) with a default title card and end card.
+  (title, playing, over) with a default title card and end card. The end card shows the message
+  and, unless the player finished a race (whose message already has the finish time), the score
+  and the time (`race_end_card_shows_one_time`).
 - HUD: immediate-mode `g.ui.*` plus built-ins (score, timer, health, banner, world-space labels
   and health bars).
 - Juice: `g.shake`, `g.hitstop`, `g.slowmo`, `g.flash`, `e.squash`, `g.tween` with easings,
@@ -357,7 +359,11 @@ test is what catches foliage, which is mostly outside its collider or has none. 
 enemies, pickups, anything with a controller, AI or velocity, terrain and track meshes, visuals
 over 30 m and flat ones under 0.35 m never fade. A floating island never fades as a whole: its
 decoration (tree, bushes, rocks) is a separate mesh part named `decor`, and only that part is
-tested and faded. Measured on the fox-islands gallery game over 272 respawn views (16 yaws, 17
+tested and faded. A faded root entity whose box holds the eye, or comes within 1.5 m of it, or
+whose centre is closer than 1.25 times its half-diagonal (`frame::fills_view`), is left out of
+the frame instead: a checkpoint banner the marble rolls under used to fill the whole view with the
+one-in-four screen door, and hiding it shows the track (`a_faded_banner_over_the_camera_is_hidden_but_a_far_tree_still_dithers`).
+Measured on the fox-islands gallery game over 272 respawn views (16 yaws, 17
 spots), mean visible share of the fox went from 76.5 % to 97.1 % and views with under half of it
 visible from 58 to 0; what still covers it is mostly gems. In a forest of 186 trees at most 2
 fade at once at camera distances 7, 22 and 40, and the whole camera update takes 0.12 ms. While the arm is squeezed, the look point slides toward the player's head, so the
@@ -586,6 +592,17 @@ starter 5 and 6, island-kart 17 and 18, starter without boost pads 19 and 23; go
 all of seeds 1-8 (measured before the rival rubber band under Tracks and races). Riding the barrier does not pay: an expert holding the outside wall for 93-96%
 of the lap takes 44.7 s on the starter (racing line 39.3 s), 42.2 s on island-kart (37.1 s) and
 29.4 s on `examples/kart` (26.2 s).
+
+Scraping is not riding. Glances keep their speed, but a kart that keeps pressing into a barrier
+(heading more than 3 degrees into it, sin above `SCRAPE_INTO` 0.05, or 0.5 m/s of velocity into it)
+builds up `scrape` at 3x the step time and loses it at 1x; above 0.6 the top speed is x0.6 and
+the excess bleeds off at 16 m/s^2, until the kart leaves the wall. Brief glances never reach the
+threshold (`kart_glances_off_barriers` still passes unchanged), while steering into a straight
+wall for 4 s holds the kart well under 72% of top (`kart_scraping_along_a_wall_slows_down`).
+Holding only W on the island-kart gallery game rode the left barrier around the bean and finished
+5th of 6 in 1:45.5; now it touches the barrier 88% of the time and finishes 6th of 6 in 2:35
+(`holding_only_the_gas_along_the_barrier_does_not_place`). The racing-line bots do not scrape, so
+island-kart's win rates are unchanged (novice 7/8).
 
 #### Marble
 
@@ -1428,6 +1445,11 @@ Novice means a first-time human, so on top of that:
   enters turns too fast.
 - Learning: after a fall a platformer novice jumps 0.3 m earlier, up to 0.9 m; jumps also lead by
   the motor lag (fully for good and expert, half for novice).
+- A first look: outside races the novice touches nothing for the first 2.5 s of unfrozen time
+  (`NOVICE_FIRST_LOOK_S`), the time a person spends reading the controls hint. A game that drains
+  fuel or health from the first frame used to pass with every novice winning; now it shows in the
+  win rates (`the_novice_waits_before_its_first_input`). Pointer, idle and explorer bots and races,
+  whose countdown already gives that time, are unchanged.
 
 Every death after more than 0.35 s in the air is an edge fall: where the player left the ground,
 its speed and heading, whether it was hit in the second before, and how long that edge point had
@@ -1657,8 +1679,30 @@ Each finding has a severity (error, warning, info), a code, a message with coord
 numbers, the evidence (which runs, seeds, skills) and a fix. Codes: `script_error`, `nan`,
 `no_player`, `no_goal`, `unbeatable`, `too_hard`, `too_easy`, `unreachable`, `never_taken`,
 `stuck`, `fell_out`, `falls_here`, `loss_cluster`, `boring`, `idle`, `difficulty_spike`, `enemies_never_reach`,
-`impossible_corner`, `entity_leak`, `slow_step`, `camera_far`, `camera_close`, plus the static
-`check` codes.
+`impossible_corner`, `entity_leak`, `slow_step`, `camera_far`, `camera_close`, `goal_overshoot`,
+`lose_at_start`, plus the static `check` codes.
+
+`lose_at_start`: `check` lets an idle player stand for at least 8 s (`IDLE_CHECK_S`); a loss in
+that time is reported with its message, because a first-time player reads the controls before
+touching anything. Red Canyon Run lost to "Out of fuel" at 5.7 s with no input.
+
+`goal_overshoot` (flyers): `check` steers past the first goal on each side, 6 m clear of its box
+with boost held, and keeps going. If the player gets 15 m beyond the goal and the game is still
+playing 6 s later, nothing ends the run, turns the player back or shows the way back, which is the
+soft-lock the critique found in Starhopper (`flying_past_the_goal_with_nothing_happening_is_reported`,
+`a_game_that_ends_the_run_past_the_goal_is_not_reported`).
+
+Open space is not sky. In a world with the `space` sky (`Environment::deep_space`) the camera
+probe never counts a view with no collider hit as "only sky", and the rendered `check` frame
+skips `mostly_sky`; instead it measures the mean brightness of the pixels that differ from the
+empty sky (`media::masked_mean_luma`) and reports `frame_dark` below 0.14, dark rocks on a dark
+sky. The space preset's ambient went from 0.25 to 0.4 for the same reason.
+
+The static names check takes the g.* list from the prelude itself (`check::g_api` parses the
+`const g = {` block of `prelude.js`) and the spawn options from `playset_core::spawn::SPAWN_OPTS`,
+so a call the guide documents can no longer be reported as unknown; colours accept every name
+`Val::color` accepts, CSS names included. `tests/guide.rs` runs every ```js block of AGENTS.md
+through the static check and loads every documented backdrop.
 
 Fixes are computed where possible. A tunable declared with `g.tune` is swept over its range
 (coarse grid, then bisection) with novice and expert runs, and the report names the value that
@@ -1698,6 +1742,11 @@ both keeps the camera pitch. A `g.camera.fixed` eye gets a distance to move it, 
 view a new view height, a game without a camera call an estimated `g.camera.<rig>` line. When the
 player is fine and only enemies are small, the fix is a `size:` on the enemy's spawn line instead.
 
+The kart chase rig sits 4.4 m behind and 1.9 m above the kart (`KART_CHASE_DIST`,
+`KART_CHASE_HEIGHT`; it was 3.6 and 1.6, which put the starter's kart at 29 to 37 % of the view,
+over its own `camera_close` line). Every starter must pass its own framing rules
+(`starters_meet_their_own_framing_rules`).
+
 `shot` appends the same measure for the game camera to its summary line, for example `game
 camera: robot 34 px tall (1/21 of the view), skeletons 39 px (1/19, 2 in view): camera_far (robot
 under 1/14), playset check gives the camera fix`.
@@ -1725,9 +1774,21 @@ agents see images, not video.
 
 JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
 Tools take a game path. An agent with its own file tools writes the game with them; a client
-that only has the Playset server uses `read_file`, `write_file` and `edit_file`, which resolve
-paths against the server's working folder and refuse anything outside it (`..`, absolute paths
-elsewhere, symlinks out). Every tool returns text first (the report) and images after it, inline
+that only has the Playset server uses `read_file`, `write_file` and `edit_file`.
+
+Every tool reads and writes only inside the folder the server runs in. `mcp::confine` resolves a
+path one component at a time from the canonical working folder (or from `/` for an absolute
+path): each existing prefix is canonicalised, so a symlink is followed to where it really points
+before the next component, `..` pops, and the walk fails as soon as it leaves the folder (an
+ancestor of the folder is allowed in the middle of a walk only so that `games/../x` works). Game
+tools take only `.js` files that exist; `out` arguments must end in their own extension (`.png`
+for screenshots, `.gif` or `.mp4` for clips, `.html` for exports), may not be folders, and
+`export_web` refuses to replace an existing file that is not a Playset export (it looks for the
+`ps-wasm` script tag). Before this, `export_web` overwrote a file outside the folder and `check`
+echoed a line of an outside file in its parse error. `no_tool_reaches_outside_the_game_folder`
+calls every tool with `..`, absolute paths, symlinked folders, a symlinked file and
+`deeplink/../x`, and checks that every call fails, no secret appears in any reply, and the outside
+folder is byte-identical afterwards. Every tool returns text first (the report) and images after it, inline
 as base64 PNG. No result carries `structuredContent`: Claude Code shows it to the model in place
 of the text blocks, whether or not an image comes with it. That hid the readable playtest report,
 made `new_game` and `read_file` return only a path and a line count, and turned the `check`,
@@ -1738,7 +1799,7 @@ made `new_game` and `read_file` return only a path and a line count, and turned 
 | `guide` | AGENTS.md found next to the game, the working directory or the binary (or `PLAYSET_GUIDE`); otherwise a short built-in guide generated from the prelude's API and the engine's name lists |
 | `new_game` | writes one of seven starters (platformer, kart, marble, twinstick, topdown, pointer, flyer) and returns its source; refuses to overwrite unless asked |
 | `read_file`, `write_file`, `edit_file` | numbered lines with offset and limit; whole-file write that creates folders; exact-text replace that must match once unless `replace_all` |
-| `check` | static names check, load, spawn checks, 5 s of bot play, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
+| `check` | static names check, load, spawn checks, 5 s of bot play (8 s standing still), a flyer overshoot probe, plus one rendered frame at 1 s: nearly black, blown out, mostly sky (frame with and without instances differ on under 15 % of pixels), player off screen; returns the frame |
 | `playtest` | the full playtester; `set` takes g.tune names or physics override keys |
 | `screenshot` | bot plays to `at`, then the game camera or computed angles (overview, top, side, front, player, all = 2x2); saved under `.playset/` next to the game |
 | `clip` | GIF or MP4 plus a 3x2 contact sheet returned inline, and how much the picture moves per frame |
@@ -1824,11 +1885,26 @@ first rendered frame of the game sits behind a dark radial veil, the title, "Mad
 a large Play button ("Tap to play" on touch) and the controls hint. The click is the user gesture
 that unlocks audio and, for games that declare mouse look, pointer lock. While playing there is a
 fullscreen button (hidden where the Fullscreen API is missing), a mute button (also `M`), a hint
-bar that fades after 6 s, and a pause veil when the tab was hidden or pointer lock was lost. The
+bar, and a pause veil when the tab was hidden or pointer lock was lost. The
 error overlay names the kind (script error, engine error), the message, `game.js, line L, column
 C` and five source lines with the failing one marked; panics in Rust reach it through a panic
 hook. Fonts are the system stack (`ui-rounded`/SF Rounded on Apple, Noto or Segoe elsewhere), so
 the page ships no font files.
+
+**Controls hint.** The pill sits above the game's own bottom HUD: every 8 frames the host asks the
+runtime for `hud_bottom()`, the height of the HUD items anchored to the bottom edge
+(`playset_render::bottom_band`), and moves the pill 10 px above it. Red Canyon Run's fuel bar used
+to sit under it. The pill fades 1.5 s after the first key or click and after 6 s at most.
+`g.title(name, { controls: "A/D aim, W/S power, Space putt" })` replaces the hint built from the
+player's controller, on the title card, the native title screen and the pill
+(`hud::custom_control_parts` splits on commas into keys and label), so a game whose controls are
+its own (the critique's mini-golf) no longer shows "WASD move".
+
+**Built-in HUD first.** Score, health, lives, timer and the race block are laid out first, and
+the game's own `g.ui` items anchored top-left, top or top-right move down as one group, keeping
+their spacing, until the highest clears the built-in block by 8 px (`hud::below_builtin`). Bunny
+Bop's "Carrots 7 / 15" at `y: 50` used to sit across the "Bopped" number. The built-in health bar
+has a "HEALTH" label.
 
 **Input.** One packed `Float32Array` of 14 numbers and a key string per step become
 `playset_scene::Input` (`crates/playset-web/src/input.rs`, unit-tested):
