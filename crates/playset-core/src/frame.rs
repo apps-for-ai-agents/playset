@@ -89,7 +89,7 @@ impl Core {
                 let m = world * p.local * pm;
                 let mut t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
                 if e.cam_fade > 0.0 && (!decor_fades || crate::camera::is_decor(p)) {
-                    t[3] *= 1.0 - 0.7 * e.cam_fade;
+                    t[3] *= 1.0 - 0.85 * e.cam_fade;
                 }
                 f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: e.flags | p.flags });
             }

@@ -344,7 +344,7 @@ lift sag, the arm snapped to the 1.7 m floor and took a second to come back; now
 12.7 m away (`twinstick_camera_rises_over_the_arena_wall`). The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
 (three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
 collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
-stays and the collider fades. Three things get `cam_fade`, which multiplies their alpha by 0.3
+stays and the collider fades. Three things get `cam_fade`, which multiplies their alpha by 0.15
 in `frame.rs` (fades in at damp 10, out at 4): colliders on the line from the eye to the head and
 body centre; any visual whose box comes within 0.35 m of the eye; and any mesh whose triangles
 cross one of nine sight lines from the eye to a 3 x 3 grid over the player (`scenery`). The mesh
@@ -1717,10 +1717,11 @@ JSON-RPC 2.0 over stdio, protocol versions 2025-11-25, 2025-06-18, 2025-03-26 an
 Tools take a game path. An agent with its own file tools writes the game with them; a client
 that only has the Playset server uses `read_file`, `write_file` and `edit_file`, which resolve
 paths against the server's working folder and refuse anything outside it (`..`, absolute paths
-elsewhere, symlinks out). Every tool returns text first (the report) and images inline as base64
-PNG. Structured JSON goes out only with results that carry an image: Claude Code shows a text-only
-result's `structuredContent` to the model instead of its text, which hid the readable playtest
-report and made `new_game` and `read_file` return only a path and a line count.
+elsewhere, symlinks out). Every tool returns text first (the report) and images after it, inline
+as base64 PNG. No result carries `structuredContent`: Claude Code shows it to the model in place
+of the text blocks, whether or not an image comes with it. That hid the readable playtest report,
+made `new_game` and `read_file` return only a path and a line count, and turned the `check`,
+`screenshot` and `clip` reports into raw JSON next to their images.
 
 | Tool | Does |
 |---|---|
