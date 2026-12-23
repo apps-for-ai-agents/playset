@@ -224,8 +224,16 @@ window around the last one, counts laps by sectors (all sectors must be visited)
 lap and best times, respawns karts that fall into water, below killY or more than three road
 widths off the road at their last good point, and ends the game with win or lose by place.
 AI drives with look-ahead on the centreline, a lane offset per kart, overtaking (lane shift when a
-kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a mild
-rubber band (0.9..1.1 by progress gap). `Game::bot_input()` falls back to the same driver for the
+kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a
+rubber band (`Core::rival_pace`, `rubberBand: false` turns it off): a rival ahead of the player
+loses 0.6% of its pace per metre of lead, at most 12% from 20 m, and one more than 0.06 laps behind
+gains at most 4%. It multiplies the rival's `skill`, so an explicit skill keeps its meaning, and it
+never acts on the player's kart. A kart still behind the start line on lap 1 counts as minus one
+lap, so a rival that has crossed reads as ahead and not almost a lap behind. Playtest racing line,
+seeds 1-32, novice wins before and after: kart starter 6 and 17 (seeds 33-64 4 and 15, 65-96 6 and
+14), island-kart 18 and 30, `examples/kart` 28 and 32, `race_fair` 25 and 29. Good and expert win
+32 of 32 on all four, and the expert's median margin over the first rival on the starter stays 4.8 s
+(island-kart 7.7 to 7.4 s). `Game::bot_input()` falls back to the same driver for the
 player's kart, so the playtester can race without a `g.bot`. Kart juice uses render's presets every step: `drift_sparks`
 from both rear wheels in the drift tier colour, `boost_flame` from two exhausts while boosting,
 `speed_lines` at the camera for the player above 85% of top speed or while boosting, `dirt` past
@@ -541,7 +549,7 @@ and its up vector stays above 0.6.
 Glances decide close races, because a wobbly novice grazes walls several times a lap. Playtest
 racing line, seeds 1-32, novice wins before and after shallow glances kept the whole speed: kart
 starter 5 and 6, island-kart 17 and 18, starter without boost pads 19 and 23; good and expert win
-all of seeds 1-8. Riding the barrier does not pay: an expert holding the outside wall for 93-96%
+all of seeds 1-8 (measured before the rival rubber band under Tracks and races). Riding the barrier does not pay: an expert holding the outside wall for 93-96%
 of the lap takes 44.7 s on the starter (racing line 39.3 s), 42.2 s on island-kart (37.1 s) and
 29.4 s on `examples/kart` (26.2 s).
 

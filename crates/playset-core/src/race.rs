@@ -5,9 +5,11 @@ use crate::val::{Opts, Val};
 use crate::world::{CtrlKind, EntityId};
 use crate::{Core, GameState};
 
-pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music", "scrape", "boosts"];
+pub const RACE_OPTS: &[&str] = &["laps", "rivals", "opponents", "kart", "prefab", "color", "colors", "countdown", "win", "skill", "grid", "music", "scrape", "boosts", "rubberBand"];
 
 pub const SCRAPE_DRAG: f32 = 0.28;
+pub const LEAD_EASE_PER_M: f32 = 0.006;
+pub const LEAD_EASE_MAX: f32 = 0.12;
 
 #[derive(Clone, Debug, Default)]
 pub struct Racer {
@@ -43,6 +45,8 @@ pub struct Race {
     pub engine: Option<u32>,
     pub skid: Option<u32>,
     pub scrape: f32,
+    pub rubber_band: bool,
+    pub length: f32,
 }
 
 const COLORS: &[&str] = &["#2f7de1", "#f2c230", "#33b35a", "#9b5de5", "#ff8c42", "#20c4c4", "#ef5da8"];
@@ -66,6 +70,7 @@ impl Core {
         let music = o.take(&["music"]).cloned();
         let scrape = o.num_or(&["scrape"], SCRAPE_DRAG)?.max(0.0);
         let boosts = o.take(&["boosts"]).cloned();
+        let rubber_band = o.bool(&["rubberBand"]).unwrap_or(true);
         o.finish(RACE_OPTS)?;
         if self.track.is_none() {
             self.build_track(&Val::Nil)?;
@@ -117,6 +122,7 @@ impl Core {
                 racers.push(Racer { id: e.id, lane: ((k * 0.618).fract() - 0.5) * 0.7, ..Racer::default() });
             }
         }
+        let length = self.track.as_ref().map(|t| (0..t.center.len()).map(|i| t.center[i].distance(t.center[(i + 1) % t.center.len()])).sum()).unwrap_or(0.0);
         self.laps_to_win = Some(laps);
         self.hud.score = Some(false);
         self.hud.lives = Some(false);
@@ -127,7 +133,7 @@ impl Core {
                 self.place_boosts(b, "g.race")?;
             }
         }
-        self.race = Some(Race { laps, racers, go_at: countdown, started: countdown <= 0.0, count_shown: -1, win_place, scrape, ..Race::default() });
+        self.race = Some(Race { laps, racers, go_at: countdown, started: countdown <= 0.0, count_shown: -1, win_place, scrape, rubber_band, length, ..Race::default() });
         if let Some(Val::Str(m)) = &music {
             self.audio.push(AudioCmd::Music { style: m.clone(), bpm: 0.0, key: String::new(), seed: self.seed });
             self.music_on = true;
@@ -238,7 +244,8 @@ impl Core {
                 r.sector = sector;
             }
             let extra = if r.finished.is_some() { 1000.0 - r.finished.unwrap().0 as f32 } else { 0.0 };
-            r.progress = extra + r.laps as f32 + best as f32 / n as f32;
+            let before_line = r.laps == 0 && r.sector == 7 && r.mask & 0x7e == 0;
+            r.progress = extra + r.laps as f32 + best as f32 / n as f32 - if before_line { 1.0 } else { 0.0 };
         }
         let race_scrape = race.scrape;
         for (id, v) in scrape {
@@ -306,6 +313,14 @@ impl Core {
 
     pub fn racer_progress(&self, id: EntityId) -> Option<f32> {
         self.race.as_ref()?.racers.iter().find(|r| r.id == id).map(|r| r.progress)
+    }
+
+    pub fn rival_pace(&self, id: EntityId) -> f32 {
+        let Some(race) = self.race.as_ref().filter(|r| r.rubber_band) else { return 1.0 };
+        let (Some(me), Some(player)) = (self.racer_progress(id), self.player_progress()) else { return 1.0 };
+        let ease = ((me - player).max(0.0) * race.length * LEAD_EASE_PER_M).min(LEAD_EASE_MAX);
+        let catch_up = ((player - me - 0.06).max(0.0) * 0.8).min(0.04);
+        1.0 - ease + catch_up
     }
 
     pub fn player_progress(&self) -> Option<f32> {
