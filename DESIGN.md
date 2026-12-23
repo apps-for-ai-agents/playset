@@ -1079,6 +1079,13 @@ shades geometry: exponential height fog with analytic integration plus a fade to
 colour near the camera's far plane, so distant ground melts into the sky instead of ending in a
 line. Fog colour also follows the sun direction.
 
+Open skies. With `ground: false` and no water (`env.open_below`) no ground plane is drawn: below
+eye level the sky blends from the horizon colour to `env.ground`, stars continue all the way down,
+and distance fog fades to that same colour. The `space` preset (`env.deep_space`) has no horizon
+at all when open: one gradient along a tilted band covers the whole sphere, the nebula noise has
+no seam, distant rocks fade into it, and no sea of clouds is placed under the level. Both flags
+reach the shaders as negative values of `fog.w`. With a ground, every preset renders as before.
+
 Water (`flags::WATER` meshes, or `env.water_level` which adds a large camera-snapped grid). Gerstner-like
 waves in the vertex shader, normal from summed waves plus detail noise. Colour comes from the
 water depth read from the prepass: turquoise shallows to a deep colour (`env.water_color`), so

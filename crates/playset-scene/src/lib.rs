@@ -117,6 +117,10 @@ pub struct Environment {
     pub toon: f32,
     pub water_level: Option<f32>,
     pub water_color: [f32; 3],
+    #[serde(default)]
+    pub open_below: bool,
+    #[serde(default)]
+    pub deep_space: bool,
 }
 
 impl Default for Environment {

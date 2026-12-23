@@ -41,6 +41,8 @@ pub fn environment(name: &str) -> Option<Environment> {
         toon: 0.0,
         water_level: None,
         water_color: lin(0x2a9bb5),
+        open_below: false,
+        deep_space: false,
     };
     let e = match name {
         "day" => base,
@@ -124,6 +126,7 @@ pub fn environment(name: &str) -> Option<Environment> {
             stars: 1.0,
             clouds: 0.0,
             bloom: 0.7,
+            deep_space: true,
             ..base
         },
         "cave" => Environment {
