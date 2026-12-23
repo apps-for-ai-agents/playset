@@ -324,7 +324,7 @@
   const latch = (k) => { held.set(k, performance.now() + 50); fresh.add(k) }
   const tapped = (k) => fresh.has(k) || (held.get(k) || 0) > performance.now()
   const axes = new Float32Array(14)
-  const mouse = { x: 0.5, y: 0.5, valid: false, left: false, right: false }
+  const mouse = { x: 0.5, y: 0.5, px: 0.5, py: 0.5, valid: false, left: false, right: false }
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
   const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'])
 
@@ -358,7 +358,7 @@
     if (e.pointerType === 'touch' && !pointerGame()) return
     canvas.focus()
     pointerPos(e)
-    if (e.button === 0) { mouse.left = true; latch('mouse0') }
+    if (e.button === 0) { mouse.left = true; mouse.px = mouse.x; mouse.py = mouse.y; latch('mouse0') }
     if (e.button === 2) { mouse.right = true; latch('mouse2') }
     if (controls && controls.look === 'mouse' && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
       try { canvas.requestPointerLock() } catch (err) {}
@@ -440,7 +440,8 @@
     }
     axes[0] = mx; axes[1] = my; axes[2] = ax; axes[3] = ay; axes[4] = aimOn ? 1 : 0
     axes[5] = jump ? 1 : 0; axes[6] = fire ? 1 : 0; axes[7] = action ? 1 : 0; axes[8] = alt ? 1 : 0; axes[9] = pause ? 1 : 0
-    axes[10] = mouse.valid ? 1 : 0; axes[11] = mouse.x; axes[12] = mouse.y; axes[13] = mouse.left || tapped('mouse0') ? 1 : 0
+    const press = fresh.has('mouse0')
+    axes[10] = mouse.valid ? 1 : 0; axes[11] = press ? mouse.px : mouse.x; axes[12] = press ? mouse.py : mouse.y; axes[13] = mouse.left || tapped('mouse0') ? 1 : 0
     let keys = ''
     for (const c of down) keys += (keys ? ' ' : '') + keyName(c)
     rt.set_input(axes, keys)

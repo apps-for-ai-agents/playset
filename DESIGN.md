@@ -1834,7 +1834,10 @@ the page ships no font files.
   until one simulation step has read it, whichever is later. A trackpad tap or a scripted click
   sends down and up within one frame; before the latch the core never saw the button down, and
   `g.onClick` games ignored those clicks. The step rule covers frames longer than 50 ms (a slow
-  phone at 15 fps), where a time-only latch expired before the next step.
+  phone at 15 fps), where a time-only latch expired before the next step. The step that first
+  reads a press gets the pointer position from the moment the button went down, so a click lands
+  where it was made even when the mouse moves on before that step; a flick-and-click in Bunny Bop
+  used to cast its ray from wherever the cursor had gone and miss.
 - `keys` holds layout-independent lowercase names from `KeyboardEvent.code` (`w`, `e`, `1`,
   `space`, `arrowup`, `shift`), which is what `Core::key_down` compares.
 - Gamepad (standard mapping): left stick or d-pad move, right stick `aim` (with `aim_active`),
