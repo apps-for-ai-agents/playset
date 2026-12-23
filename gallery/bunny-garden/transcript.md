@@ -1,6 +1,6 @@
 # How Claude Code made Bunny Bop
 
-Model `claude-opus-5-5`, 1.4 minutes, 1 message(s) from the person, 33 agent turns, 32 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
+Model `claude-opus-5-5`, 1.2 minutes, 1 message(s) from the person, 27 agent turns, 26 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
 
 Images the agent looked at are left out here; the raw session is in `transcript.jsonl.gz`.
 
@@ -59,17 +59,17 @@ and `export_web`. A client without its own file tools can use `read_file`, `writ
   `"colors"`, `"ease"`, `"control"`, `"ai"`, `"camera"`, `"spawn"`, `"world"`, `"scatter"`,
   `"props"`, `"ops"`.
 - Errors point at yo
-... (22260 more characters)
+... (23274 more characters)
 ```
 
 </details>
 
-`playset.new_game` {"path": "games/bunny.js", "genre": "pointer"}
+`playset.new_game` {"path": "bunny_bop.js", "genre": "pointer"}
 
 <details><summary>result</summary>
 
 ```text
-wrote games/bunny.js (pointer starter, 17 lines). Next: check, then playtest, then screenshot.
+wrote bunny_bop.js (pointer starter, 17 lines). Next: check, then playtest, then screenshot.
 
 g.title("Pop Ten", { goal: "Click ten balloons before time runs out" })
 g.world({ ground: "grass" })
@@ -119,402 +119,311 @@ sky golden: the def
 
 </details>
 
-`playset.write_file` {"path": "games/bunny.js", "content": "g.title(\"Bunny Bop\", { goal: \"Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!\" })\ng.world({ sky: \"day\", ground: \"grass\" })\ng.camera.fixed([0, 11, 10.5], [0, 0, -0.6])\n\nconst upTime = g.tune(\"upTime\", 1.6, { min: 0.8, max: 3 })      // seconds a bunny stays up before it munches\nconst startEvery = g.tune(\"spawn
-... (3797 more characters)
-
-<details><summary>result</summary>
-
-```text
-wrote games/bunny.js (116 lines). Next: check.
-```
-
-</details>
-
-`playset.check` {"path": "games/bunny.js"}
-
-<details><summary>result</summary>
-
-```text
-bunny.js: NOT ok: 1 error, 1 warning; fix the errors first
-  ran      3 runs (explorer bot) in 0.1 s, 15 s of play
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  error    no_player: no entity is tagged `player` and none has a controller
-           fix: g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  warning  unknown_api: line 116: g.onStart is not part of the API
-           fix: did you mean g.restart?
-
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/210f8188-4e11-4b37-8a7e-910fbd4e1b01/tool-results/mcp-playset-blob-1798014941599-9dvewu.png]
-```
-
-</details>
-
 `playset.api_search` {"query": "pointer"}
 
 <details><summary>result</summary>
 
 ```text
-AGENTS.md:387: g.input                         // { move: [x, y], aim, jump, fire, action, alt, pointer, pointerDown, keys }
+AGENTS.md:392: g.input                         // { move: [x, y], aim, jump, fire, action, alt, pointer, pointerDown, keys }
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "g.onStart(() => g.banner(\"Bop the bunnies!\", 1.5))", "new_text": "g.after(0.1, () => g.banner(\"Bop the bunnies!\", 1.5))\ng.bot(\"pointer\")"}
+`playset.write_file` {"path": "bunny_bop.js", "content": "g.title(\"Bunny Bop\", {\n  goal: \"Bop 30 bunnies before they eat all the carrots\",\n  controls: \"Click bunny bop it\",\n})\ng.world({ sky: \"golden\", ground: \"grass\", decor: false })\ng.camera.fixed([0, 13, 13], [0, 0, 0.5])\n\nconst GOAL = g.tune(\"goal\", 30, { min: 15, max: 50 })\nconst stay = g.tune(\"stay\", 1.7, { min: 0.8, max: 3 })        // seco
+... (3963 more characters)
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 115). Next: check.
+wrote bunny_bop.js (111 lines). Next: check.
 ```
 
 </details>
 
-`playset.check` {"path": "games/bunny.js"}
+`playset.check` {"path": "bunny_bop.js"}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: NOT ok: 1 error, 0 warnings; fix the errors first
-  ran      3 runs (explorer bot) in 0.1 s, 15 s of play
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  error    no_player: no entity is tagged `player` and none has a controller
-           fix: g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
+bunny_bop.js: ok (0 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (pointer bot) in 0.1 s, 18 s of play
+  goal     Bop 30 bunnies before they eat all the carrots
 
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/210f8188-4e11-4b37-8a7e-910fbd4e1b01/tool-results/mcp-playset-blob-1798014946302-8ctnbw.png]
+[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/e98b9382-1690-4a21-9d60-c7a577f1f18d/tool-results/mcp-playset-blob-1798046757176-gq23fd.png]
 ```
 
 </details>
 
-**Claude:** The game is built and renders nicely; now I'm getting the click-bot playtest working.
-
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 6, "seconds": 75}
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "g.camera.fixed([0, 13, 13], [0, 0, 0.5])", "new_text": "g.camera.fixed([0, 12, 11], [0, 0, 0.8])"}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: beatable: novice 0/6, good 0/6, expert 6/6; fastest win 60.0 s (1 error, 1 warning)
-  ran      22 runs (pointer bot) in 0.1 s, 641 s of play, 4,966x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/6 (best 0 %), good 0/6 (best 0 %), expert 6/6 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  warning  too_hard: novice wins 0/6 while expert wins 6/6: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 16 of 16 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 18 s on average
+edited bunny_bop.js: replaced 1 occurrence (first at line 5). Next: check.
 ```
 
 </details>
 
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75, "set": {"upTime": 2.4, "spawnEvery": 1.4}, "fixes": false}
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "size: 1.0, params: { stage: 3 }", "new_text": "size: 1.5, params: { stage: 3 }"}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: beatable: novice 0/8, good 0/8, expert 8/8; fastest win 60.0 s (1 error, 1 warning)
-  ran      28 runs (pointer bot) in 0.1 s, 984 s of play, 7,044x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
+edited bunny_bop.js: replaced 1 occurrence (first at line 21). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "bunny_bop.js"}
+
+<details><summary>result</summary>
+
+```text
+bunny_bop.js: beatable: novice 0/8, good 0/8, expert 8/8; fastest win 24.7 s (1 error, 1 warning)
+  ran      28 runs (pointer bot) in 0.2 s, 676 s of play, 4,239x real time
+  goal     Bop 30 bunnies before they eat all the carrots
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 8/8 (26 s)
+  error    script_error: entity: that entity was destroyed. Check e.alive before using an entity you kept. at line 70:13 in 2 of 28 runs, first after 33.0 s (good pointer, seed 4)
+           why: line 70: g.popup(c.pos, "Chomp!", "orange")
+           fix: keep entities you destroy out of later code, or check e.alive first.
   warning  too_hard: novice wins 0/8 while expert wins 8/8: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 20 of 20 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 25 s on average
+           fix: aim for novice 40-80 %: targets that stay up longer, fewer at once, bigger click areas or more time; see the sweep lines if the game declares g.tune values
+  info     loss_cluster: 18 of 18 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 23 s on average
 ```
 
 </details>
 
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75, "set": {"upTime": 3, "spawnEvery": 2}, "fixes": false}
+**Claude:** The game works; the expert bot wins but novices don't, and there's one crash from a race condition. Fixing both, then retesting easier tuning.
+
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "    if (!b.alive) { c.data.taken = false; return }", "new_text": "    if (!b.alive || b.data.bopped) { if (c.alive) c.data.taken = false; return }\n    if (!c.alive) return"}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: beatable: novice 0/8, good 5/8, expert 8/8; fastest win 60.0 s (1 error, 1 warning)
-  ran      28 runs (pointer bot) in 0.2 s, 1248 s of play, 7,329x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/8 (best 0 %), good 5/8 (60 s), expert 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
+edited bunny_bop.js: replaced 1 occurrence (first at line 67). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "  e.untag(\"target\")\n  if (!e.data.eating)", "new_text": "  e.untag(\"target\")\n  e.data.bopped = true\n  if (!e.data.eating)"}
+
+<details><summary>result</summary>
+
+```text
+edited bunny_bop.js: replaced 1 occurrence (first at line 84). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "  if (!b.alive || g.state !== \"playing\") return\n  const list", "new_text": "  if (!b.alive || b.data.bopped || g.state !== \"playing\") return\n  const list"}
+
+<details><summary>result</summary>
+
+```text
+edited bunny_bop.js: replaced 1 occurrence (first at line 56). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "bunny_bop.js", "set": {"stay": 2.4, "every": 1.7, "goal": 25}}
+
+<details><summary>result</summary>
+
+```text
+bunny_bop.js: beatable: novice 0/8, good 3/8, expert 8/8; fastest win 30.5 s (0 errors, 1 warning)
+  ran      28 runs (pointer bot) in 0.2 s, 922 s of play, 4,627x real time
+  goal     Bop 30 bunnies before they eat all the carrots
+  wins     novice 0/8 (best 0 %), good 3/8 (44 s), expert 8/8 (32 s)
   warning  too_hard: novice wins 0/8 while expert wins 8/8: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 15 of 15 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 31 s on average
+           fix: aim for novice 40-80 %: targets that stay up longer, fewer at once, bigger click areas or more time; see the sweep lines if the game declares g.tune values
+  info     loss_cluster: 17 of 17 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 31 s on average
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "    if (g.time > 20 && g.chance(0.35)) popBunny()\n    every = Math.max(0.45, startEvery - g.time * 0.01)", "new_text": "    if (g.time > 30 && g.chance(0.25)) popBunny()\n    every = Math.max(0.75, startEvery - g.time * 0.008)"}
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "    if (bopped > 10 && g.chance(0.3)) g.after(0.25, popBunny)\n    timer = Math.max(0.55, every - bopped * 0.025)", "new_text": "    if (bopped > 15 && g.chance(0.2)) g.after(0.25, popBunny)\n    timer = Math.max(0.9, every - bopped * 0.02)"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 97). Next: check.
+edited bunny_bop.js: replaced 1 occurrence (first at line 106). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "const upTime = g.tune(\"upTime\", 1.6, { min: 0.8, max: 3 })      // seconds a bunny stays up before it munches\nconst startEvery = g.tune(\"spawnEvery\", 1.1, { min: 0.5, max: 2 })\nconst CARROTS = 10", "new_text": "const upTime = g.tune(\"upTime\", 2.2, { min: 0.8, max: 3.5 })      // seconds a bunny stays up before it munches\nconst startEvery = g.tune(\"
-... (64 more characters)
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "Math.max(0.8, stay - bopped * 0.025)", "new_text": "Math.max(1.2, stay - bopped * 0.02)"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 4). Next: check.
+edited bunny_bop.js: replaced 1 occurrence (first at line 52). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "  const x = -5.4 + i * 1.2", "new_text": "  const x = -5.5 + i * 1.0"}
+`playset.playtest` {"path": "bunny_bop.js", "set": {"stay": 2.4, "every": 1.7, "goal": 25}}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 20). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "b.data.timer = upTime * g.rand(0.85, 1.15) * Math.max(0.55, 1 - g.time / 140)", "new_text": "b.data.timer = upTime * g.rand(0.85, 1.15) * Math.max(0.7, 1 - g.time / 200)"}
-
-<details><summary>result</summary>
-
-```text
-edited games/bunny.js: replaced 1 occurrence (first at line 48). Next: check.
-```
-
-</details>
-
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75}
-
-<details><summary>result</summary>
-
-```text
-bunny.js: beatable: novice 0/8, good 0/8, expert 8/8; fastest win 60.0 s (1 error, 1 warning)
-  ran      28 runs (pointer bot) in 0.2 s, 1142 s of play, 6,608x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
+bunny_bop.js: beatable: novice 0/8, good 6/8, expert 8/8; fastest win 34.6 s (0 errors, 1 warning)
+  ran      28 runs (pointer bot) in 0.2 s, 958 s of play, 4,832x real time
+  goal     Bop 30 bunnies before they eat all the carrots
+  wins     novice 0/8 (best 0 %), good 6/8 (44 s), expert 8/8 (36 s)
   warning  too_hard: novice wins 0/8 while expert wins 8/8: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 20 of 20 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 33 s on average
+           fix: aim for novice 40-80 %: targets that stay up longer, fewer at once, bigger click areas or more time; see the sweep lines if the game declares g.tune values
+  info     loss_cluster: 14 of 14 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 29 s on average
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "  if (g.state !== \"playing\") return\n  if (!e || !e.has(\"target\") || e.data.gone) {", "new_text": "  if (g.state !== \"playing\") return\n  if ((!e || !e.has(\"target\")) && point) {\n    // forgiving clicks: bop a bunny whose hole was clicked near\n    const near = g.all(\"target\").filter(b => g.distXZ(b.pos, point) < 1.3)\n    if (near.length) e = nea
-... (61 more characters)
+`playset.playtest` {"path": "bunny_bop.js", "set": {"stay": 3, "every": 2.2, "goal": 20}, "skill": "novice"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 79). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "g.onClick((e) => {", "new_text": "g.onClick((e, point) => {"}
-
-<details><summary>result</summary>
-
-```text
-edited games/bunny.js: replaced 1 occurrence (first at line 78). Next: check.
-```
-
-</details>
-
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75}
-
-<details><summary>result</summary>
-
-```text
-bunny.js: beatable: novice 0/8, good 8/8, expert 8/8; fastest win 60.0 s (1 error, 1 warning)
-  ran      28 runs (pointer bot) in 0.2 s, 1368 s of play, 7,860x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/8 (best 0 %), good 8/8 (60 s), expert 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  warning  too_hard: novice wins 0/8 while expert wins 8/8: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 12 of 12 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 34 s on average
-```
-
-</details>
-
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75, "skill": "novice", "set": {"upTime": 2.8}}
-
-<details><summary>result</summary>
-
-```text
-bunny.js: NOT beatable: no_player: no entity is tagged `player` and none has a controller, so no bot can play (1 error, 0 warnings)
-  ran      12 runs (pointer bot) in 0.1 s, 417 s of play, 4,446x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
+bunny_bop.js: NOT beatable (0 errors, 1 warning)
+  ran      12 runs (pointer bot) in 0.1 s, 395 s of play, 4,058x real time
+  goal     Bop 30 bunnies before they eat all the carrots
   wins     novice 0/8 (best 0 %)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  info     loss_cluster: 12 of 12 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 35 s on average
+  warning  boring: 26 s without a score, pickup, hit or checkpoint (novice pointer, seed 8, from 6 s near (0.0, 0.0, 0.0)); median longest quiet stretch 20 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  info     loss_cluster: 12 of 12 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 33 s on average
 ```
 
 </details>
 
-**Claude:** Balancing difficulty: skilled bots now win every time; checking whether more carrots helps beginners.
-
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "const CARROTS = 12", "new_text": "const CARROTS = g.tune(\"carrots\", 12, { min: 6, max: 16, step: 1 })"}
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "g.onClick((e) => {\n  if (!e || !e.alive || !e.has(\"target\")) { g.sfx(\"click\", { volume: 0.3 }); return }", "new_text": "g.onClick((e, point) => {\n  // forgiving mallet: a click near a bunny still bops it\n  if ((!e || !e.alive || !e.has(\"target\")) && point) {\n    const n = g.nearest(\"target\", point)\n    if (n && g.distXZ(n.pos, point) < 1.6) e = n\
+... (97 more characters)
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 6). Next: check.
+edited bunny_bop.js: replaced 1 occurrence (first at line 82). Next: check.
 ```
 
 </details>
 
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75, "skill": "novice,good", "set": {"carrots": 16, "upTime": 2.5}}
+`playset.playtest` {"path": "bunny_bop.js", "set": {"stay": 2.4, "every": 1.7, "goal": 25}}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: beatable: novice 1/8, good 8/8; fastest win 60.0 s (1 error, 0 warnings)
-  ran      20 runs (pointer bot) in 0.2 s, 987 s of play, 6,070x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 1/8 (60 s), good 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  info     loss_cluster: 11 of 11 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 41 s on average
+bunny_bop.js: beatable: novice 5/8, good 8/8, expert 8/8; fastest win 34.4 s (0 errors, 0 warnings)
+  ran      28 runs (pointer bot) in 0.2 s, 1033 s of play, 4,980x real time
+  goal     Bop 30 bunnies before they eat all the carrots
+  wins     novice 5/8 (42 s), good 8/8 (36 s), expert 8/8 (36 s)
+  info     loss_cluster: 7 of 7 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 35 s on average
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "  const x = -5.5 + i * 1.0", "new_text": "  const x = -5.6 + i * 11.2 / (CARROTS - 1)"}
+**Claude:** Novice 5/8 — a good balance. Baking those values into the file.
+
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "const GOAL = g.tune(\"goal\", 30, { min: 15, max: 50 })\nconst stay = g.tune(\"stay\", 1.7, { min: 0.8, max: 3 })        // seconds a bunny waits before going for a carrot\nconst every = g.tune(\"every\", 1.3, ", "new_text": "const GOAL = g.tune(\"goal\", 25, { min: 15, max: 50 })\nconst stay = g.tune(\"stay\", 2.4, { min: 0.8, max: 3 })        // seconds a bu
+... (76 more characters)
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 20). Next: check.
+edited bunny_bop.js: replaced 1 occurrence (first at line 7). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "g.tune(\"carrots\", 12,", "new_text": "g.tune(\"carrots\", 15,"}
+`playset.edit_file` {"path": "bunny_bop.js", "old_text": "  goal: \"Bop 30 bunnies", "new_text": "  goal: \"Bop 25 bunnies"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 7). Next: check.
+edited bunny_bop.js: replaced 1 occurrence (first at line 1). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "g.tune(\"upTime\", 2.2,", "new_text": "g.tune(\"upTime\", 2.5,"}
+`playset.check` {"path": "bunny_bop.js"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 5). Next: check.
-```
+bunny_bop.js: ok (0 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (pointer bot) in 0.1 s, 18 s of play
+  goal     Bop 25 bunnies before they eat all the carrots
 
-</details>
-
-`playset.clip` {"path": "games/bunny.js", "bot": "pointer", "seconds": 6, "start": 25}
-
-<details><summary>result</summary>
-
-```text
-files: games/.playset/bunny-clip.gif, games/.playset/bunny-clip-sheet.png
-games/.playset/bunny-clip.gif 6.0 s from 25.0 s, 640x360 at 15 fps, 492 KB; bot pointer; on average 1 % of pixels change per frame, 14 of 89 frames identical to the previous one; game playing score 22
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/210f8188-4e11-4b37-8a7e-910fbd4e1b01/tool-results/mcp-playset-blob-1798014980676-zquud8.png]
+[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/e98b9382-1690-4a21-9d60-c7a577f1f18d/tool-results/mcp-playset-blob-1798046785435-ba63lq.png]
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "size: 1.3, rot: g.rand(-30, 30)", "new_text": "size: 1.9, rot: g.rand(-25, 25)"}
+`playset.playtest` {"path": "bunny_bop.js", "fixes": false}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 46). Next: check.
+bunny_bop.js: beatable: novice 5/8, good 8/8, expert 8/8; fastest win 34.4 s (0 errors, 0 warnings)
+  ran      28 runs (pointer bot) in 0.2 s, 1033 s of play, 4,855x real time
+  goal     Bop 25 bunnies before they eat all the carrots
+  wins     novice 5/8 (42 s), good 8/8 (36 s), expert 8/8 (36 s)
+  info     loss_cluster: 7 of 7 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 35 s on average
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "g.camera.fixed([0, 11, 10.5], [0, 0, -0.6])", "new_text": "g.camera.fixed([0, 10, 11.5], [0, 0, 0])"}
+`playset.clip` {"path": "bunny_bop.js", "seconds": 8, "start": 4}
 
 <details><summary>result</summary>
 
 ```text
-edited games/bunny.js: replaced 1 occurrence (first at line 2). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/bunny.js", "old_text": "at: [x, 0.3, 5.3], size: 1.0,", "new_text": "at: [x, 0.3, 5.4], size: 1.3,"}
-
-<details><summary>result</summary>
-
-```text
-edited games/bunny.js: replaced 1 occurrence (first at line 22). Next: check.
-```
-
-</details>
-
-`playset.screenshot` {"path": "games/bunny.js", "bot": "none", "at": 8}
-
-<details><summary>result</summary>
-
-```text
-saved games/.playset/bunny-shot.png
-bunny.js at 8.0 s, 1280x720, bot none, view game: mean brightness 0.33, dark 0 %, blown 0 %; game playing score 0
+files: .playset/bunny_bop-clip.gif, .playset/bunny_bop-clip-sheet.png
+.playset/bunny_bop-clip.gif 8.0 s from 4.0 s, 640x360 at 15 fps, 433 KB; bot pointer; on average 0 % of pixels change per frame, 63 of 119 frames identical to the previous one; game playing score 7
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/210f8188-4e11-4b37-8a7e-910fbd4e1b01/tool-results/mcp-playset-blob-1798014987109-j3alpl.png]
+[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/e98b9382-1690-4a21-9d60-c7a577f1f18d/tool-results/mcp-playset-blob-1798046787204-x761mx.png]
 ```
 
 </details>
 
-**Claude:** Looks good. Final balance check, then export.
-
-`playset.playtest` {"path": "games/bunny.js", "bot": "pointer", "runs": 8, "seconds": 75, "fixes": false}
+`playset.screenshot` {"path": "bunny_bop.js", "bot": "none", "at": 5}
 
 <details><summary>result</summary>
 
 ```text
-bunny.js: beatable: novice 0/8, good 8/8, expert 8/8; fastest win 60.0 s (1 error, 1 warning)
-  ran      28 runs (pointer bot) in 0.2 s, 1379 s of play, 7,721x real time
-  goal     Click the bunnies before they eat your carrots. Protect the garden for 60 seconds!
-  wins     novice 0/8 (best 0 %), good 8/8 (60 s), expert 8/8 (60 s)
-  error    no_player: no entity is tagged `player` and none has a controller, so no bot can play
-           fix: spawn the player with a controller and the tag, e.g. g.spawn("hero", { at: [0, 1, 0], control: "platformer", tag: "player" })
-  warning  too_hard: novice wins 0/8 while expert wins 8/8: a first-time player will not finish
-           fix: aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values
-  info     loss_cluster: 12 of 12 losses "The bunnies ate every carrot!" within 3 m of (0.0, 0.0, 0.0), after 35 s on average
+saved .playset/bunny_bop-shot.png
+bunny_bop.js at 5.0 s, 1280x720, bot none, view game: mean brightness 0.35, dark 0 %, blown 0 %; game playing score 0
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-bunny-garden/e98b9382-1690-4a21-9d60-c7a577f1f18d/tool-results/mcp-playset-blob-1798046789467-pjp8f3.png]
 ```
 
 </details>
 
-`playset.export_web` {"path": "games/bunny.js", "out": "dist/bunny-bop.html", "title": "Bunny Bop"}
+**Claude:** Looks right: bunnies pop up, hop to a carrot and chomp it. Exporting.
+
+`playset.export_web` {"path": "bunny_bop.js", "out": "dist/bunny_bop.html", "title": "Bunny Bop"}
 
 <details><summary>result</summary>
 
 ```text
-wrote dist/bunny-bop.html (3.09 MB, engine 2.19 MB packed); open it in a browser or put it on any static host
+wrote dist/bunny_bop.html (3.25 MB, engine 2.30 MB packed); open it in a browser or put it on any static host
 ```
 
 </details>
 
-**Claude:** I made **Bunny Bop** and exported it as a web page. You can play it by opening `dist/bunny-bop.html` in a browser. It works straight from disk, with no server needed.
+**Claude:** I made **Bunny Bop**, a click-to-play game, and exported it as a web page. Open `dist/bunny_bop.html` in a browser; it runs straight from the file with no server needed.
 
 **How it plays**
-- The garden has 9 holes in a 3×3 grid, with a row of 15 carrots along the front edge.
-- Bunnies pop out of the holes. If you don't click one within about 2.5 seconds, it eats a carrot (you'll see "chomp!").
-- Clicking a bunny bops it, which gives you "BOP!", sparkles, a sound and a point. Clicks don't have to be exact: hitting the hole a bunny is in still counts.
-- **You win** if any carrots are left after 60 seconds. **You lose** if the bunnies eat them all.
-- It gets harder over time: bunnies come out more often and stay up for less time. After 30 seconds, two can pop out at once.
-- The scene has a fence, a scarecrow, a barn and cozy background music. The screen shows the bop count, a "Carrots left" counter and the timer.
+- The garden has 9 burrows in tilled soil, with 12 carrots planted between them, a fence around it and a scarecrow, barn and windmill behind.
+- Bunnies pop up from random burrows. Click one to bop it, with a hit sound, sparkles and a "Bop!" popup.
+- A bunny you miss waits about 2.4 seconds, then hops to the nearest carrot. You can still bop it on the way and save the carrot. If it gets there, it eats the carrot with a "Chomp!" and a small screen shake.
+- Bop 25 bunnies to win. You lose if every carrot gets eaten. The game gets faster as your score goes up, and after 15 bops two bunnies sometimes pop up at once.
+- Clicks are forgiving: a click that lands near a bunny still counts. Without this, the slowest test bot never won a single game.
+- The top right shows how many carrots are left and the goal.
 
-**Test results**
-- Skilled and expert test bots won 8 out of 8 games each.
-- The beginner bot lost almost every time (one win in eight with a gentler setting I tried while tuning), usually around 35 seconds in. That bot reacts slowly, so real players will probably do better, but first-timers may find the second half hard.
-- To make it easier, raise `upTime` (how long a bunny stays up), `spawnEvery` (seconds between bunnies) or `carrots` near the top of `games/bunny.js`.
-- The test tool also reported a "no player" error on every run. That check is meant for games with a character you move, so it doesn't apply to a click-only game, and the bots played and won anyway.
+**Testing**
+- The automatic check found no errors.
+- In the last round of bot playtests, the beginner-level bot won 5 of 8 games, and the medium and expert bots won all 8. A game takes about 35–45 seconds.
+- I fixed one crash: if two bunnies went for the same carrot, the second one could try to eat a carrot that was already gone.
+- I watched a screenshot and a recorded clip to confirm the bunnies pop up, hop and chomp as intended.
 
-The source is `games/bunny.js`. If you change it, export again to update the web page.
+The source is `bunny_bop.js`. To change the difficulty, edit `goal` (bops needed), `stay` (how long a bunny waits before going for a carrot) and `every` (time between bunnies) at the top of the file, then export again.
 

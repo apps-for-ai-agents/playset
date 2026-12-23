@@ -1,6 +1,6 @@
-# How Claude Code made Starhopper
+# How Claude Code made Asteroid Run
 
-Model `claude-opus-5-5`, 16.3 minutes, 1 message(s) from the person, 22 agent turns, 20 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
+Model `claude-opus-5-5`, 1.4 minutes, 1 message(s) from the person, 21 agent turns, 20 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
 
 Images the agent looked at are left out here; the raw session is in `transcript.jsonl.gz`.
 
@@ -59,7 +59,35 @@ and `export_web`. A client without its own file tools can use `read_file`, `writ
   `"colors"`, `"ease"`, `"control"`, `"ai"`, `"camera"`, `"spawn"`, `"world"`, `"scatter"`,
   `"props"`, `"ops"`.
 - Errors point at yo
-... (21701 more characters)
+... (23267 more characters)
+```
+
+</details>
+
+`playset.new_game` {"path": "games/asteroid_run.js", "genre": "flyer"}
+
+<details><summary>result</summary>
+
+```text
+wrote games/asteroid_run.js (flyer starter, 17 lines). Next: check, then playtest, then screenshot.
+
+g.title("Ring Run", { goal: "Fly through the golden rings to the finish" })
+g.world({ terrain: "island" })
+const plane = g.spawn("plane_vehicle", { at: [0, 20, -45], control: "flyer", tag: "player" })
+const path = i => [Math.sin(i * 0.55) * 18, 20 + Math.sin(i * 0.9) * 5, i * 40]
+for (let i = 0; i < 9; i++) g.spawn("torus", { at: path(i), params: { size: [8, 0.6, 8], thickness: 0.3 }, rot: [90, 0, 0], color: "gold", glow: 0.6, tag: ["ring", "trigger"] })
+g.spawn("torus", { at: path(9), params: { size: [11, 0.8, 11], thickness: 0.45 }, rot: [90, 0, 0], color: "lime", glow: 0.6, tag: "goal" })
+const passed = new Set()
+g.onTouch("player", "ring", (p, ring) => {
+  if (passed.has(ring.id)) return
+  passed.add(ring.id)
+  g.score += 1
+  ring.color = "mint"
+  ring.emissive = 0.3
+  g.sfx("gem", { pitch: 1 + passed.size * 0.08 })
+  g.fx("sparkle", ring.pos)
+})
+g.countdown(50, () => g.lose("Out of time"))
 ```
 
 </details>
@@ -92,308 +120,312 @@ sfx powerup: rising power-up sweep. g.sfx("powerup")
 fx explosion: fireball burst with smoke and flying debris. g.fx("explosion", pos)
 fx debris: chunks and shards flying apart. g.fx("debris", pos)
 fx spark: met
-... (1547 more characters)
+... (1492 more characters)
 ```
 
 </details>
 
-**Claude:** Let me start from the flyer template to see its structure.
-
-`playset.new_game` {"path": "space_run.js", "genre": "flyer"}
+`playset.write_file` {"path": "games/asteroid_run.js", "content": "g.title(\"Asteroid Run\", {\n  goal: \"Fly through the asteroid field and dock at the space station\",\n})\ng.world({ sky: \"space\", ground: false, gravity: 0, killY: -200, bloom: 0.6 })\n\nconst FIELD = g.tune(\"field_length\", 260, { min: 160, max: 400 })\nconst DENSITY = g.tune(\"asteroids\", 90, { min: 30, max: 180 })\nconst LANE = g.tune(\"lane_w
+... (2150 more characters)
 
 <details><summary>result</summary>
 
 ```text
-wrote space_run.js (flyer starter, 17 lines). Next: check, then playtest, then screenshot.
-
-g.title("Ring Run", { goal: "Fly through the golden rings to the finish" })
-g.world({ terrain: "island" })
-const plane = g.spawn("plane_vehicle", { at: [0, 20, -45], control: "flyer", tag: "player" })
-const path = i => [Math.sin(i * 0.55) * 18, 20 + Math.sin(i * 0.9) * 5, i * 40]
-for (let i = 0; i < 9; i++) g.spawn("torus", { at: path(i), params: { size: [8, 0.6, 8], thickness: 0.3 }, rot: [90, 0, 0], color: "gold", glow: 0.6, tag: ["ring", "trigger"] })
-g.spawn("torus", { at: path(9), params: { size: [11, 0.8, 11], thickness: 0.45 }, rot: [90, 0, 0], color: "lime", glow: 0.6, tag: "goal" })
-const passed = new Set()
-g.onTouch("player", "ring", (p, ring) => {
-  if (passed.has(ring.id)) return
-  passed.add(ring.id)
-  g.score += 1
-  ring.color = "mint"
-  ring.emissive = 0.3
-  g.sfx("gem", { pitch: 1 + passed.size * 0.08 })
-  g.fx("sparkle", ring.pos)
-})
-g.countdown(50, () => g.lose("Out of time"))
+wrote games/asteroid_run.js (59 lines). Next: check.
 ```
 
 </details>
 
----
-
-**Person:** Your response above was cut off mid-stream. Resume directly from where it stops — no apology, no recap. If none of it survived, answer the request from the start.
-
-`playset.write_file` {"path": "space_run.js", "content": "g.title(\"Starhopper\", { goal: \"Fly through the asteroid field and dock at the space station\" })\ng.world({ sky: \"space\", ground: false, gravity: 0, killY: -200, bloom: 0.6 })\n\nconst LENGTH = g.tune(\"length\", 360, { min: 200, max: 500 })\nconst ROCKS = g.tune(\"rocks\", 70, { min: 20, max: 140 })\nconst SPEED = g.tune(\"speed\", 16, { min: 10, max: 24 
-... (2926 more characters)
+`playset.check` {"path": "games/asteroid_run.js"}
 
 <details><summary>result</summary>
 
 ```text
-wrote space_run.js (65 lines). Next: check.
-```
-
-</details>
-
-`playset.check` {"path": "space_run.js"}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4978ad5d-5ec0-4c06-96ca-2f90976b0a26/tool-results/mcp-playset-blob-1797988307406-le18li.png]
-{"beatable":false,"bot":"flyer","caps":{"accel":20,"body_height":1.53,"gravity":0.1,"jump_gap":0,"jump_height":0,"measured":true,"min_turn_radius":8.888889,"run_speed":16,"top_speed":16},"findings":[{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":9,"message":"line 9: unknown color \"deepskyblue\"","severity":"error"},{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":42,"message":"line 42: unknown color \"dimgray\"","severity":"error"},{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":59,"message":"line 59: unknown color \"lightcyan\"","severity":"error"},{"code":"unknown_api","fix":"did you mean g.health?","line":11,"message":"line 11: g.maxHealth is not part of the API","severity":"warning"},{"code":"unknown_api","fix":"did you mean g.win?","line":63,"message":"line 63: g.onWin is not part of the API","severity":"warning"},{"at":[6.2124496,20.82575,307.3976],"code":"spawn_overlap","fix":"move one of them apart by at least 0.4 m","line":32,"message":"hazard at (6.2, 20.8, 307.4) (line 32) spawns inside hazard at (3.4, 19.2, 302.9) (line 32)","severity":"warning"},{"at":[-0.4184301,29.053795,276.34207],"code":"spawn_overlap","fix":"move one of them apart by at least 1.7 m","line":32,"message":"hazard at (-0.4, 29.1, 276.3) (line 32) spawns inside hazard at (1.2, 28.7, 275.5) (line 32)","severity":"warning"},{"at":[-3.230213,25.745506,151.07181],"code":"spawn_overlap","fix":"move one of them apart by at least 1.7 m","line":32,"message":"hazard at (-3.2, 25.7, 151.1) (line 32) spawns inside hazard at (-1.7, 27.5, 151.7) (line 32)","severity":"warning"},{"at":[0,15.436061,17.212448],"code":"camera_sky","fix":"lose or respawn as soon as the player drops below the level, or keep the camera above the player looking down at the ground","message":"holding S (ba
-... (1533 more characters)
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "g.world({ sky: \"space\", ground: false, gravity: 0, killY: -200, bloom: 0.6 })", "new_text": "g.world({ sky: \"space\", ground: false, clouds: false, killY: -200, bloom: 0.6 })"}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 1). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "color: \"deepskyblue\",\n})\ng.maxHealth = 3", "new_text": "color: \"sky\",\n})"}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 9). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "color: g.pick([\"dimgray\", \"gray\", \"sienna\", \"rosybrown\"]),", "new_text": "color: g.pick([\"slate\", \"stone\", \"brown\", \"wood\"]),"}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 31). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "params: { seed: 200 + i }, color: \"dimgray\" })", "new_text": "params: { seed: 200 + i }, color: \"slate\" })"}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 41). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "color: \"lightcyan\" })", "new_text": "color: \"cyan\" })"}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 58). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "g.onWin(() => { g.fx(\"confetti\", ship.pos); g.sfx(\"win\") })\n", "new_text": ""}
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 61). Next: check.
-```
-
-</details>
-
-`playset.check` {"path": "space_run.js"}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4978ad5d-5ec0-4c06-96ca-2f90976b0a26/tool-results/mcp-playset-blob-1797988317870-cjn0m1.png]
-{"beatable":false,"bot":"flyer","caps":{"accel":20,"body_height":1.53,"gravity":20,"jump_gap":0,"jump_height":0,"measured":true,"min_turn_radius":8.888889,"run_speed":16,"top_speed":16},"findings":[{"at":[6.2124496,20.82575,307.3976],"code":"spawn_overlap","fix":"move one of them apart by at least 0.4 m","line":31,"message":"hazard at (6.2, 20.8, 307.4) (line 31) spawns inside hazard at (3.4, 19.2, 302.9) (line 31)","severity":"warning"},{"at":[-0.4184301,29.053795,276.34207],"code":"spawn_overlap","fix":"move one of them apart by at least 1.7 m","line":31,"message":"hazard at (-0.4, 29.1, 276.3) (line 31) spawns inside hazard at (1.2, 28.7, 275.5) (line 31)","severity":"warning"},{"at":[-3.230213,25.745506,151.07181],"code":"spawn_overlap","fix":"move one of them apart by at least 1.7 m","line":31,"message":"hazard at (-3.2, 25.7, 151.1) (line 31) spawns inside hazard at (-1.7, 27.5, 151.7) (line 31)","severity":"warning"},{"at":[0,15.436061,17.212448],"code":"camera_sky","fix":"lose or respawn as soon as the player drops below the level, or keep the camera above the player looking down at the ground","message":"holding S (back toward the camera) from the start leaves only sky in view for 0.4 s from 1.5 s: player at (0.0, 15.4, 17.2), camera at (-0.1, 32.2, -4.6)","severity":"warning"},{"code":"controls_hint","fix":"make the hint name the key that does it, or handle S in the script (g.onKey or g.key)","message":"the hint \"W/S climb and dive\" (the controls hint, on screen and in the browser bar) says S dives, but S changed the altitude by -0.1 m","severity":"warning"},{"code":"controls_hint","fix":"make the hint name the key that does it, or handle Shift in the script (g.onKey or g.key)","message":"the hint \"Shift slow\" (the controls hint, on screen and in the browser bar) says Shift slows down, but W+Shift changed the speed by +1.2 m/s more than W alone","severity":"warning"},{"code":"mostly_sky","fix":"follow the player with g.camera.follow(player, { distance: 8, height: 4 }) or point the camera at the level","message":"only 15 % of the frame at 1.0 s shows anything but sky","severity":"warning","why":["camera at (0.0, 33.0, 5.7) looking at (-0.2, 31.0, 23.0)"]}],"game":"space_run.js","genre":"flyer","goal":"Fly through the asteroid field and dock at the sp
-... (385 more characters)
-```
-
-</details>
-
-`playset.playtest` {"path": "space_run.js", "runs": 8}
-
-<details><summary>result</summary>
-
-```text
-space_run.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 24.3 s (0 errors, 1 warning)
-  ran      28 runs (flyer bot) in 7.4 s, 771 s of play, 105x real time
+asteroid_run.js: ok (3 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (flyer bot) in 1.2 s, 18 s of play
   goal     Fly through the asteroid field and dock at the space station
   player   speed 16.0 m/s
-  wins     novice 8/8 (25 s), good 8/8 (25 s), expert 8/8 (25 s)
-  warning  too_easy: every run won, novice included (8/8, median 25 s), and no run took damage or lost: nothing threatens the player
+  warning  camera_sky: holding S (back toward the camera) from the start leaves only sky in view for 1.3 s from 0.0 s: player at (0.0, 20.9, -39.9), camera at (0.0, 23.0, -49.8)
+           fix: lose or respawn as soon as the player drops below the level, or keep the camera above the player looking down at the ground
+  warning  goal_overshoot: flying on past the goal (boost held, passing 11 m to its side), the player is 117 m beyond it at 24.9 s and the game is still running: nothing ends the run, turns the player back or shows the way back
+           fix: when the player passes the goal, end the run (g.lose("You missed the station")) or turn them back with a visible guide, or make the goal a gate wider than the route so passing it counts
+  warning  mostly_sky: only 12 % of the frame at 1.0 s shows anything but sky
+           why: camera at (0.2, 23.5, -34.3) looking at (1.2, 21.6, -17.0)
+           fix: follow the player with g.camera.follow(player, { distance: 8, height: 4 }) or point the camera at the level
+
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4673d2d6-3d65-439d-825c-165341dd2347/tool-results/mcp-playset-blob-1798043927963-ajpkql.png]
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "g.light(end, { color: \"lightcyan\", intensity: 4, range: 60 })", "new_text": "g.light(end, { color: \"lightcyan\", intensity: 4, range: 60 })\n// The whole docking approach counts: a wide invisible zone in front of the station.\ng.spawn(\"block\", { at: [end[0], end[1] - 20, end[2] - 14], size: [44, 40, 6], visible: false, tag: \"goal\" })\ng.onUpdat
+... (109 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 46). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/asteroid_run.js"}
+
+<details><summary>result</summary>
+
+```text
+asteroid_run.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 19.1 s (0 errors, 2 warnings)
+  ran      28 runs (flyer bot) in 6.2 s, 639 s of play, 102x real time
+  goal     Fly through the asteroid field and dock at the space station
+  player   speed 16.0 m/s
+  wins     novice 8/8 (20 s), good 8/8 (19 s), expert 8/8 (19 s)
+  warning  too_easy: every run won, novice included (8/8, median 20 s), and no run took damage or lost: nothing threatens the player
            fix: add a hazard, an enemy, a timer or a harder jump on the way to the goal; sweep a g.tune value to find where novice drops to ~70 %
-  sweep    tune length (novice/expert wins): 200 -> 100/100 %, 275 -> 100/100 %, 350 -> 100/100 %, 360 -> 100/100 %, 425 -> 100/100 %, 500 -> 100/100 %
-  sweep    tune rocks (novice/expert wins): 20 -> 100/100 %, 50 -> 100/100 %, 70 -> 100/100 %, 80 -> 100/100 %, 110 -> 100/100 %, 140 -> 100/100 %
-  sweep    tune speed (novice/expert wins): 10 -> 100/100 %, 13.5 -> 100/100 %, 16 -> 100/100 %, 17 -> 100/100 %, 20.5 -> 100/100 %, 24 -> 100/100 %
+  warning  camera_sky: the camera shows only sky in 24 of 28 runs: 19.7 s from 0.0 s (novice flyer, seed 5), player at (0.0, 20.9, -39.9), camera at (0.0, 23.0, -49.7)
+           fix: aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view
+  sweep    tune field_length (novice/expert wins): 160 -> 100/100 %, 220 -> 100/100 %, 260 -> 100/100 %, 280 -> 100/100 %, 340 -> 100/100 %, 400 -> 100/100 %
+  sweep    tune asteroids (novice/expert wins): 30 -> 100/100 %, 67.5 -> 100/100 %, 90 -> 100/100 %, 105 -> 100/100 %, 142.5 -> 100/100 %, 180 -> 100/100 %
+  sweep    tune lane_width (novice/expert wins): 5 -> 100/100 %, 7.75 -> 100/100 %, 9 -> 100/100 %, 10.5 -> 100/100 %, 13.2 -> 100/100 %, 16 -> 100/100 %
 ```
 
 </details>
 
-`playset.run_steps` {"path": "space_run.js", "inputs": ".1500", "screenshot": true}
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "// Big background rocks", "new_text": "// Drifting asteroids that sweep back and forth across the safe lane.\nconst DRIFT = g.tune(\"drift_speed\", 9, { min: 3, max: 18 })\nconst DRIFTERS = g.tune(\"drifters\", 14, { min: 4, max: 30 })\nfor (let i = 0; i < DRIFTERS; i++) {\n  const z = 20 + (i + 0.5) * (FIELD - 40) / DRIFTERS\n  const c = lane(z), ver
+... (475 more characters)
 
 <details><summary>result</summary>
 
 ```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4978ad5d-5ec0-4c06-96ca-2f90976b0a26/tool-results/mcp-playset-blob-1797988330118-il78w0.png]
-{"error":null,"events":["  0.02 s  touch asteroid#11 gem#173 hazard|pickup","  0.02 s  touch asteroid#22 asteroid#57 hazard|hazard","  0.02 s  touch asteroid#30 asteroid#45 hazard|hazard","  0.02 s  touch asteroid#62 asteroid#74 hazard|hazard","  0.55 s  touch asteroid#15 asteroid#32 hazard|hazard","  1.33 s  touch asteroid#16 asteroid#24 hazard|hazard","  1.72 s  touch spaceship#0 #166 player|pickup","  1.72 s  score spaceship#0 #166 pickup","  1.98 s  touch asteroid#12 asteroid#33 hazard|hazard","  2.83 s  touch asteroid#22 asteroid#57 hazard|hazard","  3.18 s  touch spaceship#0 asteroid#15 player|hazard","  4.65 s  touch asteroid#15 asteroid#32 hazard|hazard","  5.10 s  touch asteroid#12 asteroid#33 hazard|hazard","  5.22 s  touch asteroid#16 asteroid#24 hazard|hazard","  5.63 s  touch asteroid#22 asteroid#57 hazard|hazard","  6.52 s  touch spaceship#0 asteroid#53 player|hazard","  6.53 s  touch asteroid#30 asteroid#45 hazard|hazard","  8.20 s  touch asteroid#12 asteroid#33 hazard|hazard","  8.43 s  touch asteroid#22 asteroid#57 hazard|hazard","  8.75 s  touch asteroid#15 asteroid#32 hazard|hazard","  9.10 s  touch asteroid#16 asteroid#24 hazard|hazard","  9.78 s  touch asteroid#30 asteroid#45 hazard|hazard"," 11.25 s  touch asteroid#22 asteroid#57 hazard|hazard"," 11.32 s  touch asteroid#12 asteroid#33 hazard|hazard"," 12.85 s  touch asteroid#15 asteroid#32 hazard|hazard"," 12.97 s  touch asteroid#16 asteroid#24 hazard|hazard"," 14.05 s  touch asteroid#22 asteroid#57 hazard|hazard"," 14.20 s  touch asteroid#30 asteroid#45 hazard|hazard"," 14.43 s  touch asteroid#12 asteroid#33 hazard|hazard"," 16.25 s  touch asteroid#30 asteroid#45 hazard|hazard"," 16.85 s  touch asteroid#16 asteroid#24 hazard|hazard"," 16.85 s  touch asteroid#22 asteroid#57 hazard|hazard"," 16.93 s  touch asteroid#15 asteroid#32 hazard|hazard"," 17.53 s  touch asteroid#12 asteroid#33 hazard|hazard"," 18.20 s  touch asteroid#30 asteroid#45 hazard|hazard"," 19.53 s  touch asteroid#30 asteroid#45 hazard|hazard"," 19.67 s  touch asteroid#22 asteroid#57 hazard|hazard"," 20.65 s  touch asteroid#12 asteroid#33 hazard|hazard"," 20.73 s  touch asteroid#16 asteroid#24 hazard|hazard"," 21.03 s  touch asteroid#15 asteroid#32 hazard|hazard"," 22.47 s  touch asteroid#22 asteroid#57 hazard|hazard"," 23.67 
-... (4246 more characters)
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 29). Next: check.
 ```
 
 </details>
 
-**Claude:** Asteroid hits register but don't hurt the ship (my own touch handler overrode the built-in hazard rule), and the boundary clamp can trap the ship. Fixing both.
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "g.onTouch(\"player\", \"hazard\", (p, rock) => { g.fx(\"debris\", rock.pos) })", "new_text": "let invuln = 0\ng.onTouch(\"player\", \"hazard\", (p, rock) => {\n  if (g.time < invuln) return\n  invuln = g.time + 1.2\n  g.fx(\"debris\", rock.pos)\n  p.flash(\"red\", 0.3)\n  p.damage(1, rock)\n})"}
+`playset.playtest` {"path": "games/asteroid_run.js"}
 
 <details><summary>result</summary>
 
 ```text
-edited space_run.js: replaced 1 occurrence (first at line 48). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "space_run.js", "old_text": "  if (d > 45) { ship.x *= 0.98; ship.y = 30 + (ship.y - 30) * 0.98 }", "new_text": "  if (d > 40) {\n    // steer the ship back toward the field\n    ship.x *= 0.99; ship.y = 30 + (ship.y - 30) * 0.99\n    ship.yaw += (g.angle(ship.pos, [0, ship.y, ship.z + 40]) - ship.yaw) * 0.08\n    g.ui.text(\"Return to the route!\", { at: \"center\", y: -80, size: 30, col
-... (24 more characters)
-
-<details><summary>result</summary>
-
-```text
-edited space_run.js: replaced 1 occurrence (first at line 61). Next: check.
-```
-
-</details>
-
-`playset.playtest` {"path": "space_run.js", "runs": 8}
-
-<details><summary>result</summary>
-
-```text
-space_run.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 24.3 s (0 errors, 0 warnings)
-  ran      28 runs (flyer bot) in 1.0 s, 875 s of play, 873x real time
+asteroid_run.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 19.4 s (0 errors, 2 warnings)
+  ran      28 runs (flyer bot) in 7.5 s, 667 s of play, 89x real time
   goal     Fly through the asteroid field and dock at the space station
   player   speed 16.0 m/s
-  wins     novice 8/8 (25 s), good 8/8 (25 s), expert 8/8 (25 s)
+  wins     novice 8/8 (21 s), good 8/8 (21 s), expert 8/8 (20 s)
+  warning  too_easy: every run won, novice included (8/8, median 21 s), and no run took damage or lost: nothing threatens the player
+           fix: add a hazard, an enemy, a timer or a harder jump on the way to the goal; sweep a g.tune value to find where novice drops to ~70 %
+  warning  camera_sky: the camera shows only sky in 14 of 28 runs: 4.5 s from 0.0 s (expert flyer, seed 8), player at (0.0, 20.9, -39.9), camera at (0.0, 23.0, -49.7)
+           fix: aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view
+  sweep    tune field_length (novice/expert wins): 160 -> 100/100 %, 220 -> 100/100 %, 260 -> 100/100 %, 280 -> 100/100 %, 340 -> 100/100 %, 400 -> 100/100 %
+  sweep    tune asteroids (novice/expert wins): 30 -> 100/100 %, 67.5 -> 100/100 %, 90 -> 100/100 %, 105 -> 100/100 %, 142.5 -> 100/100 %, 180 -> 100/100 %
+  sweep    tune lane_width (novice/expert wins): 5 -> 100/100 %, 7.75 -> 100/100 %, 9 -> 100/100 %, 10.5 -> 100/100 %, 13.2 -> 100/100 %, 16 -> 100/100 %
 ```
 
 </details>
 
-`playset.run_steps` {"path": "space_run.js", "inputs": ".1500"}
+`playset.clip` {"path": "games/asteroid_run.js", "seconds": 10, "start": 3}
 
 <details><summary>result</summary>
 
 ```text
-1500 frames (25.00 s) of space_run.js
-state playing score 1 health 1 lives 3
+files: games/.playset/asteroid_run-clip.gif, games/.playset/asteroid_run-clip-sheet.png
+games/.playset/asteroid_run-clip.gif 10.0 s from 3.0 s, 640x360 at 15 fps, 2525 KB; kept under 3 MB: every second frame kept (7.5 fps); bot flyer; on average 12 % of pixels change per frame, 0 of 149 frames identical to the previous one; game playing score 9
+camera problem: the camera shows only sky for 1.0 s from 3.0 s, player at (3.2, 21.9, 7.6)
+camera problem: the camera shows only sky for 0.3 s from 4.3 s, player at (6.5, 24.3, 27.4)
+camera problem: the camera shows only sky for 2.1 s from 6.3 s, player at (12.1, 24.8, 58.6)
+camera problem: the camera shows only sky for 1.2 s from 9.1 s, player at (13.6, 21.0, 103.6)
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4673d2d6-3d65-439d-825c-165341dd2347/tool-results/mcp-playset-blob-1798043958756-bg785j.png]
+```
+
+</details>
+
+**Claude:** The game runs and looks good, but the bots fly through without getting hit, so it's too easy. I'm making the drifting asteroids actually cross the flight path.
+
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "  const start = i % 2 ? b : a\n  g.spawn(\"asteroid\", {\n    at: start, size: g.rand(4, 6.5), seed: 300 + i, color: \"sienna\", spin: 60, tag: \"hazard\",\n    ai: { type: \"patrol\", points: [start, start === a ? b : a], speed: DRIFT * g.rand(0.8, 1.2), wait: 0 },\n  })\n}", "new_text": "  const rock = g.spawn(\"asteroid\", {\n    at: c, size: g.ran
+... (435 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 37). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "  const b = vertical ? [c[0], c[1] + w * 0.6, z] : [c[0] + w, c[1], z]\n", "new_text": ""}
+
+<details><summary>result</summary>
+
+```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 36). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "  const a = vertical ? [c[0], c[1] - w * 0.6, z] : [c[0] - w, c[1], z]\n", "new_text": ""}
+
+<details><summary>result</summary>
+
+```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 35). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "for (let i = 0; i < DRIFTERS; i++) {", "new_text": "const drifters = []\nfor (let i = 0; i < DRIFTERS; i++) {"}
+
+<details><summary>result</summary>
+
+```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 32). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/asteroid_run.js"}
+
+<details><summary>result</summary>
+
+```text
+asteroid_run.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 19.3 s (0 errors, 2 warnings)
+  ran      28 runs (flyer bot) in 8.2 s, 663 s of play, 81x real time
+  goal     Fly through the asteroid field and dock at the space station
+  player   speed 16.0 m/s
+  wins     novice 8/8 (21 s), good 8/8 (20 s), expert 8/8 (20 s)
+  warning  too_easy: every run won, novice included (8/8, median 21 s), and no run took damage or lost: nothing threatens the player
+           fix: add a hazard, an enemy, a timer or a harder jump on the way to the goal; sweep a g.tune value to find where novice drops to ~70 %
+  warning  camera_sky: the camera shows only sky in 18 of 28 runs: 4.7 s from 0.0 s (novice flyer, seed 8), player at (0.0, 20.9, -39.9), camera at (0.0, 23.0, -49.7)
+           fix: aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view
+  sweep    tune field_length (novice/expert wins): 160 -> 100/100 %, 220 -> 100/100 %, 260 -> 100/100 %, 280 -> 100/100 %, 340 -> 100/100 %, 400 -> 100/100 %
+  sweep    tune asteroids (novice/expert wins): 30 -> 100/100 %, 67.5 -> 100/100 %, 90 -> 100/100 %, 105 -> 100/100 %, 142.5 -> 100/100 %, 180 -> 100/100 %
+  sweep    tune lane_width (novice/expert wins): 5 -> 100/100 %, 7.75 -> 100/100 %, 9 -> 100/100 %, 10.5 -> 100/100 %, 13.2 -> 100/100 %, 16 -> 100/100 %
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/asteroid_run.js", "inputs": ".600 J600"}
+
+<details><summary>result</summary>
+
+```text
+1200 frames (20.00 s) of asteroid_run.js
+state won score 0 health 3 lives 3
 
 player every 0.5 s:
-  0.50 s  player (0.00, 30.00, 8.00)  speed 16.0 m/s  vy 0.0
-  1.00 s  player (0.00, 30.00, 16.00)  speed 16.0 m/s  vy 0.0
-  1.50 s  player (0.00, 30.00, 24.00)  speed 16.0 m/s  vy 0.0
-  2.00 s  player (0.00, 30.00, 32.00)  speed 16.0 m/s  vy 0.0
-  2.50 s  player (0.00, 30.00, 40.00)  speed 16.0 m/s  vy 0.0
-  3.00 s  player (0.00, 30.00, 48.00)  speed 16.0 m/s  vy 0.0
-  3.43 s  player (0.00, 30.00, 54.93)  speed 16.0 m/s  vy 0.0
-  3.93 s  player (0.00, 30.00, 62.93)  speed 16.0 m/s  vy 0.0
-  4.43 s  player (0.00, 30.00, 70.93)  speed 16.0 m/s  vy 0.0
-  4.93 s  player (0.00, 30.00, 78.93)  speed 16.0 m/s  vy 0.0
-  5.43 s  player (0.00, 30.00, 86.93)  speed 16.0 m/s  vy 0.0
-  5.93 s  player (0.00, 30.00, 94.93)  speed 16.0 m/s  vy 0.0
-  6.43 s  player (0.00, 30.00, 102.93)  speed 16.0 m/s  vy 0.0
-  6.87 s  player (2.55, 31.58, 105.76)  speed 12.0 m/s  vy 5.8
-  7.37 s  player (9.72, 32.57, 104.89)  speed 16.0 m/s  vy 0.0
-  7.87 s  player (17.66, 32.57, 103.93)  speed 16.0 m/s  vy 0.0
-  8.37 s  player (25.60, 32.57, 102.96)  speed 16.0 m/s  vy 0.0
-  8.87 s  player (33.54, 32.57, 102.00)  speed 16.0 m/s  vy 0.0
-  9.37 s  player (39.81, 32.46, 101.61)  speed 16.0 m/s  vy 0.0
-  9.87 s  player (39.68, 32.27, 108.76)  speed 16.0 m/s  vy 0.0
- 10.37 s  player (39.88, 32.25, 116.73)  speed 16.0 m/s  vy 0.0
- 10.87 s  player (39.46, 32.23, 124.73)  speed 16.0 m/s  vy 0.0
- 11.37 s  player (39.37, 32.23, 132.73)  speed 16.0 m/s  vy 0.0
- 11.87 s  player (39.29, 32.23, 140.73)  speed 16.0 m/s  vy 0.0
- 12.37 s  player (39.20, 32.23, 148.73)  speed 16.0 m/s  vy 0.0
- 12.87 s  player (39.11, 32.23, 156.73)  speed 16.0 m/s  vy 0.0
- 13.37 s  player (39.02, 32.23, 164.73)  speed 16.0 m/s  vy 0.0
- 13.87 s  player (38.93, 32.23, 172.73)  speed 16.0 m/s  vy 0.0
- 14.37 s  player (38.84, 32.23, 180.73)  speed 16.0 m/s  vy 0.0
- 14.87 s  player (38.75, 32.23, 188.73)  speed 16.0 m/s  vy 0.0
- 15.37 s  player (38.66, 32.23, 196.73)  speed 16.0 m/s  vy 0.0
- 15.87 s  player (38.57, 32.23, 204.73)  speed 16.0 m/s  vy 0.0
- 16.37 s  player (38.49, 32.23, 212.73)  speed 16.0 m/s  vy 0.0
- 16.87 s  player (38.40, 32.23, 220.73)  speed 16.0 m/s  vy 0.0
- 17.37 s  player (38.31, 32.23, 228.73)  speed 16.0 m/s  vy 0.0
- 17.87 s  player (38.22, 32.23, 236.73)  speed 16.0 m/s  vy 0.0
- 18.37 s  player (38.13, 32.23, 244.73)  speed 16.0 m/s  vy 0.0
- 18.87 s  player (38.04, 32.23, 252.73)  speed 16.0 m/s  vy 0.
-... (3209 more characters)
+  0.50 s  player (0.00, 20.00, -32.00)  speed 16.0 m/s  vy 0.0
+  1.00 s  player (0.00, 20.00, -24.00)  speed 16.0 m/s  vy 0.0
+  1.50 s  player (0.00, 20.00, -16.00)  speed 16.0 m/s  vy 0.0
+  2.00 s  player (0.00, 20.00, -8.00)  speed 16.0 m/s  vy 0.0
+  2.50 s  player (0.00, 20.00, 0.00)  speed 16.0 m/s  vy 0.0
+  3.00 s  player (0.00, 20.00, 8.00)  speed 16.0 m/s  vy 0.0
+  3.50 s  player (0.00, 20.00, 16.00)  speed 16.0 m/s  vy 0.0
+  4.00 s  player (0.00, 20.00, 24.00)  speed 16.0 m/s  vy 0.0
+  4.50 s  player (0.00, 20.00, 32.00)  speed 16.0 m/s  vy 0.0
+  5.00 s  player (0.00, 20.00, 40.00)  speed 16.0 m/s  vy 0.0
+  5.50 s  player (0.00, 20.00, 48.00)  speed 16.0 m/s  vy 0.0
+  6.00 s  player (0.00, 20.00, 56.00)  speed 16.0 m/s  vy 0.0
+  6.50 s  player (0.00, 20.00, 64.00)  speed 16.0 m/s  vy 0.0
+  7.00 s  player (0.00, 20.00, 72.00)  speed 16.0 m/s  vy 0.0
+  7.50 s  player (0.00, 20.00, 80.00)  speed 16.0 m/s  vy 0.0
+  8.00 s  player (0.00, 20.00, 88.00)  speed 16.0 m/s  vy 0.0
+  8.50 s  player (0.00, 20.00, 96.00)  speed 16.0 m/s  vy 0.0
+  9.00 s  player (0.00, 20.00, 104.00)  speed 16.0 m/s  vy 0.0
+  9.50 s  player (0.00, 20.00, 112.00)  speed 16.0 m/s  vy 0.0
+ 10.00 s  player (0.00, 20.00, 120.00)  speed 16.0 m/s  vy 0.0
+ 10.50 s  player (0.00, 20.00, 130.58)  speed 26.0 m/s  vy 0.0
+ 11.00 s  player (0.00, 20.00, 144.81)  speed 28.8 m/s  vy 0.0
+ 11.50 s  player (0.00, 20.00, 159.21)  speed 28.8 m/s  vy 0.0
+ 12.00 s  player (0.00, 20.00, 172.40)  speed 24.0 m/s  vy 0.0
+ 12.50 s  player (0.00, 20.00, 183.09)  speed 19.0 m/s  vy 0.0
+ 13.00 s  player (0.00, 20.00, 191.51)  speed 16.0 m/s  vy 0.0
+ 13.50 s  player (0.00, 20.00, 199.51)  speed 16.0 m/s  vy 0.0
+ 14.00 s  player (0.00, 20.00, 207.51)  speed 16.0 m/s  vy 0.0
+ 14.50 s  player (0.00, 20.00, 215.51)  speed 16.0 m/s  vy 0.0
+ 15.00 s  player (0.00, 20.00, 223.51)  speed 16.0 m/s  vy 0.0
+ 15.50 s  player (0.00, 20.00, 231.51)  speed 16.0 m/s  vy 0.0
+ 16.00 s  player (0.00, 20.00, 239.51)  speed 16.0 m/s  vy 0.0
+ 16.50 s  player (0.00, 20.00, 247.51)  speed 16.0 m/s  vy 0.0
+ 17.00 s  player (0.00, 20.00, 255.51)  speed 16.0 m/s  vy 0.0
+ 17.37 s  player (0.00, 20.00, 261.91)  speed 16.0 m/s  vy 0.0
+ 17.37 s  player (0.00, 20.00, 263.91)  speed 16.0 m/s  vy 0.0
+ 17.37 s  player (0.00, 20.00, 266.57)  speed 16.0 m/s  vy 0.0
+ 17.37 s  player (0.00, 20.00, 266.57)  speed 16.0 m/s  vy 0.0
+ 17.37 s  player (0.00, 2
+... (1437 more characters)
 ```
 
 </details>
 
-**Claude:** Damage now works (2 hits in a straight run), and the ship recovers from the edge. Let me look at it in motion.
+**Claude:** Touches register but my custom handler replaced the built-in damage rule. Adding damage explicitly.
 
-`playset.clip` {"path": "space_run.js", "seconds": 8, "start": 16}
+`playset.edit_file` {"path": "games/asteroid_run.js", "old_text": "g.onTouch(\"player\", \"hazard\", (p, rock) => {\n  g.shake(0.5)", "new_text": "let lastHit = -9\ng.onTouch(\"player\", \"hazard\", (p, rock) => {\n  if (g.time - lastHit < 1.2) return\n  lastHit = g.time\n  p.damage(1, rock)\n  p.flash(\"red\", 0.2)\n  g.shake(0.5)"}
 
 <details><summary>result</summary>
 
 ```text
+edited games/asteroid_run.js: replaced 1 occurrence (first at line 71). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/asteroid_run.js"}
+
+<details><summary>result</summary>
+
+```text
+asteroid_run.js: beatable: novice 6/8, good 8/8, expert 8/8; fastest win 19.9 s (0 errors, 1 warning)
+  ran      28 runs (flyer bot) in 1.4 s, 1034 s of play, 713x real time
+  goal     Fly through the asteroid field and dock at the space station
+  player   speed 16.0 m/s
+  wins     novice 6/8 (35 s), good 8/8 (34 s), expert 8/8 (35 s)
+  warning  camera_sky: the camera shows only sky in 18 of 28 runs: 6.7 s from 11.7 s (expert flyer, seed 3), player at (7.9, 16.4, 140.9), camera at (11.5, 21.7, 116.2)
+           fix: aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view
+```
+
+</details>
+
+**Claude:** Novice 6/8 is a good difficulty. Taking a final look and exporting.
+
+`playset.screenshot` {"path": "games/asteroid_run.js", "at": 16}
+
+`playset.export_web` {"path": "games/asteroid_run.js", "out": "dist/asteroid_run.html", "title": "Asteroid Run"}
+
+<details><summary>result</summary>
+
+```text
+saved games/.playset/asteroid_run-shot.png
+asteroid_run.js at 16.0 s, 1280x720, bot flyer, view game: mean brightness 0.07, dark 77 %, blown 0 %; game playing score 9; game camera: spaceship 157 px tall (1/5 of the view)
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4978ad5d-5ec0-4c06-96ca-2f90976b0a26/tool-results/mcp-playset-blob-1797988348607-era7kd.png]
-{"error":null,"files":[".playset/space_run-clip.gif",".playset/space_run-clip-sheet.png"]}
+[Image: source: ~/.claude/projects/-tmp-gallery-space-run/4673d2d6-3d65-439d-825c-165341dd2347/tool-results/mcp-playset-blob-1798043987005-npurjp.png]
 ```
 
 </details>
-
-**Claude:** Looks good: dense rocks, gems along the route, and the station with its docking ring at the end. Exporting.
-
-`playset.export_web` {"path": "space_run.js", "out": "dist/starhopper.html", "title": "Starhopper"}
 
 <details><summary>result</summary>
 
 ```text
-wrote dist/starhopper.html (3.08 MB, engine 2.18 MB packed); open it in a browser or put it on any static host
+wrote dist/asteroid_run.html (3.24 MB, engine 2.29 MB packed); open it in a browser or put it on any static host
 ```
 
 </details>
 
-**Claude:** I made **Starhopper**, a game where you fly through an asteroid field to dock at a space station, and exported it as a web page.
+**Claude:** I made **Asteroid Run** and exported it as a web page.
 
-- **Game script:** `space_run.js`
-- **Web page:** `dist/starhopper.html` (3 MB, one file). Open it in a browser straight from disk, or put it on any static host.
+- **Game source:** `games/asteroid_run.js`
+- **Web page:** `dist/asteroid_run.html` is one self-contained file. Open it in a browser or put it on any static host.
 
 **How it plays**
-- You fly a blue spaceship across about 360 m of space, past a ringed gas giant, a smaller planet and a slowly spinning satellite.
-- Around 70 asteroids fill a tube along the route. They spin, and about a third drift side to side. Each hit costs 1 of your 3 health, with a screen shake, red flash, debris and an explosion sound. After a hit you can't be hurt again for about a second.
-- There are 10 cyan energy gems along a weaving path. Each one adds a point.
-- At the top of the screen there's a "Station: N m" distance readout. You win by flying into the space station through the glowing green docking ring. You have 90 seconds.
-- If you stray too far off the route, an "Return to the route!" warning appears and the ship is gently turned back.
-- **Controls:** A/D steer, W/S climb and dive, Space boost.
+- You fly a small spaceship through a winding asteroid field toward a space station with a spinning ring.
+- Glowing cyan fuel cells mark a safe path through the field and add to your score.
+- Asteroids hurt on contact, and you have 3 health. Every few dozen metres a brown asteroid swings back and forth or up and down across the safe path, so you have to time your way past.
+- You win by flying into the docking zone in front of the station. You lose if your oxygen runs out after 70 seconds, or if you fly past the station.
+- The scenery includes background asteroids, a ringed gas giant and a lava planet.
+- **Controls:** W/S climb and dive, A/D steer, Space boost, Shift slow down.
 
-**Testing**
-- **Wins:** the test bots won every run at all three skill levels (novice, good and expert), in about 25 seconds.
-- **Damage:** at first, hitting an asteroid did nothing. I fixed that and confirmed it: flying straight ahead with no input takes 2 hits before 25 seconds.
-- **Still unchecked:** the automatic checker flags that the S key barely changed altitude when held from the start, and that Shift made the ship slightly faster instead of slower. The on-screen controls hint says W/S climb and dive and Shift slows, and I haven't confirmed whether those keys actually do that.
+**Testing:** At first the game was too easy because no bot ever took damage. My own collision code had replaced the built-in damage rule, so I added the damage back. In the last automated playtest, novice bots won 6 of 8 runs and the better bots won 8 of 8, taking about 35 seconds. The check reports no errors.
 
-**Things you might want changed**
-- **It may be too easy:** even with 140 asteroids the bots never lost. They dodge well, so people may find it harder, but if it's too easy you can raise `rocks` or `speed` at the top of `space_run.js` (lines 4–6), or cut the 90-second timer.
-- **Clouds below the ship:** there's a layer of white clouds below the field, part of the default world with no ground. I tried turning it off with `clouds: false`, but they're still there. They look a bit like icy debris, but say if you want me to find another way to remove them.
+One warning is still there: the camera often shows "only sky". That's expected for a game set in open space, where the background is empty starfield, and the screenshots look fine.
+
+If you want to change the difficulty, the values at the top of the file control the number of asteroids, how wide the safe path is, how fast the drifting asteroids move and how long the field is.
 

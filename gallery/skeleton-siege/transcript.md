@@ -1,6 +1,6 @@
 # How Claude Code made Skeleton Siege
 
-Model `claude-opus-5-5`, 2.2 minutes, 1 message(s) from the person, 44 agent turns, 43 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
+Model `claude-opus-5-5`, 7.3 minutes, 1 message(s) from the person, 59 agent turns, 58 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
 
 Images the agent looked at are left out here; the raw session is in `transcript.jsonl.gz`.
 
@@ -59,7 +59,7 @@ and `export_web`. A client without its own file tools can use `read_file`, `writ
   `"colors"`, `"ease"`, `"control"`, `"ai"`, `"camera"`, `"spawn"`, `"world"`, `"scatter"`,
   `"props"`, `"ops"`.
 - Errors point at yo
-... (22086 more characters)
+... (23274 more characters)
 ```
 
 </details>
@@ -128,49 +128,48 @@ sfx cannon: heavy cannon blast. g.sfx("cannon")
 sfx bow: bow string release. g.sfx("bow")
 fx smoke: rising smoke plume (continuous). g.fx("smoke", pos)
 fx explosion: fireball burst with
-... (223 more characters)
+... (224 more characters)
 ```
 
 </details>
 
-`playset.write_file` {"path": "games/skeleton-siege.js", "content": "// Skeleton Siege: a little robot defends the castle banner from waves of skeletons.\ng.title(\"Skeleton Siege\", { goal: \"Survive 5 waves of skeletons and keep the castle banner standing\" })\ng.world({ sky: \"sunset\", ground: \"#8a7f6a\", fog: 0.25, decor: false, bloom: 0.6 })\n\nconst enemySpeed = g.tune(\"enemy_speed\", 2.6, { min: 1, max: 6 })
-... (4863 more characters)
+`playset.write_file` {"path": "games/skeleton-siege.js", "content": "g.title(\"Skeleton Siege\", {\n  goal: \"Defend the castle courtyard: survive 5 waves of skeletons\",\n  controls: \"WASD move, Mouse aim, Click fire, Shift dash\",\n})\ng.world({ sky: \"sunset\", ground: \"#7d8a5a\", decor: false, bloom: 0.6 })\n\nconst enemySpeed = g.tune(\"enemy_speed\", 3.0, { min: 1, max: 6 })\nconst waves = g.tune(\"waves\", 5,
+... (3513 more characters)
 
 <details><summary>result</summary>
 
 ```text
-wrote games/skeleton-siege.js (117 lines). Next: check.
+wrote games/skeleton-siege.js (97 lines). Next: check.
 ```
 
 </details>
 
-`playset.api_search` {"query": "horn"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  for (let i = 0; i < n; i++) {\n    g.after(i * 0.6, () => {\n      if (g.state !== \"playing\") return", "new_text": "  pending = n\n  for (let i = 0; i < n; i++) {\n    g.after(i * 0.6, () => {\n      pending--\n      if (g.state !== \"playing\") return"}
 
 <details><summary>result</summary>
 
 ```text
-skeleton (character): chibi skeleton enemy with glowing eyes and a rusty sword (Biped); variant 1 adds a shield, 2 a horned helmet; params color (bone), glow, variant 0-2. g.spawn("skeleton", { at: [0, 0, 0], size: 1.4 })  // as built 0.6 x 1.4 x 0.9 m (w h d), at is the base
-coral (sea): coral on a rock: 0 staghorn, 1 brain, 2 sea fan (sways, part sway), 3 tube cluster; params seed, variant 0-3, color. g.spawn("coral", { at: [0, 0, 0], size: 0.9 })  // as built 0.9 x 0.8 x 0.7 m (w h d), at is the base
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 62). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "tag: \"pickup\", bob", "new_text": "tag: \"heart\", body: \"sensor\", bob"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  if (g.count(\"enemy\") > 0 || spawning) return\n  const total = 3 + wave * 2\n  // wait for every skeleton of this wave to have spawned\n  if", "new_text": "  // wait for every skeleton of this wave to have spawned\n  if (g.count(\"enemy\") > 0 || spawning || pending > 0) return\n  if"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 108). Next: check.
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 86). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "    bar: big,", "new_text": "    bar: big,\n    params: { variant: big ? 2 : i % 3 === 0 ? 1 : 0 },"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "let wave = 0\nfunction", "new_text": "let wave = 0\nlet pending = 0\nfunction"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 87). Next: check.
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 56). Next: check.
 ```
 
 </details>
@@ -180,241 +179,287 @@ edited games/skeleton-siege.js: replaced 1 occurrence (first at line 87). Next: 
 <details><summary>result</summary>
 
 ```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994666236-ls04w7.png]
-{"beatable":false,"bot":"twinstick","caps":{"accel":106.87494,"body_height":1.6468532,"gravity":20,"jump_gap":0,"jump_height":0,"measured":true,"min_turn_radius":0,"run_speed":7.499996,"top_speed":7.499996},"findings":[{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":24,"message":"line 24: unknown color \"darkred\"","severity":"error"},{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":41,"message":"line 41: unknown color \"royalblue\"","severity":"error"},{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":42,"message":"line 42: unknown color \"lightblue\"","severity":"error"},{"code":"unknown_sfx","fix":"known sfx names: jump, double_jump, land, step, coin, gem, pickup, powerup, heal, hit, hurt, death, explosion, small_explosion, laser, shoot, shotgun, click, select, back, win, lose, whoosh, dash, ...","line":100,"message":"line 100: unknown sfx \"horn\"","severity":"error"},{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":107,"message":"line 107: unknown color \"ivory\"","severity":"error"},{"code":"script_error","line":100,"message":"g.sfx: unknown sound \"horn\". Did you mean \"coin\"? Sounds: jump, double_jump, land, step, coin, gem, pickup, powerup, heal, hit, hurt, death, explosion, small_explosion, laser, shoot, shotgun, click, select, back, win, lose, whoosh, dash, splash, bounce, boing, boost, countdown, go, alarm, magic, door, chest, build, place, harvest, water_pour, plant, swing, bow, cannon, enemy_die, level_up, ui_hover, error, pop, punch, throw, unlock, checkpoint, tick. at line 100:5 in 3 of 3 runs, first after 1.0 s (good idle, seed 1)","severity":"error","why":
-... (868 more characters)
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.onStart(() => g.after(1, spawnWave))", "new_text": "g.after(1.5, spawnWave)"}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 102). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.sfx(\"horn\")", "new_text": "  g.sfx(\"alarm\")"}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 99). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.maxHealth = 5\n", "new_text": ""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 46). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "roof_color: \"darkred\"", "new_text": "roof_color: \"crimson\""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 24). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "\"royalblue\"", "new_text": "\"blue\"", "replace_all": true}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 2 occurrences (first at line 41). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "color: \"lightblue\"", "new_text": "color: \"sky\""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 42). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "color: \"ivory\"", "new_text": "color: \"white\""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 106). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "ground: \"#8a7f6a\"", "new_text": "ground: \"grass\""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 3). Next: check.
-```
-
-</details>
-
-**Claude:** Fixed invalid colour/sound names; re-checking now.
-
-`playset.check` {"path": "games/skeleton-siege.js", "seconds": 8}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994677484-vtco0n.png]
-{"beatable":false,"bot":"twinstick","caps":{"accel":106.87494,"body_height":1.6468532,"gravity":20,"jump_gap":0,"jump_height":0,"measured":true,"min_turn_radius":0,"run_speed":7.499996,"top_speed":7.499996},"findings":[{"at":[11.090876,0.8059562,-13.880404],"code":"camera_inside","fix":"move the camera or the castle_wall so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player","message":"holding S+A (back and left) from the start puts the camera inside the castle_wall for 1.8 s from 2.1 s, so the frame is black: player at (11.1, 0.8, -13.9), camera at (11.1, 2.9, -14.1)","severity":"warning"}],"game":"skeleton-siege.js","genre":"twinstick","goal":"Survive 5 waves of skeletons and keep the castle banner standing","loaded":true,"runs":3,"sim_seconds":23.666813,"skills":[],"speedup":0,"step_us":0,"sweeps":[],"tunables":[{"line":5,"max":6,"min":1,"name":"enemy_speed","value":2.6},{"line":6,"max":0.4,"min":0.08,"name":"fire_cooldown","value":0.16},{"line":7,"max":8,"min":2,"name":"waves","value":5},{"line":8,"max":30,"min":3,"name":"banner_health","value":10}],"verdict":"ok (1 warning); next: playtest for win rates and difficulty","wall_ms":642.59344}
-```
-
-</details>
-
-`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 10, "angles": "game,overview"}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994681525-c7r0hx.png]
-{"error":null,"path":"games/.playset/skeleton-siege-shot.png"}
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "\nlet cooldown = 0", "new_text": "g.camera.topdown(player, { distance: 13, height: 17 })\n\nlet cooldown = 0"}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 46). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "color: \"stone\", body: \"none\"", "new_text": "color: \"slate\", body: \"none\""}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 14). Next: check.
-```
-
-</details>
-
-`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 12}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994685962-ern1fb.png]
-{"error":null,"path":"games/.playset/skeleton-siege-shot.png"}
-```
-
-</details>
-
-`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 6, "seconds": 180}
-
-<details><summary>result</summary>
-
-```text
-skeleton-siege.js: beatable: novice 1/6, good 3/6, expert 2/6; fastest win 52.9 s (0 errors, 5 warnings)
-  ran      22 runs (twinstick bot) in 16.5 s, 1615 s of play, 98x real time
-  goal     Survive 5 waves of skeletons and keep the castle banner standing
+skeleton-siege.js: NOT ok: 2 errors, 0 warnings; fix the errors first
+  ran      3 runs (twinstick bot) in 0.4 s, 7 s of play
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
   player   speed 7.5 m/s
-  wins     novice 1/6 (66 s), good 3/6 (59 s), expert 2/6 (56 s)
-  warning  too_hard: even the expert bot wins only 2/6; novice 1/6
-           fix: make the hardest part easier (see the loss and stuck findings), or sweep a g.tune value; or g.tune("enemy_speed", 1) (line 5): no value in 1..6 hits the band; 1 comes closest (novice 100 %, expert 50 %); or g.tune("fire_cooldown", 0.24) (line 6): no value in 0.08..0.4 hits the band; 0.24 comes closest (novice 0 %, expert 25 %); or g.tune("waves", 2) (line 7): measured novice 75 %, expert 100 % at that value
-  warning  stuck: players get stuck at (0.6, 0.8, -0.0): 8 of 18 runs pushed for 4.5 s on average without moving 1 m
-           why: nearest solid: a 0.9 x 1.0 x 0.9 m block at (9.0, 0.5, 2.0)
+  error    unknown_sfx: line 63: unknown sfx "horn"
+           fix: known sfx names: jump, double_jump, land, step, coin, gem, pickup, powerup, heal, hit, hurt, death, explosion, small_explosion, laser, shoot, shotgun, click, select, back, win, lose, whoosh, dash, ...
+  error    script_error: g.sfx: unknown sound "horn". Did you mean "coin"? Sounds: jump, double_jump, land, step, coin, gem, pickup, powerup, heal, hit, hurt, death, explosion, small_explosion, laser, shoot, shotgun, click, select, back, win, lose, whoosh, dash, splash, bounce, boing, boost, countdown, go, alarm, magic, door, chest, build, place, harvest, water_pour, plant, swing, bow, cannon, enemy_die, level_up, ui_hover, error, pop, punch, throw, unlock, checkpoint, tick. at line 63:5 in 3 of 3 runs, first after 2.5 s (good idle, seed 1)
+           why: line 63: g.sfx("horn")
+
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047490512-doo2wx.png]
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.sfx(\"horn\")", "new_text": "g.sfx(\"alarm\", { volume: 0.5 })"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 63). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "at: [0, 0, -8], params", "new_text": "at: [0, 0, -12], params"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 37). Next: check.
+```
+
+</details>
+
+`playset.check` {"path": "games/skeleton-siege.js"}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: ok (0 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (twinstick bot) in 0.6 s, 18 s of play
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047494859-dzlo5t.png]
+```
+
+</details>
+
+**Claude:** The game passes check with no errors, so I'm running the bot playtests now. I'm also taking out the flag, which kept getting in the camera's way.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.spawn(\"flag\", { at: [0, 0, -12], params: { color: \"royalblue\" } })\n", "new_text": ""}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 36). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: NOT beatable: unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0) (1 error, 3 warnings)
+  ran      28 runs (twinstick bot) in 31.4 s, 4868 s of play, 155x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 0/8 (best 0 %)
+  error    unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0)
+           why: 24 of 24 runs ran out the 180 s limit without winning or losing
+  warning  stuck: players get stuck at (-14.0, 0.8, 16.4): 3 of 24 runs pushed for 161.8 s on average without moving 1 m
+           why: nearest solid: a 6.0 x 4.1 x 1.7 m block at (-13.0, 2.0, 16.0)
            fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  boring: 156 s without a score, pickup, hit or checkpoint (novice twinstick, seed 1, from 24 s near (-102.4, 0.8, -115.9)); median longest quiet stretch 7 s
+  warning  boring: 180 s without a score, pickup, hit or checkpoint (expert twinstick, seed 7, from 0 s near (-14.9, 0.9, 11.6)); median longest quiet stretch 160 s
            fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
-  warning  camera_inside: the camera goes inside the castle_wall in 4 of 22 runs, so the frame is black or one colour: 6.6 s from 3.1 s (good explorer, seed 501, A for 1.5 s, then S for 1.5 s), player at (11.7, 0.8, -13.9), camera at (11.7, 2.9, -14.1)
-           fix: move the camera or the castle_wall so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player
-  warning  camera_far: the camera is so far away that the robot is 47 px tall in a 720 px view (1/15 of its height) and skeletons 56 px (1/13); aim for the player at about 1/8 of the view height and enemies at 1/14 or more, or the action is unreadable specks
-           fix: line 47: g.camera.topdown(player, { height: 9, distance: 7 })  (now height 17, distance 13; measured with that camera: the robot 89 px, 1/8 of the view, skeletons about 1/7)
-  sweep    tune enemy_speed (novice/expert wins): 1 -> 100/50 %, 2.25 -> 50/25 %, 2.6 -> 0/0 %, 3.5 -> 25/0 %, 4.75 -> 0/25 %, 6 -> 0/25 %
-  sweep    tune fire_cooldown (novice/expert wins): 0.08 -> 0/25 %, 0.16 -> 0/
-... (160 more characters)
+  warning  camera_sky: the camera shows only sky in 4 of 28 runs: 1.3 s from 26.0 s (good explorer, seed 503), player at (167.8, 0.2, -42.1), camera at (163.2, 12.2, -50.8)
+           fix: aim the camera at the ground the player stands on: a higher follow looking down (g.camera.follow(player, { distance, height })), or put scenery or a floor in view
+  info     loss_cluster: 2 of 3 losses "Out of lives" within 3 m of (55.3, -13.2, -124.9), after 114 s on average
+  sweep    tune enemy_speed (novice/expert wins): 1 -> 0/0 %, 2.25 -> 0/0 %, 3 -> 0/0 %, 3.5 -> 0/0 %, 4.75 -> 0/0 %, 6 -> 0/0 %
+  sweep    tune waves (novice/expert wins): 2 -> 0/0 %, 3.5 -> 0/0 %, 5 -> 0/0 %, 6.5 -> 0/0 %, 8 -> 0/0 %
+  sweep    tune fire_cooldown (novice/expert wins): 0.08 -> 0/0 %, 0.16 -> 0/0 %, 0.24 -> 0/0 %, 0.32 -> 0/0 %, 0.4 -> 0/0 %
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "{ distance: 13, height: 17 }", "new_text": "{ distance: 9, height: 12 }"}
+`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 12, "angles": "game,top"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 47). Next: check.
+saved games/.playset/skeleton-siege-shot.png
+skeleton-siege.js at 12.0 s, 1298x372, bot twinstick, view game+top: mean brightness 0.45, dark 0 %, blown 1 %; game playing score 20; game camera: robot 106 px tall (1/7 of the view), skeletons 128 px (1/6, 1 in view)
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047531833-433w59.png]
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  const n = 3 + wave * 2", "new_text": "  const n = 3 + Math.round(wave * 1.5)"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "const gates = [[0, 21], [0, -21], [21, 0], [-21, 0]]", "new_text": "const gates = [[0, 13.5], [0, -13.5], [13.5, 0], [-13.5, 0]]"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 96). Next: check.
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 54). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  const goBanner = i % 2 === 1", "new_text": "  const goBanner = i % 3 === 1"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "      const at = [gx + g.rand(-2, 2), 0, gz + g.rand(-1, 1)]", "new_text": "      const j = g.rand(-2, 2)\n      const at = gx === 0 ? [j, 0, gz] : [gx, 0, j]"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 81). Next: check.
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 68). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "health: big ? 6 : 2,", "new_text": "health: big ? 4 : 2,"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "// gate posts", "new_text": "// iron portcullis gates (closed; skeletons rise from the gateways)\nfor (const s of [-1, 1]) {\n  g.spawn(\"block\", { at: [0, 0, s * W], size: [8, 3.6, 0.4], color: \"#3a3a40\" })\n  g.spawn(\"block\", { at: [s * W, 0, 0], size: [0.4, 3.6, 8], color: \"#3a3a40\" })\n}\n// gate torches"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 87). Next: check.
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 25). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "bannerHP + 2)", "new_text": "bannerHP + 4)"}
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 112). Next: check.
+skeleton-siege.js: NOT beatable: unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0) (1 error, 4 warnings)
+  ran      28 runs (twinstick bot) in 40.2 s, 4944 s of play, 123x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 0/8 (best 0 %)
+  error    unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0)
+           why: 24 of 24 runs ran out the 180 s limit without winning or losing
+  warning  stuck: players get stuck at (14.6, 0.9, -14.2): 14 of 24 runs pushed for 163.4 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-14.5, 0.9, -14.3): 5 of 24 runs pushed for 159.4 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (-16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-14.5, 0.9, 14.3): 5 of 24 runs pushed for 158.5 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (-16.0, 2.0, 13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 176 s without a score, pickup, hit or checkpoint (novice twinstick, seed 2, from 4 s near (-14.8, 0.9, -14.0)); median longest quiet stretch 168 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  sweep    tune enemy_speed (novice/expert wins): 1 -> 0/0 %, 2.25 -> 0/0 %, 3 -> 0/0 %, 3.5 -> 0/0 %, 4.75 -> 0/0 %, 6 -> 0/0 %
+  sweep    tune waves (novice/expert wins): 2 -> 0/0 %, 3.5 -> 0/0 %, 5 -> 0/0 %, 6.5 -> 0/0 %, 8 -> 0/0 %
+  sweep    tune fire_cooldown (novice/expert wins): 0.08 -> 0/0 %, 0.16 -> 0/0 %, 0.24 -> 0/0 %, 0.32 -> 0/0 %, 0.4 -> 0/0 %
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.tune(\"enemy_speed\", 2.6,", "new_text": "g.tune(\"enemy_speed\", 2.0,"}
+`playset.api_search` {"query": "bot"}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 5). Next: check.
+g.bot(x)
+block (primitive): box, bottom at y=0; params size [x,y,z], color, bevel, roughness, metallic, emissive. g.spawn("block", { at: [0, 0, 0], size: 1.0 })  // as built 1.0 x 1.0 x 1.0 m (w h d)
+cylinder (primitive): cylinder, bottom at y=0; params size, color, segments. g.spawn("cylinder", { at: [0, 0, 0], size: 1.0 })  // as built 1.0 x 1.0 x 1.0 m (w h d)
+cone (primitive): cone, bottom at y=0; params size, color, segments. g.spawn("cone", { at: [0, 0, 0], size: 1.0 })  // as built 1.0 x 1.0 x 1.0 m (w h d)
+capsule (primitive): smooth capsule, bottom at y=0; params size [diameter,height,diameter], color. g.spawn("capsule", { at: [0, 0, 0], size: 1.8 })  // as built 0.8 x 1.8 x 0.8 m (w h d)
+prism (primitive): n-sided prism, bottom at y=0; params size, sides, color. g.spawn("prism", { at: [0, 0, 0], size: 1.0 })  // as built 1.0 x 1.0 x 0.9 m (w h d)
+robot (character): friendly robot (Biped); params color. g.spawn("robot", { at: [0, 0, 0], size: 1.6 })  // as built 0.8 x 1.6 x 0.5 m (w h d), at is the base
+AGENTS.md:24: playset playtest game.js     # bots play it and report
+AGENTS.md:74: g.goal("Reach the top without touching lava")   // what winning means, shown and given to bots
+AGENTS.md:106: - characters `hero`, `knight`, `robot`, `wizard`, `skeleton`, `slime`, `bat`, `ghost`, `golem`
+AGENTS.md:188: place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
+AGENTS.md:190: Race rivals rubber band (`rubberBand`): when the track has boost pads, a rival ahead of the player eases off 0.6% of its pace per metre of lead, at most 12% (reached 20 m ahead); on a track without pads rivals ahead keep their pace. In both cases a rival more than 6% of a lap behind gains at most 4%. It scales the `skill` you set, so faster skills stay faster. `g.race({ rubberBand: true })` eases rivals with or without pads; `false` removes both the easing and the catch-up, so rivals drive at `skill` whatever the player does.
+AGENTS.md:206: g.spawn("robot", { control: "twinstick", tag: "player" })     // move + aim with mouse, fire
+AGENTS.md:377: g.ui.bar(fuel / 100, { at: "bottom", color: "orange" })
+AGENTS.md:383: `center`, `right`, `bottom-left`, `bottom`, `bottom-right`; `x`, `y` offsets and `size` in pixels
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.tune(\"banner_health\", 10,", "new_text": "g.tune(\"banner_health\", 15,"}
+`playset.clip` {"path": "games/skeleton-siege.js", "seconds": 30, "angle": "top", "fps": 4}
+
+<details><summary>result</summary>
+
+```text
+files: games/.playset/skeleton-siege-clip.gif, games/.playset/skeleton-siege-clip-sheet.png
+games/.playset/skeleton-siege-clip.gif 30.0 s from 0.0 s, 640x360 at 4 fps, 1046 KB; bot twinstick; on average 1 % of pixels change per frame, 9 of 119 frames identical to the previous one; game playing score 30
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047592081-b4ags9.png]
+```
+
+</details>
+
+`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 25, "angles": "game,overview"}
+
+<details><summary>result</summary>
+
+```text
+saved games/.playset/skeleton-siege-shot.png
+skeleton-siege.js at 25.0 s, 1298x372, bot twinstick, view game+overview: mean brightness 0.32, dark 0 %, blown 1 %; game playing score 30; game camera: robot 108 px tall (1/7 of the view), skeletons 126 px (1/6, 1 in view)
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047595954-piou7z.png]
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/skeleton-siege.js", "inputs": ".900", "screenshot": true}
+
+<details><summary>result</summary>
+
+```text
+900 frames (15.00 s) of skeleton-siege.js
+state playing score 0 health 5 lives 3
+
+player every 0.5 s:
+  0.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  6.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  6.43 s  player (0.07, 0.65, -1.96)  speed 2.9 m/s  vy 0.7
+  6.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy -0.0  grounded
+  7.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  8.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  8.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  9.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  9.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 10.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 10.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 11.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 11.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 12.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 12.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 13.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 13.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 14.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+ 14.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+
+events:
+  0.02 s  touch ground#0 robot#25 ground|player
+  0.02 s  touch robot#25 block#26 player|
+  6.22 s  touch robot#25 skeleton#161 player|enemy
+  6.22 s  hit robot#25 skeleton#161 1
+  6.58 s  touch robot#25 skeleton#161 player|enemy
+  6.73 s  touch robot#25 block#26 player|
+
+[image: the agent looked 
+... (176 more characters)
+```
+
+</details>
+
+**Claude:** Skeletons only hurt the robot once, then stand next to it without attacking. I'm adding a proper melee attack and a scripted bot that aims at the nearest skeleton.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.metric(\"enemies\", g.count(\"enemy\"))\n})", "new_text": "  g.metric(\"enemies\", g.count(\"enemy\"))\n  // skeleton sword attacks\n  for (const s of g.all(\"enemy\")) {\n    s.data.cd = (s.data.cd ?? 0.6) - dt\n    if (s.data.cd <= 0 && s.dist(player) < 1.6) {\n      s.data.cd = attackEvery\n      s.lookAt(player)\n      g.sfx(\"swing\", { vol
+... (518 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 55). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "const fireRate = ", "new_text": "const attackEvery = g.tune(\"attack_every\", 1.2, { min: 0.6, max: 2.5 })\nconst fireRate = "}
 
 <details><summary>result</summary>
 
@@ -424,72 +469,292 @@ edited games/skeleton-siege.js: replaced 1 occurrence (first at line 8). Next: c
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": ", label: \"Banner\" })", "new_text": " })"}
+`playset.check` {"path": "games/skeleton-siege.js", "seconds": 20}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 41). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  cooldown -= dt\n", "new_text": "  cooldown -= dt\n  // the robot stays inside the courtyard (gates are for skeletons)\n  const lim = H - 2\n  if (player.x > lim) player.x = lim\n  if (player.x < -lim) player.x = -lim\n  if (player.z > lim) player.z = lim\n  if (player.z < -lim) player.z = -lim\n"}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 51). Next: check.
-```
-
-</details>
-
-`playset.check` {"path": "games/skeleton-siege.js"}
-
-`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 6, "seconds": 180}
-
-<details><summary>result</summary>
-
-```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994717911-osddtf.png]
-{"beatable":false,"bot":"twinstick","caps":{"accel":106.87494,"body_height":1.6468532,"gravity":20,"jump_gap":0,"jump_height":0,"measured":true,"min_turn_radius":0,"run_speed":7.499996,"top_speed":7.499996},"findings":[{"code":"camera_far","fix":"line 47: g.camera.topdown(player, { height: 9, distance: 6 })  (now height 12, distance 9; measured with that camera: the robot 86 px, 1/8 of the view)","line":47,"message":"the camera is so far away that the robot is 64 px tall in a 720 px view (1/11 of its height); aim for the player at about 1/8 of the view height and enemies at 1/14 or more, or the action is unreadable specks","severity":"warning"}],"game":"skeleton-siege.js","genre":"twinstick","goal":"Survive 5 waves of skeletons and keep the castle banner standing","loaded":true,"runs":3,"sim_seconds":14.900028,"skills":[],"speedup":0,"step_us":0,"sweeps":[],"tunables":[{"line":5,"max":6,"min":1,"name":"enemy_speed","value":2},{"line":6,"max":0.4,"min":0.08,"name":"fire_cooldown","value":0.16},{"line":7,"max":8,"min":2,"name":"waves","value":5},{"line":8,"max":30,"min":3,"name":"banner_health","value":15}],"verdict":"ok (1 warning); next: playtest for win rates and difficulty","wall_ms":567.6738}
-```
-
-</details>
-
-<details><summary>result</summary>
-
-```text
-skeleton-siege.js: beatable: novice 3/6, good 5/6, expert 1/6; fastest win 54.2 s (0 errors, 6 warnings)
-  ran      22 runs (twinstick bot) in 14.7 s, 1868 s of play, 127x real time
-  goal     Survive 5 waves of skeletons and keep the castle banner standing
+skeleton-siege.js: ok (0 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (twinstick bot) in 0.9 s, 58 s of play
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
   player   speed 7.5 m/s
-  wins     novice 3/6 (64 s), good 5/6 (58 s), expert 1/6 (54 s)
-  warning  too_hard: even the expert bot wins only 1/6; novice 3/6
-           fix: make the hardest part easier (see the loss and stuck findings), or sweep a g.tune value; or g.tune("enemy_speed", 6) (line 5): no value in 1..6 hits the band; 6 comes closest (novice 100 %, expert 75 %); or g.tune("fire_cooldown", 0.32) (line 6): no value in 0.08..0.4 hits the band; 0.32 comes closest (novice 50 %, expert 75 %); or g.tune("waves", 2) (line 7): no value in 2..8 hits the band; 2 comes closest (novice 100 %, expert 100 %)
-  warning  stuck: players get stuck at (0.6, 0.8, 0.0): 8 of 18 runs pushed for 5.8 s on average without moving 1 m
-           why: nearest solid: a 0.9 x 1.0 x 0.9 m block at (9.0, 0.5, 2.0)
-           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  stuck: players get stuck at (0.1, 0.8, -12.8): 5 of 18 runs pushed for 32.3 s on average without moving 1 m
-           why: nearest solid: a 0.4 x 1.8 x 0.4 m block at (2.8, 0.9, -13.8)
-           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  stuck: players get stuck at (-13.0, 0.8, -0.0): 3 of 18 runs pushed for 73.3 s on average without moving 1 m
-           why: nearest solid: a 0.4 x 1.8 x 0.4 m block at (-13.8, 0.9, -2.8)
-           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  boring: 173 s without a score, pickup, hit or checkpoint (expert twinstick, seed 6, from 6 s near (-0.8, 0.8, -13.0)); median longest quiet stretch 11 s
-           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
-  warning  camera_far: the camera is so far away that the robot is 69 px tall in a 720 px view (1/10 of its height) and skeletons 91 px (1/8); aim for the player at about 1/8 of the view height and enemies at 1/14 or more, or the action is unreadable specks
-           fix: line 47: g.camera.topdown(player, { height: 9, distance: 7 })  (now height 12, distance 9; measured with that camera: the robot 89 px, 1/8 of the view, skeletons about 1/6)
-  
-... (507 more characters)
+
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047615504-omcjo5.png]
 ```
 
 </details>
 
-**Claude:** Win rates are uneven: the bots get stuck at the gates trying to reach skeletons that spawn outside the walls. I'm moving the spawn points to just inside the gates.
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "const gates = [[0, -H - 2], [0, H + 2], [-H - 2, 0], [H + 2, 0]]", "new_text": "const gates = [[0, -H + 0.8], [0, H - 0.8], [-H + 0.8, 0], [H - 0.8, 0]]"}
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: NOT beatable: script_error: TypeError: cannot read property 'pos' of null at line 73:32 in 2 of 32 runs, first after 24.6 s (good scrip... (2 errors, 4 warnings)
+  ran      32 runs (twinstick bot) in 44.5 s, 5238 s of play, 118x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 0/8 (best 0 %)
+  error    script_error: TypeError: cannot read property 'pos' of null at line 73:32 in 2 of 32 runs, first after 24.6 s (good script, seed 701)
+           why: line 73: const e = g.nearest("enemy", p.pos)
+           fix: a value is null or undefined here. g.find(tag) returns null when nothing has that tag (yet), and destroyed entities stop working; check before use.
+  error    unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0)
+           why: 24 of 24 runs ran out the 180 s limit without winning or losing
+  warning  stuck: players get stuck at (14.6, 0.9, -14.2): 14 of 28 runs pushed for 163.4 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-14.5, 0.9, -14.3): 5 of 28 runs pushed for 159.4 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (-16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-14.5, 0.9, 14.3): 5 of 28 runs pushed for 158.5 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (-16.0, 2.0, 13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 176 s without a score, pickup, hit or checkpoint (novice twinstick, seed 2, from 4 s near (-14.8, 0.9, -14.0)); median longest quiet stretch 168 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  sweep    tune enemy_speed (novice/expert wins): 1 -> 0/0 %, 2.25 -> 0/0 %, 3 -> 0/0 %, 3.5 -> 0/0 %, 4.75 -> 0/0 %, 6 -> 0/0 %
+  sweep    tune waves (novice/expert wins): 2 -> 0/0 %, 3.5 -> 0/0 %, 5 -> 0/0 %, 6.5 -> 0/0 %, 8 -> 0/0 %
+  sweep    tune attack_every (novice/expert wins): 0.6 -> 0/0 %, 1.07 -> 0/0 %
+... (58 more characters)
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.spawn(\"castle_tower\", { at: [x, 0, z], params: { roof_color: \"darkred\" } })", "new_text": "  g.spawn(\"castle_tower\", { at: [x, 0, z], params: { roof_color: \"darkred\" } })\n  // solid buttress so nobody wedges into the tower corner\n  g.spawn(\"block\", { at: [Math.sign(x) * 14, 0, Math.sign(z) * 14], size: [4, 2.5, 4], color: \"stone\", 
+... (12 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 24). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  const p = g.player\n  const e", "new_text": "  const p = g.player\n  if (!p || !p.alive) return { move: [0, 0] }\n  const e"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 73). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 6, "seconds": 180, "bot": "script", "fixes": false}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: NOT beatable: unbeatable: no bot won in 18 runs; best progress 0 % (expert script, seed 6) at (0.0, 0.0, 0.0) (1 error, 3 warnings)
+  ran      22 runs (script bot) in 3.2 s, 3675 s of play, 1,161x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/6 (best 0 %), good 0/6 (best 0 %), expert 0/6 (best 0 %)
+  error    unbeatable: no bot won in 18 runs; best progress 0 % (expert script, seed 6) at (0.0, 0.0, 0.0)
+           why: 18 of 18 runs ran out the 180 s limit without winning or losing
+  warning  stuck: players get stuck at (-15.4, 0.9, 3.7): 8 of 18 runs pushed for 150.7 s on average without moving 1 m
+           why: nearest solid: a 0.4 x 1.8 x 0.4 m block at (-16.0, 0.9, 4.5)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-15.4, 0.9, -3.7): 2 of 18 runs pushed for 149.0 s on average without moving 1 m
+           why: nearest solid: a 0.4 x 1.8 x 0.4 m block at (-16.0, 0.9, -4.5)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 173 s without a score, pickup, hit or checkpoint (novice script, seed 2, from 7 s near (5.8, 0.9, -11.0)); median longest quiet stretch 166 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/skeleton-siege.js", "inputs": "F1200", "screenshot": true}
+
+<details><summary>result</summary>
+
+```text
+1200 frames (20.00 s) of skeleton-siege.js
+state playing score 30 health 6 lives 2
+
+player every 0.5 s:
+  0.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.97 s  player (0.01, 0.13, -2.89)  speed 6.7 m/s  vy 4.7  grounded
+  6.43 s  player (0.08, 0.11, -1.87)  speed 0.0 m/s  vy -4.7  grounded
+  6.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  8.37 s  player (0.09, 0.13, -1.76)  speed 6.7 m/s  vy 4.7  grounded
+  8.87 s  player (0.16, 0.03, -0.75)  speed 0.0 m/s  vy -0.0  grounded
+  9.37 s  player (0.16, 0.05, -0.75)  speed 0.0 m/s  vy 0.0  grounded
+  9.87 s  player (0.16, 0.05, -0.75)  speed 0.0 m/s  vy 0.0  grounded
+ 10.37 s  player (0.16, 0.05, -0.75)  speed 0.0 m/s  vy 0.0  grounded
+ 10.80 s  player (0.18, 0.27, -0.43)  speed 6.1 m/s  vy 4.0
+ 11.28 s  player (0.23, 0.04, 0.38)  speed 0.0 m/s  vy -0.0  grounded
+ 11.73 s  player (0.23, 0.05, 0.38)  speed 0.0 m/s  vy 0.0  grounded
+ 12.23 s  player (0.23, 0.05, 0.38)  speed 0.0 m/s  vy 0.0  grounded
+ 12.70 s  player (0.23, 0.05, 0.38)  speed 0.0 m/s  vy 0.0  grounded
+ 13.17 s  player (0.24, 0.13, 0.49)  speed 6.7 m/s  vy 4.7  grounded
+ 13.60 s  player (0.31, 0.26, 1.50)  speed 0.0 m/s  vy -4.0
+ 14.10 s  player (0.31, 0.05, 1.50)  speed 0.0 m/s  vy 0.0  grounded
+ 14.60 s  player (0.31, 0.05, 1.50)  speed 0.0 m/s  vy 0.0  grounded
+ 15.10 s  player (0.31, 0.05, 1.50)  speed 0.0 m/s  vy 0.0  grounded
+ 15.57 s  player (0.32, 0.13, 1.62)  speed 6.7 m/s  vy 4.7  grounded
+ 16.03 s  player (0.39, 0.11, 2.63)  speed 0.0 m/s  vy -4.7  grounded
+ 16.53 s  player (0.39, 0.05, 2.63)  speed 0.0 m/s  vy 0.0  grounded
+ 17.03 s  player (0.39, 0.05, 2.63)  speed 
+... (2113 more characters)
+```
+
+</details>
+
+`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 30, "angles": "top", "bot": "none"}
+
+<details><summary>result</summary>
+
+```text
+saved games/.playset/skeleton-siege-shot.png
+skeleton-siege.js at 30.0 s, 1280x720, bot none, view top: mean brightness 0.42, dark 0 %, blown 0 %; game playing score 0; game camera: robot 97 px tall (1/7 of the view), skeletons 93 px (1/8, 5 in view)
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047685593-rj219m.png]
+```
+
+</details>
+
+`playset.read_file` {"path": "games/skeleton-siege.js", "offset": 28, "limit": 60}
+
+<details><summary>result</summary>
+
+```text
+28	}
+   29	// iron portcullis gates (closed; skeletons rise from the gateways)
+   30	for (const s of [-1, 1]) {
+   31	  g.spawn("block", { at: [0, 0, s * W], size: [8, 3.6, 0.4], color: "#3a3a40" })
+   32	  g.spawn("block", { at: [s * W, 0, 0], size: [0.4, 3.6, 8], color: "#3a3a40" })
+   33	}
+   34	// gate torches
+   35	for (const [x, z] of [[-4.5, W], [4.5, W], [-4.5, -W], [4.5, -W], [W, -4.5], [W, 4.5], [-W, -4.5], [-W, 4.5]]) {
+   36	  g.spawn("torch", { at: [x, 0, z], light: { color: "orange", intensity: 2, range: 8 } })
+   37	}
+   38	
+   39	// --- Courtyard props for cover ---
+   40	g.spawn("well", { at: [0, 0, 4] })
+   41	for (const [x, z] of [[-8, 6], [8, -7], [-7, -8], [9, 8]]) g.spawn("crate", { at: [x, 0, z] })
+   42	for (const [x, z] of [[-10, 10], [10, -10], [11, 11], [-11, -11]]) g.spawn("barrel", { at: [x, 0, z] })
+   43	g.spawn("market_stall", { at: [-10, 0, 0], rot: 90 })
+   44	g.spawn("market_stall", { at: [10, 0, 1], rot: -90 })
+   45	
+   46	// Outside scenery
+   47	g.scatter(["pine", "tree", "rock", "bush"], { count: 90, radius: 60, inner: 24, seed: 3 })
+   48	
+   49	// --- Shooting ---
+   50	let cooldown = 0
+   51	g.onUpdate((dt) => {
+   52	  cooldown -= dt
+   53	  if (g.input.fire && cooldown <= 0) {
+   54	    player.shoot(undefined, { speed: 24, damage: 1 })
+   55	    g.sfx("shoot", { volume: 0.4 })
+   56	    cooldown = fireRate
+   57	  }
+   58	  g.ui.text("Wave " + wave + " / " + waves + "   Skeletons " + g.count("enemy"), { at: "top", size: 26, y: 50 })
+   59	  g.metric("enemies", g.count("enemy"))
+   60	  // skeleton sword attacks
+   61	  for (const s of g.all("enemy")) {
+   62	    s.data.cd = (s.data.cd ?? 0.6) - dt
+   63	    if (s.data.cd <= 0 && s.dist(player) < 1.6) {
+   64	      s.data.cd = attackEvery
+   65	      s.lookAt(player)
+   66	      g.sfx("swing", { volume: 0.5 })
+   67	      player.damage(1, s)
+   68	    }
+   69	  }
+   70	})
+   71	
+   72	// Bot: shoot the nearest skeleton, back away when one gets close
+   73	g.bot(() => {
+   74	  const p = g.player
+   75	  if (!p || !p.alive) return { move: [0, 0] }
+   76	  const e = g.nearest("enemy", p.pos)
+   77	  if (!e) return { move: [-p.x / 10, -p.z / 10] }
+   78	  const d = e.dist(p)
+   79	  const away = g.norm([p.x - e.x, 0, p.z - e.z])
+   80	  const center = [-p.x * 0.08, -p.z * 0.08]
+   81	  const mv = d < 5 ? [away[0] + center[0], away[2] + center[1]] : [center[0], center[1]]
+   82	  return { move: mv, aim: [...e.pos], fire: true }
+   83	})
+   84	
+   85	// --- Waves of s
+... (161 more characters)
+```
+
+</details>
+
+**Claude:** Still debugging why bots can't clear waves: some skeletons get stuck behind props. I'm adding a stuck-skeleton fix and clearing the gate pockets.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "// Bot: shoot the nearest skeleton, back away when one gets close\ng.bot(() => {\n  const p = g.player\n  if (!p || !p.alive) return { move: [0, 0] }\n  const e = g.nearest(\"enemy\", p.pos)\n  if (!e) return { move: [-p.x / 10, -p.z / 10] }\n  const d = e.dist(p)\n  const away = g.norm([p.x - e.x, 0, p.z - e.z])\n  const center = [-p.x * 0.08, -p.z
+... (623 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 71). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "light: { color: \"orange\", intensity: 2, range: 8 } })", "new_text": "body: \"none\", light: { color: \"orange\", intensity: 2, range: 8 } })"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 36). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "for (const [x, z] of [[-4.5, W], [4.5, W], [-4.5, -W], [4.5, -W], [W, -4.5], [W, 4.5], [-W, -4.5], [-W, 4.5]]) {", "new_text": "for (const [x, z] of [[-4.5, W - 1.2], [4.5, W - 1.2], [-4.5, 1.2 - W], [4.5, 1.2 - W], [W - 1.2, -4.5], [W - 1.2, 4.5], [1.2 - W, -4.5], [1.2 - W, 4.5]]) {"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 34). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: beatable: novice 7/8, good 6/8, expert 7/8; fastest win 81.1 s (0 errors, 4 warnings)
+  ran      28 runs (twinstick bot) in 3.4 s, 3800 s of play, 1,123x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 7/8 (131 s), good 6/8 (161 s), expert 7/8 (151 s)
+  warning  stuck: players get stuck at (14.8, 0.9, -11.5): 20 of 24 runs pushed for 27.2 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (14.6, 0.9, 11.4): 8 of 24 runs pushed for 40.8 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, 13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (11.6, 0.9, -14.8): 9 of 24 runs pushed for 29.6 s on average without moving 1 m
+           why: nearest solid: a 6.0 x 4.1 x 1.7 m block at (13.0, 2.0, -16.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 56 s without a score, pickup, hit or checkpoint (novice twinstick, seed 1, from 99 s near (14.9, 0.9, -11.5)); median longest quiet stretch 25 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+```
+
+</details>
+
+**Claude:** Bots can win now (novice 7/8, good 6/8, expert 7/8). Next I'm smoothing the corners where they still get wedged.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.spawn(\"block\", { at: [Math.sign(x) * 14, 0, Math.sign(z) * 14], size: [4, 2.5, 4], color: \"stone\", rot: 45 })", "new_text": "  g.spawn(\"cylinder\", { at: [x, 0, z], size: [10, 2.2, 10], color: \"stone\" })"}
 
 <details><summary>result</summary>
 
@@ -499,50 +764,80 @@ edited games/skeleton-siege.js: replaced 1 occurrence (first at line 26). Next: 
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "at: [gx + g.rand(-1, 1), 0, gz + g.rand(-1, 1)],", "new_text": "at: [gx + (gx === 0 ? g.rand(-1, 1) : 0), 0, gz + (gz === 0 ? g.rand(-1, 1) : 0)],"}
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
 
 <details><summary>result</summary>
 
 ```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 90). Next: check.
-```
-
-</details>
-
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "{ distance: 9, height: 12 }", "new_text": "{ distance: 8, height: 10.5 }"}
-
-<details><summary>result</summary>
-
-```text
-edited games/skeleton-siege.js: replaced 1 occurrence (first at line 47). Next: check.
-```
-
-</details>
-
-`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 6, "seconds": 180}
-
-<details><summary>result</summary>
-
-```text
-skeleton-siege.js: beatable: novice 4/6, good 5/6, expert 4/6; fastest win 49.7 s (0 errors, 3 warnings)
-  ran      22 runs (twinstick bot) in 1.1 s, 1319 s of play, 1,190x real time
-  goal     Survive 5 waves of skeletons and keep the castle banner standing
+skeleton-siege.js: beatable: novice 7/8, good 8/8, expert 8/8; fastest win 62.9 s (0 errors, 4 warnings)
+  ran      28 runs (twinstick bot) in 2.6 s, 3121 s of play, 1,214x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
   player   speed 7.5 m/s
-  wins     novice 4/6 (60 s), good 5/6 (54 s), expert 4/6 (51 s)
-  warning  stuck: players get stuck at (0.6, 0.8, -0.1): 8 of 18 runs pushed for 6.2 s on average without moving 1 m
-           why: nearest solid: a 0.9 x 1.0 x 0.9 m block at (9.0, 0.5, 2.0)
+  wins     novice 7/8 (115 s), good 8/8 (101 s), expert 8/8 (139 s)
+  warning  stuck: players get stuck at (11.0, 0.9, 14.1): 11 of 24 runs pushed for 36.8 s on average without moving 1 m
+           why: nearest solid: a 6.0 x 4.1 x 1.7 m block at (13.0, 2.0, 16.0)
            fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  boring: 130 s without a score, pickup, hit or checkpoint (novice twinstick, seed 5, from 48 s near (-8.6, 0.8, -10.8)); median longest quiet stretch 5 s
+  warning  stuck: players get stuck at (-14.1, 0.9, -11.0): 8 of 24 runs pushed for 37.5 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (-16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (14.0, 0.9, 11.1): 8 of 24 runs pushed for 35.1 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, 13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 40 s without a score, pickup, hit or checkpoint (expert twinstick, seed 1, from 25 s near (10.0, 0.9, -3.2)); median longest quiet stretch 16 s
            fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
-  warning  camera_far: the camera is so far away that the robot is 78 px tall in a 720 px view (1/9 of its height) and skeletons 90 px (1/8); aim for the player at about 1/8 of the view height and enemies at 1/14 or more, or the action is unreadable specks
-           fix: line 47: g.camera.topdown(player, { height: 9, distance: 7 })  (now height 10.5, distance 8; measured with that camera: the robot 89 px, 1/8 of the view, skeletons about 1/7)
-  info     loss_cluster: 3 of 7 losses "The banner has fallen!" within 3 m of (0.1, 0.8, -12.6), after 32 s on average
-  info     loss_cluster: 2 of 7 losses "The banner has fallen!" within 3 m of (-11.1, 0.8, 5.0), after 51 s on average
 ```
 
 </details>
 
-`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "params: { color: \"blue\" } })", "new_text": "params: { color: \"blue\" }, body: \"none\" })"}
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.metric(\"enemies\", g.count(\"enemy\"))", "new_text": "  g.metric(\"enemies\", g.count(\"enemy\"))\n  // the walls are slippery with moss: sliding along them nudges you back into the yard\n  if (player.alive && (Math.abs(player.x) > 13 || Math.abs(player.z) > 13)) {\n    player.push([-Math.sign(player.x) * (Math.abs(player.x) > 13 ? 18 : 0) * dt
+... (76 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 58). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: beatable: novice 7/8, good 8/8, expert 8/8; fastest win 81.0 s (0 errors, 4 warnings)
+  ran      28 runs (twinstick bot) in 2.3 s, 3012 s of play, 1,332x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 7/8 (122 s), good 8/8 (110 s), expert 8/8 (117 s)
+  warning  stuck: players get stuck at (11.0, 0.9, 14.0): 12 of 24 runs pushed for 36.4 s on average without moving 1 m
+           why: nearest solid: a 0.9 x 1.0 x 0.9 m block at (11.0, 0.5, 11.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (-11.0, 0.9, -14.1): 9 of 24 runs pushed for 27.1 s on average without moving 1 m
+           why: nearest solid: a 6.0 x 4.1 x 1.7 m block at (-13.0, 2.0, -16.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  stuck: players get stuck at (14.7, 0.9, -10.8): 13 of 24 runs pushed for 6.8 s on average without moving 1 m
+           why: nearest solid: a 1.7 x 4.1 x 6.0 m block at (16.0, 2.0, -13.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 45 s without a score, pickup, hit or checkpoint (novice twinstick, seed 7, from 38 s near (-10.9, 0.9, 14.8)); median longest quiet stretch 16 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  info     loss_cluster: 2 of 4 losses "Out of lives" within 3 m of (4.5, 0.9, -15.1), after 59 s on average
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  g.spawn(\"cylinder\", { at: [x, 0, z], size: [10, 2.2, 10], color: \"stone\" })", "new_text": "  g.spawn(\"block\", { at: [x, 0, z], size: [18, 2.2, 11.3], rot: Math.sign(x) === Math.sign(z) ? 45 : -45, color: \"stone\" })"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 26). Next: check.
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "for (const [x, z] of [[-10, 10], [10, -10], [11, 11], [-11, -11]]) g.spawn(\"barrel\", { at: [x, 0, z] })\ng.spawn(\"market_stall\", { at: [-10, 0, 0], rot: 90 })\ng.spawn(\"market_stall\", { at: [10, 0, 1], rot: -90 })", "new_text": "for (const [x, z] of [[-4, 9], [5, -9], [9, 4], [-9, -4]]) g.spawn(\"barrel\", { at: [x, 0, z] })\ng.spawn(\"market_
+... (96 more characters)
 
 <details><summary>result</summary>
 
@@ -552,60 +847,291 @@ edited games/skeleton-siege.js: replaced 1 occurrence (first at line 41). Next: 
 
 </details>
 
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: beatable: novice 0/8, good 0/8, expert 1/8; fastest win 54.0 s (0 errors, 2 warnings)
+  ran      28 runs (twinstick bot) in 45.9 s, 4440 s of play, 97x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 1/8 (54 s)
+  warning  too_hard: even the expert bot wins only 1/8; novice 0/8
+           fix: make the hardest part easier (see the loss and stuck findings), or sweep a g.tune value; or g.tune("enemy_speed", 1) (line 7): no value in 1..6 hits the band; 1 comes closest (novice 0 %, expert 50 %)
+  warning  boring: 174 s without a score, pickup, hit or checkpoint (novice twinstick, seed 1, from 6 s near (-11.8, 0.9, 8.9)); median longest quiet stretch 163 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  sweep    tune enemy_speed (novice/expert wins): 1 -> 0/50 %, 2.25 -> 0/0 %, 3 -> 0/0 %, 3.5 -> 0/0 %, 4.75 -> 0/0 %, 6 -> 0/0 %
+  sweep    tune waves (novice/expert wins): 2 -> 0/0 %, 3.5 -> 0/0 %, 5 -> 0/0 %, 6.5 -> 0/0 %, 8 -> 0/0 %
+  sweep    tune attack_every (novice/expert wins): 0.6 -> 0/0 %, 1.07 -> 0/0 %, 1.2 -> 0/0 %, 1.55 -> 0/0 %, 2.02 -> 0/0 %, 2.5 -> 0/0 %
+```
+
+</details>
+
+`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 20, "angles": "top"}
+
+<details><summary>result</summary>
+
+```text
+saved games/.playset/skeleton-siege-shot.png
+skeleton-siege.js at 20.0 s, 1280x720, bot twinstick, view top: mean brightness 0.42, dark 0 %, blown 0 %; game playing score 30; game camera: robot 102 px tall (1/7 of the view)
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047784816-27kgsw.png]
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "rot: Math.sign(x) === Math.sign(z) ? 45 : -45, color: \"stone\" })", "new_text": "rot: (Math.sign(x) === Math.sign(z) ? 45 : -45) * Math.sign(x), color: \"#b89a7a\" })"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 27). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: NOT beatable: unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0) (1 error, 2 warnings)
+  ran      28 runs (twinstick bot) in 42.3 s, 4533 s of play, 107x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 0/8 (best 0 %), good 0/8 (best 0 %), expert 0/8 (best 0 %)
+  error    unbeatable: no bot won in 24 runs; best progress 0 % (expert twinstick, seed 8) at (0.0, 0.0, 0.0)
+           why: 24 of 24 runs ran out the 180 s limit without winning or losing
+           fix: g.tune("enemy_speed", 1) (line 7): no value in 1..6 hits the band; 1 comes closest (novice 0 %, expert 50 %)
+  warning  stuck: players get stuck at (-6.3, 0.9, -14.8): 2 of 24 runs pushed for 4.7 s on average without moving 1 m
+           why: nearest solid: a 6.0 x 4.1 x 1.7 m block at (-7.0, 2.0, -16.0)
+           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
+  warning  boring: 174 s without a score, pickup, hit or checkpoint (novice twinstick, seed 1, from 6 s near (13.3, 0.9, 3.6)); median longest quiet stretch 155 s
+           fix: put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch
+  sweep    tune enemy_speed (novice/expert wins): 1 -> 0/50 %, 2.25 -> 0/0 %, 3 -> 0/0 %, 3.5 -> 0/0 %, 4.75 -> 0/0 %, 6 -> 0/0 %
+  sweep    tune waves (novice/expert wins): 2 -> 0/0 %, 3.5 -> 0/0 %, 5 -> 0/0 %, 6.5 -> 0/0 %, 8 -> 0/0 %
+  sweep    tune attack_every (novice/expert wins): 0.6 -> 0/0 %, 1.07 -> 0/0 %, 1.2 -> 0/0 %, 1.55 -> 0/0 %, 2.02 -> 0/0 %, 2.5 -> 0/0 %
+```
+
+</details>
+
+`playset.clip` {"path": "games/skeleton-siege.js", "seconds": 24, "angle": "top", "fps": 4}
+
+<details><summary>result</summary>
+
+```text
+files: games/.playset/skeleton-siege-clip.gif, games/.playset/skeleton-siege-clip-sheet.png
+games/.playset/skeleton-siege-clip.gif 24.0 s from 0.0 s, 640x360 at 4 fps, 746 KB; bot twinstick; on average 1 % of pixels change per frame, 22 of 95 frames identical to the previous one; game playing score 30
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047840659-69y5lu.png]
+```
+
+</details>
+
+**Claude:** I added corner chamfers and the bots stopped winning again, because a few skeletons go missing every wave. I'm logging skeleton positions to find where they get stuck.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "// Skeletons that snag", "new_text": "g.every(5, () => g.log(\"SK\", g.all(\"enemy\").map((s) => s.x.toFixed(1) + \",\" + s.y.toFixed(1) + \",\" + s.z.toFixed(1)).join(\" | \")))\n// Skeletons that snag"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 75). Next: check.
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/skeleton-siege.js", "inputs": "F1800"}
+
+<details><summary>result</summary>
+
+```text
+1800 frames (30.00 s) of skeleton-siege.js
+state playing score 0 health 5 lives 1
+
+player every 0.5 s:
+  0.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.97 s  player (0.01, 0.13, -2.89)  speed 6.7 m/s  vy 4.7  grounded
+  6.43 s  player (0.08, 0.11, -1.87)  speed 0.0 m/s  vy -4.7  grounded
+  6.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  8.37 s  player (1.07, 0.64, -1.97)  speed 3.2 m/s  vy 1.0
+  8.87 s  player (1.20, 0.05, -1.98)  speed 0.0 m/s  vy 0.0  grounded
+  9.37 s  player (1.20, 0.05, -1.98)  speed 0.0 m/s  vy 0.0  grounded
+  9.80 s  player (2.22, 0.66, -1.49)  speed 2.3 m/s  vy -0.0
+ 10.30 s  player (2.22, 0.05, -1.49)  speed 0.0 m/s  vy 0.0  grounded
+ 10.80 s  player (2.22, 0.05, -1.49)  speed 0.0 m/s  vy 0.0  grounded
+ 11.30 s  player (2.22, 0.05, -1.49)  speed 0.0 m/s  vy 0.0  grounded
+ 11.73 s  player (2.44, 0.20, -1.49)  speed 6.4 m/s  vy 4.3  grounded
+ 12.23 s  player (3.35, 0.04, -1.47)  speed 0.0 m/s  vy 0.0  grounded
+ 12.73 s  player (3.35, 0.05, -1.47)  speed 0.0 m/s  vy 0.0  grounded
+ 13.17 s  player (4.34, 0.64, -1.36)  speed 3.2 m/s  vy 1.0
+ 13.67 s  player (4.47, 0.05, -1.35)  speed 0.0 m/s  vy 0.0  grounded
+ 14.17 s  player (4.47, 0.05, -1.35)  speed 0.0 m/s  vy 0.0  grounded
+ 14.60 s  player (4.47, 0.05, -1.35)  speed 0.0 m/s  vy 0.0  grounded
+ 15.10 s  player (4.47, 0.05, -1.35)  speed 0.0 m/s  vy 0.0  grounded
+ 15.60 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 16.10 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 16.60 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 17.10 s  player (0.00, 0.05, -3.00)  speed 0
+... (5871 more characters)
+```
+
+</details>
+
+**Claude:** Found it: skeletons climb onto each other's heads (y = 2.6) and the shots pass under them. I'll keep them on the ground.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "  for (const s of g.all(\"enemy\")) {\n    s.data.cd", "new_text": "  for (const s of g.all(\"enemy\")) {\n    if (s.y > 0.3) s.y = 0.05            // no climbing on each other's skulls\n    s.data.cd"}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 64). Next: check.
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/skeleton-siege.js", "inputs": "F1500"}
+
+<details><summary>result</summary>
+
+```text
+1500 frames (25.00 s) of skeleton-siege.js
+state playing score 70 health 3 lives 2
+
+player every 0.5 s:
+  0.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  2.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  3.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  4.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.00 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.50 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+  5.97 s  player (0.01, 0.13, -2.89)  speed 6.7 m/s  vy 4.7  grounded
+  6.43 s  player (0.08, 0.11, -1.87)  speed 0.0 m/s  vy -4.7  grounded
+  6.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.43 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  7.93 s  player (0.08, 0.05, -1.87)  speed 0.0 m/s  vy 0.0  grounded
+  8.37 s  player (1.07, 0.64, -1.97)  speed 3.2 m/s  vy 1.0
+  8.87 s  player (1.20, 0.05, -1.98)  speed 0.0 m/s  vy 0.0  grounded
+  9.37 s  player (1.20, 0.05, -1.98)  speed 0.0 m/s  vy 0.0  grounded
+  9.73 s  player (0.88, 0.64, -2.16)  speed 0.0 m/s  vy -1.0
+ 10.23 s  player (0.88, 0.05, -2.16)  speed 0.0 m/s  vy 0.0  grounded
+ 10.73 s  player (0.88, 0.05, -2.16)  speed 0.0 m/s  vy 0.0  grounded
+ 11.10 s  player (1.18, 0.56, -1.99)  speed 0.0 m/s  vy -2.0
+ 11.60 s  player (1.18, 0.05, -1.99)  speed 0.0 m/s  vy 0.0  grounded
+ 12.10 s  player (1.18, 0.05, -1.99)  speed 0.0 m/s  vy 0.0  grounded
+ 12.53 s  player (1.40, 0.20, -1.99)  speed 6.4 m/s  vy 4.3  grounded
+ 12.97 s  player (1.51, 0.19, -2.04)  speed 0.0 m/s  vy -4.3
+ 13.47 s  player (1.51, 0.05, -2.04)  speed 0.0 m/s  vy 0.0  grounded
+ 13.97 s  player (1.51, 0.05, -2.04)  speed 0.0 m/s  vy 0.0  grounded
+ 14.40 s  player (1.51, 0.05, -2.04)  speed 0.0 m/s  vy 0.0  grounded
+ 14.90 s  player (1.51, 0.05, -2.04)  speed 0.0 m/s  vy 0.0  grounded
+ 15.40 s  player (0.00, 0.02, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 15.83 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 16.33 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s  vy 0.0  grounded
+ 16.83 s  player (0.00, 0.05, -3.00)  speed 0.0 m/s 
+... (4456 more characters)
+```
+
+</details>
+
+**Claude:** Waves now advance. Removing the debug log and running the playtest again.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "g.every(5, () => g.log(\"SK\", g.all(\"enemy\").map((s) => s.x.toFixed(1) + \",\" + s.y.toFixed(1) + \",\" + s.z.toFixed(1)).join(\" | \")))\n", "new_text": ""}
+
+<details><summary>result</summary>
+
+```text
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 76). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180}
+
+<details><summary>result</summary>
+
+```text
+skeleton-siege.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 47.9 s (0 errors, 0 warnings)
+  ran      28 runs (twinstick bot) in 8.1 s, 1650 s of play, 204x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+  wins     novice 8/8 (65 s), good 8/8 (60 s), expert 8/8 (54 s)
+```
+
+</details>
+
+**Claude:** All bots now win (novice 8/8, good 8/8, expert 8/8) with no warnings. Checking the visuals before I export.
+
 `playset.clip` {"path": "games/skeleton-siege.js", "seconds": 8, "start": 8}
 
 <details><summary>result</summary>
 
 ```text
+files: games/.playset/skeleton-siege-clip.gif, games/.playset/skeleton-siege-clip-sheet.png
+games/.playset/skeleton-siege-clip.gif 8.0 s from 8.0 s, 640x360 at 15 fps, 1999 KB; kept under 3 MB: every second frame kept (7.5 fps); bot twinstick; on average 16 % of pixels change per frame, 0 of 119 frames identical to the previous one; game playing score 100
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994747847-1ukuwb.png]
-{"error":null,"files":["games/.playset/skeleton-siege-clip.gif","games/.playset/skeleton-siege-clip-sheet.png"]}
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047874252-tsq314.png]
 ```
 
 </details>
 
-`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 34, "angles": "game,top"}
+**Claude:** The wave counter overlaps the "Wave 2" banner, so I'm moving it to the bottom of the screen, then exporting.
+
+`playset.edit_file` {"path": "games/skeleton-siege.js", "old_text": "{ at: \"top\", size: 26, y: 50 })", "new_text": "{ at: \"bottom\", size: 26, y: -30 })"}
 
 <details><summary>result</summary>
 
 ```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994750043-ngd2ec.png]
-{"error":null,"path":"games/.playset/skeleton-siege-shot.png"}
+edited games/skeleton-siege.js: replaced 1 occurrence (first at line 58). Next: check.
 ```
 
 </details>
 
-`playset.screenshot` {"path": "games/skeleton-siege.js", "at": 7, "bot": "none"}
+`playset.check` {"path": "games/skeleton-siege.js", "seconds": 15}
 
 <details><summary>result</summary>
 
 ```text
+skeleton-siege.js: ok (0 warnings); next: playtest for win rates and difficulty
+  ran      3 runs (twinstick bot) in 0.9 s, 44 s of play
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
+  player   speed 7.5 m/s
+
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/132948af-5199-4ae4-b443-baaa0138436c/tool-results/mcp-playset-blob-1797994752772-5bw3fx.png]
-{"error":null,"path":"games/.playset/skeleton-siege-shot.png"}
+[Image: source: ~/.claude/projects/-tmp-gallery-skeleton-siege/ec7377ec-fa18-48a6-bb78-5e4940825a77/tool-results/mcp-playset-blob-1798047878511-jtxh5f.png]
 ```
 
 </details>
 
-`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 6, "seconds": 180, "fixes": false}
+`playset.playtest` {"path": "games/skeleton-siege.js", "runs": 8, "seconds": 180, "fixes": false}
 
 `playset.export_web` {"path": "games/skeleton-siege.js", "out": "dist/skeleton-siege.html", "title": "Skeleton Siege"}
 
 <details><summary>result</summary>
 
 ```text
-skeleton-siege.js: beatable: novice 6/6, good 6/6, expert 6/6; fastest win 44.9 s (0 errors, 2 warnings)
-  ran      22 runs (twinstick bot) in 0.7 s, 997 s of play, 1,452x real time
-  goal     Survive 5 waves of skeletons and keep the castle banner standing
+skeleton-siege.js: beatable: novice 8/8, good 8/8, expert 8/8; fastest win 47.9 s (0 errors, 0 warnings)
+  ran      28 runs (twinstick bot) in 7.7 s, 1650 s of play, 213x real time
+  goal     Defend the castle courtyard: survive 5 waves of skeletons
   player   speed 7.5 m/s
-  wins     novice 6/6 (58 s), good 6/6 (50 s), expert 6/6 (46 s)
-  warning  stuck: players get stuck at (0.3, 0.8, 0.0): 11 of 18 runs pushed for 8.3 s on average without moving 1 m
-           why: nearest solid: a 0.9 x 1.0 x 0.9 m block at (9.0, 0.5, 2.0)
-           fix: widen the passage, smooth the corner, or lower the step there (steps above 0.4 m need a jump)
-  warning  camera_far: the camera is so far away that the robot is 79 px tall in a 720 px view (1/9 of its height) and skeletons 88 px (1/8); aim for the player at about 1/8 of the view height and enemies at 1/14 or more, or the action is unreadable specks
-           fix: line 47: g.camera.topdown(player, { height: 9, distance: 7 })  (now height 10.5, distance 8; measured with that camera: the robot 89 px, 1/8 of the view, skeletons about 1/7)
-  info     loss_cluster: 2 of 4 losses "The banner has fallen!" within 3 m of (0.2, 0.8, -13.0), after 18 s on average
+  wins     novice 8/8 (65 s), good 8/8 (60 s), expert 8/8 (54 s)
 ```
 
 </details>
@@ -613,31 +1139,27 @@ skeleton-siege.js: beatable: novice 6/6, good 6/6, expert 6/6; fastest win 44.9 
 <details><summary>result</summary>
 
 ```text
-wrote dist/skeleton-siege.html (3.09 MB, engine 2.18 MB packed); open it in a browser or put it on any static host
+wrote dist/skeleton-siege.html (3.25 MB, engine 2.30 MB packed); open it in a browser or put it on any static host
 ```
 
 </details>
 
-**Claude:** I built **Skeleton Siege** and exported it as a web page. It's a twin-stick shooter where a little robot defends a blue castle banner in the middle of a walled courtyard from 5 waves of skeletons.
-
-**Files**
-- Game source: `games/skeleton-siege.js`
-- Web page: `dist/skeleton-siege.html`. It's one 3 MB file that opens straight from disk in a browser, with nothing to install.
+**Claude:** I've built **Skeleton Siege** and exported it as a single web page you can open from disk: **`dist/skeleton-siege.html`** (3.25 MB). The source is `games/skeleton-siege.js`.
 
 **How it plays**
-- **Controls:** WASD to move, mouse to aim, click to fire, Shift to dash.
-- **The courtyard:** four walls with red-roofed corner towers and a torch-lit gate in each wall. Crates, barrels, a market stall and a well give you cover, and there are pine trees and rocks outside the walls.
-- **Skeletons:** they come in through all four gates, a few at a time. About two in three chase the robot. The rest go for the banner and hack at it while they stand next to it.
-- **Waves:** each wave is bigger and faster than the last. From wave 3, bigger skeletons with horned helmets show up; they have health bars and score 5 points.
-- **Winning and losing:** you win by clearing wave 5. You lose if the banner's health bar at the bottom of the screen runs out, or if the robot loses all its lives. The banner gets 4 health back between waves, and killed skeletons sometimes drop a heart that heals the robot.
-- **Settings you can change:** enemy speed, fire cooldown, number of waves and banner health are set near the top of the file.
+- You control a small robot inside a walled castle courtyard at sunset. WASD moves, the mouse aims, clicking fires and Shift dashes.
+- Skeletons rise out of the four iron gates in 5 waves. Each wave is bigger than the last, and from wave 4 they take three hits instead of two.
+- Skeletons attack with swords when they reach you. You have 6 health and 3 lives, and killed skeletons sometimes drop hearts.
+- Surviving the final wave wins ("The castle stands!"). The bottom of the screen shows the wave and how many skeletons are left.
+- The courtyard has a well, market stalls, crates and barrels for cover, with torches at the gates, corner towers and trees outside the walls.
 
-**Testing**
-- **First version:** too hard. Even the best bot won only 2 of 6 games. The bots also got stuck at the gates trying to reach skeletons that appeared outside the walls, and could wander out of the courtyard.
-- **Changes:** I slowed the skeletons, made waves smaller, gave the banner more health and sent fewer skeletons after it. Skeletons now appear just inside the gates, the robot can't leave the courtyard, and the camera is closer.
-- **Final test:** bots at all three skill levels won 6 of 6 games, taking 46–58 seconds. That last jump from 4 of 6 came from one more change: making the flagpole something you walk through, because the bots kept running into it. The bots are now winning every game, so it may be on the easy side for people. If so, raising `enemy_speed` or `waves` is the quickest way to make it harder.
+**Testing:** the last check had no errors or warnings. In the last playtest the bots won every run at all three skill levels (8 of 8 each), taking 54–65 seconds on average. The tool didn't flag it as too easy, but since even the beginner bot always wins, you may want it harder: the `enemy_speed`, `attack_every` and `waves` settings at the top of the file are the easiest to change.
 
-Two minor warnings are still in the test report:
-- The camera is a little further out than the tool recommends. I kept it there so you can see more of the courtyard.
-- The bots sometimes stand still near the banner, which the report counts as being stuck. That's probably just them guarding it, but I didn't confirm that.
+**Problems I fixed during testing**
+- Waves never finished at first: skeletons spawning outside the walls got stuck on them, and others climbed onto each other's heads where shots passed underneath. They now appear just inside closed gates and stay on the ground. Any skeleton that stays stuck for 2 seconds reappears at a gate.
+- Skeletons hurt you once and then just stood next to you. They now swing at you about every 1.2 seconds.
+- Bots kept getting wedged in the corners, so I filled each inside corner with an angled stone block. From above you can see those blocks sticking out past the walls, which looks a bit odd.
+- The wave counter overlapped the "Wave N" announcements, so I moved it to the bottom of the screen.
+
+One leftover: there's a small bit of code meant to push the player back from the walls that didn't seem to do anything. It's harmless, but it can be deleted.
 

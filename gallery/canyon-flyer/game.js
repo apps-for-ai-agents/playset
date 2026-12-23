@@ -1,97 +1,106 @@
-g.title("Red Canyon Run", { goal: "Pilot your plane through the rings down the canyon and reach the green finish ring" })
+g.title("Canyon Ringrunner", {
+  goal: "Fly through at least 3 of every 4 golden rings, dodge the rock spires, and cross the green finish ring",
+})
 g.world({
-  sky: "sunset", ground: "#b4502f", groundSize: 900, backdrop: false, decor: false,
-  fog: 0.35, fogColor: "#e0825a", sunColor: "#ffb070", bloom: 0.6, saturation: 1.15,
+  sky: "sunset",
+  ground: "#b5532e",
+  backdrop: "desert",
+  fog: 0.35,
+  fogColor: "#e07a4a",
+  sunColor: "#ffb070",
+  bloom: 0.6,
+  decor: false,
 })
 
-const RINGS = g.tune("rings", 14, { min: 8, max: 20 })
-const SPACING = 38
-const width = g.tune("canyon_width", 24, { min: 16, max: 40 })   // half-width of the canyon floor
+const ringCount = g.tune("rings", 12, { min: 6, max: 20 })
+const spacing = g.tune("spacing", 38, { min: 25, max: 60 })
+const sway = g.tune("sway", 22, { min: 4, max: 28 })
+const timeLimit = g.tune("time", 60, { min: 40, max: 120 })
 
-// Canyon centre line winds along +Z
-const cx = z => Math.sin(z * 0.011) * 30 + Math.sin(z * 0.027) * 10
-const ringAt = i => {
-  const z = 40 + i * SPACING
-  return [cx(z), 16 + Math.sin(i * 1.3) * 6, z]
+// winding canyon centreline
+const center = (z) => Math.sin(z * 0.012) * sway + Math.sin(z * 0.031) * sway * 0.35
+const path = (i) => {
+  const z = i * spacing
+  return [center(z), 16 + Math.sin(i * 0.8) * 4, z]
 }
 
-const plane = g.spawn("plane_vehicle", { at: [cx(-30), 18, -30], control: "flyer", tag: "player" })
+const plane = g.spawn("plane_vehicle", { at: [center(-50), 18, -50], control: "flyer", tag: "player" })
 
-// Canyon walls: chains of tall red mesas and spires on both sides
-const endZ = 40 + RINGS * SPACING + 60
-for (let z = -80; z < endZ; z += 14) {
+// golden rings
+for (let i = 0; i < ringCount; i++) {
+  g.spawn("torus", {
+    at: path(i), params: { size: [9, 0.6, 9], thickness: 0.35 },
+    rot: [90, 0, 0], color: "gold", emissive: 0.8, tag: ["ring", "trigger"],
+  })
+}
+const finishPos = path(ringCount)
+g.spawn("torus", {
+  at: finishPos, params: { size: [12, 0.8, 12], thickness: 0.5 },
+  rot: [90, 0, 0], color: "lime", emissive: 1, tag: "goal",
+})
+
+// canyon walls: rows of mesas and spires on both sides of the winding path
+const endZ = finishPos[2] + 80
+for (let z = -90; z < endZ; z += 16) {
+  const c = center(z)
   for (const side of [-1, 1]) {
-    const x = cx(z) + side * (width + g.rand(18, 24))
+    const off = 34 + g.rand(0, 8)
     g.spawn("mesa", {
-      body: "none",
-      at: [x, 0, z + g.rand(-3, 3)],
-      size: g.rand(44, 54),
-      color: g.pick(["#a8442a", "#b8532f", "#9c3b24", "#c0603a"]),
-      seed: Math.floor(g.rand(1, 999)),
+      at: [c + side * off, 0, z + g.rand(-4, 4)],
+      size: g.rand(34, 46),
+      seed: g.randInt(1, 999),
       rot: g.rand(0, 360),
     })
+    if (g.chance(0.5)) {
+      g.spawn("rock_tall", { at: [c + side * (off - 14), 0, z + g.rand(-6, 6)], size: g.rand(8, 16), color: "#a0482a" })
+    }
   }
 }
-// Outer ridges for depth
-for (let z = -80; z < endZ; z += 30) {
-  for (const side of [-1, 1]) {
-    g.spawn("mesa", { at: [cx(z) + side * (width + g.rand(45, 70)), 0, z], size: g.rand(50, 70), color: "#8f3a24", seed: Math.floor(g.rand(1, 999)), body: "none" })
-  }
+// sandstone spires rising from the canyon floor between rings: clip one and you lose a life
+const spireOffset = g.tune("spireOffset", 3, { min: 3, max: 14 })
+for (let i = 1; i < ringCount; i++) {
+  const a = path(i - 1), b = path(i)
+  const mid = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]
+  const side = i % 2 ? 1 : -1
+  g.spawn("rock_tall", {
+    at: [mid[0] + side * spireOffset, 0, mid[2]], size: [5, 26, 5],
+    color: "#8e3b22", tag: "hazard", body: "static",
+  })
 }
-// Floor dressing
-g.scatter({ cactus: 2, rock: 3, dead_tree: 1, rock_flat: 2, rock_tall: 1 }, { count: 160, area: [-90, -60, 90, endZ], seed: 7 })
+g.lives = 3
 
-// Rings
-for (let i = 0; i < RINGS; i++) {
-  g.spawn("torus", { at: ringAt(i), params: { size: [8, 0.6, 8], thickness: 0.3 }, rot: [90, 0, 0], color: "gold", glow: 0.8, tag: ["ring", "trigger"] })
-}
-g.spawn("torus", { at: ringAt(RINGS), params: { size: [11, 0.8, 11], thickness: 0.45 }, rot: [90, 0, 0], color: "lime", glow: 1, tag: "goal" })
+// an arch at the start to fly under, and one before the finish
+g.spawn("arch_rock", { at: [center(-15), 0, -15], size: 40, color: "#b8562f" })
+
+// canyon floor dressing
+g.scatter({ cactus: 2, rock: 3, dead_tree: 1, rock_flat: 2 }, {
+  count: 160, area: [-60, -90, 60, endZ], seed: 7,
+  avoid: ["player", "ring", "goal"],
+})
 
 const passed = new Set()
 g.onTouch("player", "ring", (p, ring) => {
   if (passed.has(ring.id)) return
   passed.add(ring.id)
   g.score += 1
-  ring.tween({ scale: 1.6, color: "white" }, { time: 0.35, then: () => ring.destroy() })
+  ring.color = "orange"
+  ring.emissive = 0.2
   g.sfx("gem", { pitch: 1 + passed.size * 0.06 })
+  g.sfx("whoosh", { volume: 0.5 })
   g.fx("sparkle", ring.pos)
-  fuel = Math.min(FUEL_MAX, fuel + RING_FUEL)
-  g.popup(ring.pos, "+fuel", "gold")
+  g.popup(ring.pos, "+1", "gold")
 })
-
-const FUEL_MAX = g.tune("fuel", 16, { min: 10, max: 30 })
-const RING_FUEL = g.tune("ring_fuel", 3.5, { min: 2, max: 8 })
-let fuel = FUEL_MAX
-// Canyon walls: drifting too far from the centre line scrapes the rock
-let scrapeCool = 0
-const LIMIT = width - 3
-g.onUpdate((dt) => {
-  scrapeCool -= dt
-  if (g.state !== "playing") return
-  const p = plane
-  const off = p.x - cx(p.z)
-  if (Math.abs(off) > LIMIT) {
-    p.x = cx(p.z) + Math.sign(off) * LIMIT
-    if (scrapeCool <= 0) {
-      scrapeCool = 0.6
-      fuel -= 2
-      g.shake(0.4)
-      g.sfx("hit")
-      g.fx("debris", p.pos)
-      g.popup(p.pos, "-fuel", "red")
-    }
-  }
-  if (p.y > 30) p.y = 30
+// crossing the finish line counts if you are anywhere near the green ring; flying wide past it ends the run
+g.onUpdate(() => {
+  if (g.state !== "playing" || plane.z < finishPos[2]) return
+  const off = Math.hypot(plane.x - finishPos[0], plane.y - finishPos[1])
+  const need = Math.ceil(ringCount * 0.75)
+  if (off < 18 && g.score < need) g.lose("Only " + g.score + " rings, you needed " + need)
+  else if (off < 18) g.win("Canyon cleared! " + g.score + " / " + ringCount + " rings")
+  else g.lose("You missed the finish ring")
 })
+g.onWin(() => g.fx("confetti", plane.pos))
 g.hud({ scoreLabel: "Rings" })
-g.onUpdate((dt) => {
-  if (g.state !== "playing") return
-  fuel -= dt
-  g.ui.text("FUEL", { at: "bottom", y: -40, size: 20 })
-  g.ui.bar(Math.max(0, fuel) / FUEL_MAX, { at: "bottom", color: fuel < 8 ? "red" : "orange" })
-  if (fuel <= 0) g.lose("Out of fuel")
-})
-g.onStart(() => g.banner("Follow the canyon!", 2))
-g.onWin(() => g.banner(passed.size + " / " + RINGS + " rings"))
+g.countdown(timeLimit, () => g.lose("Out of time"))
 g.music("epic")
-g.metric("rings", () => passed.size)
+g.bot({ order: ["ring", "goal"] })
