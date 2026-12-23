@@ -355,6 +355,14 @@ brings the turning back. Measured on the lantern-village gallery game (`headless
 inside and the closest is 1.70 m. `crates/playset-script/tests/camera.rs` walks a topdown hero
 around a stall, barn, house, lamps and a pine and asserts the same plus a yaw drift under 5 degrees.
 
+**The topdown rig never shortens.** A camera 10 to 15 m up that is pulled into the head shows only
+the back of the hero's head, so `RigKind::TopDown` keeps the full arm and lets the scenery in the
+way fade. It still lifts, but by at most 20 degrees and only when that clears the arm (low walls).
+An eye inside a solid first tries higher pitches at full length, then comes in to no less than 0.6
+of the arm. Follow, chase and the other rigs are unchanged. On the lantern-village bot runs the
+shortest eye distance went from 0.12 of the full arm to 0.95, and frames under 0.6 from 1.11 % to 0;
+on skeleton-siege from 0.057 to 0.96 and from 0.03 % to 0.
+
 **Melee.** `weapon` on a spawn gives an entity a `Weapon` (core `melee.rs`); a `topdown` player
 swings on Space or click (topdown has no jump, so Space was free; E stays the script action key),
 and any armed entity swings from `e.swing()`. A swing lasts 0.3 s and sets `e.action` 0 to 1,

@@ -197,6 +197,8 @@ const TOPDOWN_FOV: f32 = 30.0;
 const TOPDOWN_DOLLY: f32 = 1.546;
 const MIN_ARM: f32 = 1.7;
 const MAX_PITCH: f32 = 80.0;
+const TOPDOWN_LIFT: f32 = 20.0;
+const TOPDOWN_MIN_ARM: f32 = 0.6;
 const EYE_R: f32 = 0.3;
 
 impl Core {
@@ -258,12 +260,28 @@ impl Core {
         see_through_prefabs().contains(name) && !name.contains("rock") && !name.contains("stone")
     }
 
-    fn clear_eye(&self, head: Vec3, dir: Vec3, arm: f32, floor: f32, top: f32, excl: Option<BodyId>, fade: &mut Vec<EntityId>) -> Vec3 {
+    fn clear_eye(&self, head: Vec3, dir: Vec3, arm: f32, floor: f32, top: f32, lift_first: bool, excl: Option<BodyId>, fade: &mut Vec<EntityId>) -> Vec3 {
         let eye = head + dir * arm;
         let (hard, soft) = self.eye_blockers(eye, excl);
         if !hard {
             fade.extend(soft);
             return eye;
+        }
+        let yaw_d = Vec3::new(dir.x, 0.0, dir.z).normalize_or(Vec3::NEG_Z);
+        let p0 = dir.y.clamp(-1.0, 1.0).asin();
+        let pitched = |k: i32| {
+            let p = (p0 + (k as f32 * 10.0).to_radians()).min(top);
+            yaw_d * p.cos() + Vec3::Y * p.sin()
+        };
+        if lift_first {
+            for k in 1..=8 {
+                let q = head + pitched(k) * arm;
+                let (h, s) = self.eye_blockers(q, excl);
+                if !h {
+                    fade.extend(s);
+                    return q;
+                }
+            }
         }
         let mut a = arm - 0.25;
         while a >= floor {
@@ -275,11 +293,8 @@ impl Core {
             }
             a -= 0.25;
         }
-        let yaw_d = Vec3::new(dir.x, 0.0, dir.z).normalize_or(Vec3::NEG_Z);
-        let p0 = dir.y.clamp(-1.0, 1.0).asin();
         for k in 1..=8 {
-            let p = (p0 + (k as f32 * 10.0).to_radians()).min(top);
-            let d = yaw_d * p.cos() + Vec3::Y * p.sin();
+            let d = pitched(k);
             for a in [arm, floor] {
                 let q = head + d * a;
                 let (h, s) = self.eye_blockers(q, excl);
@@ -632,13 +647,15 @@ impl Core {
                     let yaw_d = Vec3::new(dir0.x, 0.0, dir0.z).try_normalize().unwrap_or(-Vec3::new(rig.yaw.sin(), 0.0, rig.yaw.cos()));
                     let pitch0 = dir0.y.clamp(-1.0, 1.0).asin();
                     let top = MAX_PITCH.to_radians().max(pitch0);
+                    let high = rig.kind == RigKind::TopDown;
+                    let reach = if high { (pitch0 + TOPDOWN_LIFT.to_radians()).min(top) } else { top };
                     let arm_dir = |p: f32| yaw_d * p.cos() + Vec3::Y * p.sin();
                     let free0 = self.arm_free(head, dir0, len, excl);
                     let mut want = 0.0f32;
                     if free0 < len * 0.8 {
                         let mut best = free0;
                         for k in 1..=8 {
-                            let lift = (k as f32 * 10.0).to_radians().min(top - pitch0);
+                            let lift = (k as f32 * 10.0).to_radians().min(reach - pitch0);
                             if lift <= want {
                                 break;
                             }
@@ -651,19 +668,28 @@ impl Core {
                                 break;
                             }
                         }
+                        if high && best < len * 0.8 {
+                            want = 0.0;
+                        }
                     }
                     rig.lift = if snap { want } else { rig.lift + (want - rig.lift) * damp(if want > rig.lift { 9.0 } else { 2.0 }, dt) };
                     let mut dir = if rig.lift > 1e-3 { arm_dir((pitch0 + rig.lift).min(top)) } else { dir0 };
                     let mut free = self.arm_free(head, dir, len, excl);
-                    if free < len * 0.8 && want > rig.lift + 1e-3 {
+                    if !high && free < len * 0.8 && want > rig.lift + 1e-3 {
                         rig.lift = want;
                         dir = arm_dir((pitch0 + want).min(top));
                         free = self.arm_free(head, dir, len, excl);
                     }
-                    rig.arm = if snap || free < rig.arm { free } else { (rig.arm + (free - rig.arm) * damp(2.2, dt)).min(len) };
-                    let floor = MIN_ARM.min(len);
+                    rig.arm = if high {
+                        len
+                    } else if snap || free < rig.arm {
+                        free
+                    } else {
+                        (rig.arm + (free - rig.arm) * damp(2.2, dt)).min(len)
+                    };
+                    let floor = if high { len * TOPDOWN_MIN_ARM } else { MIN_ARM.min(len) };
                     let arm = rig.arm.clamp(floor, len);
-                    let eye = self.clear_eye(head, dir, arm, floor, top, excl, &mut inside);
+                    let eye = self.clear_eye(head, dir, arm, floor, top, high, excl, &mut inside);
                     rig.out_eye = eye;
                     let squeeze = (1.0 - eye.distance(head) / len).clamp(0.0, 1.0);
                     if squeeze > 0.0 {
