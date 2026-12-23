@@ -201,7 +201,7 @@ fn check(name: &str) -> playset_playtest::report::Report {
 
 #[test]
 fn click_game_with_no_player_body_passes_check() {
-    let path = format!("{}/../../gallery/bunny-garden/game.js", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/tests/games/bunny_patch.js", env!("CARGO_MANIFEST_DIR"));
     let loader = GameLoader::from_path(&path).unwrap();
     let r = playset_playtest::check::check(&loader, 6.0).report;
     println!("{}", r.to_text());
@@ -349,4 +349,14 @@ fn a_bot_dodging_in_the_middle_of_an_arena_is_not_stuck() {
     let cfg = Config { runs_per_skill: 4, max_time: 90.0, threads: 8, fixes: false, ..Config::default() };
     let r = playtest(&loader, &cfg);
     assert!(!has(&r, "stuck"), "{}", r.to_text());
+}
+
+#[test]
+fn a_click_game_too_hard_for_novices_gets_a_click_game_fix() {
+    let path = format!("{}/tests/games/bunny_patch.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let cfg = Config { runs_per_skill: 4, max_time: 90.0, threads: 8, fixes: false, ..Config::default() };
+    let r = playtest(&loader, &cfg);
+    let f = r.findings.iter().find(|f| f.code == "too_hard").unwrap_or_else(|| panic!("{}", r.to_text()));
+    assert!(f.fix.contains("stay up longer") && !f.fix.contains("platforms"), "{}", f.fix);
 }

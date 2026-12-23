@@ -592,6 +592,8 @@ pub fn analyse(inp: &Input) -> (Vec<Finding>, Vec<SkillStat>, bool) {
             } else if nrate < 0.2 {
                 let fix = if world.race_laps.is_some() {
                     "slower rivals for everyone: g.race({ skill: [0.68, 0.82] }) (default 0.76-0.9 of top speed), or let a podium place win: g.race({ win: 3 })".to_string()
+                } else if world.genre == Genre::Pointer {
+                    "aim for novice 40-80 %: targets that stay up longer, fewer at once, bigger click areas or more time; see the sweep lines if the game declares g.tune values".to_string()
                 } else {
                     "aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values".to_string()
                 };

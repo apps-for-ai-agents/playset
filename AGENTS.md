@@ -420,7 +420,7 @@ where players die and what feels off. Help it:
 - Declare the numbers worth tuning: `const jump = g.tune("jump", 2.4, { min: 1.5, max: 4 })`.
   The playtester sweeps them and reports which values make the game best.
 - Record what matters: `g.metric("height", hero.y)`, `g.metric("enemies", g.count("enemy"))`.
-- The novice bot waits 2.5 s before its first input, as a first-time player reading the controls
+- The novice bot waits 1.5 to 3.5 s before its first input, as a first-time player reading the controls
   does. If standing still loses (a wall straight ahead, fuel or a timer running out), `check`
   reports `lose_at_start`: start the player facing open space and give the first seconds a grace.
 - If winning needs more than walking to the goal, give the bot a hint or a policy:
