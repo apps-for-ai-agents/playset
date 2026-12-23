@@ -314,7 +314,9 @@ impl Kart {
             let along = ph.dot(tg);
             if sin_in < t.wall_glance && along > 0.0 {
                 let keep = 1.0 - (1.0 - t.wall_speed_keep) * sin_in * sin_in;
-                v = tg * along * keep + n * (-vin * t.wall_bounce * 0.3).min(1.5);
+                let steeper = ((sin_in - 0.5) / 0.1).clamp(0.0, 1.0);
+                let carried = lerp(sp, along, steeper * steeper * (3.0 - 2.0 * steeper));
+                v = tg * carried * keep + n * (-vin * t.wall_bounce * 0.3).min(1.5);
             } else {
                 v = ph - n * vin * (1.0 + t.wall_bounce);
                 v = v * (1.0 - (1.0 - t.wall_speed_keep) * sin_in);
