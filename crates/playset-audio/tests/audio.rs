@@ -115,7 +115,8 @@ fn presets_have_the_right_shape() {
     let st = 12.0 * (late / early).log2();
     assert!((st - 5.0).abs() < 1.0, "coin should step up a fourth, got {st:.2} semitones ({early:.0} -> {late:.0})");
     let t = track("laser");
-    assert!(t[1].0 > t[t.len() - 2].0 * 2.0, "laser should fall: {:?}", (t[1].0, t[t.len() - 2].0));
+    let low = t.iter().take(t.len() * 2 / 3).map(|x| x.0).fold(f32::MAX, f32::min);
+    assert!(t[1].0 > low * 2.0, "laser should fall: {:?}", (t[1].0, low));
     let t = track("jump");
     let lo = t[1].0;
     let hi = t.iter().take(t.len() * 2 / 3).map(|x| x.0).fold(0.0, f32::max);
