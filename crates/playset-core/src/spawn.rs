@@ -21,6 +21,7 @@ pub enum LocalShape {
     Cylinder { half_height: f32, radius: f32, center: Vec3 },
     Cone { half_height: f32, radius: f32, center: Vec3 },
     Hull,
+    Prism { points: Vec<Vec3> },
     Mesh,
 }
 
@@ -107,6 +108,7 @@ fn hint_to_shape(h: &ColliderHint) -> LocalShape {
         ColliderHint::Cylinder { half_height, radius, center } => LocalShape::Cylinder { half_height: *half_height, radius: *radius, center: *center },
         ColliderHint::Convex => LocalShape::Hull,
         ColliderHint::TriMesh => LocalShape::Mesh,
+        ColliderHint::Hull { points } => LocalShape::Prism { points: points.clone() },
     }
 }
 
@@ -642,6 +644,7 @@ impl Core {
                 pts.dedup_by(|a, b| a.distance_squared(*b) < 1e-8);
                 (Shape::Convex { points: pts }, Vec3::ZERO)
             }
+            LocalShape::Prism { points } => (Shape::Convex { points: points.iter().map(|p| *p * s).collect() }, Vec3::ZERO),
             LocalShape::Mesh => {
                 if is_static && !entry.tris.is_empty() {
                     (Shape::TriMesh { vertices: entry.points.iter().map(|p| *p * s).collect(), indices: entry.tris.clone() }, Vec3::ZERO)

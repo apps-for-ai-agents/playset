@@ -705,7 +705,10 @@ top (y = 0) and hangs below it: a grass disc with a noisy rim and a grass lip, t
 bands that narrow to an off-centre point, with rock lumps, sometimes a second spike, hanging roots
 and loose floating pebbles. `radius` (default 3) sets the width and `depth` (default radius × 1.0
 to 1.6 by seed) the height of the underside. With `decor` on (default) a radius of 1.8 or more
-usually grows a tree or pine on top, plus rocks, bushes and grass tufts. Collider hint is convex.
+usually grows a tree or pine on top, plus rocks, bushes and grass tufts. The collider is
+`ColliderHint::Hull` over the 20 rim points of the grass top, 0.07 m above the rim and 0.6 of the
+depth thick. The cylinder it replaces was 95 % of the narrower axis and left up to 1.8 m of
+visible grass without support; `tests/island.rs` in the playtest crate holds it to 0.15 m.
 
 Mechanism parts work on any rig and follow `action` (0..1): `lid` opens (chest), `door` swings
 (door; -1..1 picks the direction), `cap` presses (button), `top` extends (spring), `recoil` kicks
@@ -1445,6 +1448,15 @@ less than 0.8 s ahead, or shorten the gap.
 - Twin-stick: moves by weighted repulsion from enemies and walls (kiting) and attraction to
   pickups when nothing is close, aims at the nearest enemy with lead, fires when the aim error is
   small.
+- Top-down grid: the body is the controller capsule (the smaller half extent, times 1.2), not the
+  visual box, which a held sword made 1.7 m wide. Flat statics block the cells whose centre is
+  inside their inflated box; other statics (pillars, braziers, doors) are tested against their real
+  collider at body height, not against slabs under their tops. A blocker that is destroyed or
+  moved in the current frame stops blocking, targets the player cannot walk up to are not chosen,
+  a path to a solid ends at the nearest cell on the player's side, and with the goal cut off the
+  bot goes to the interactable nearest to it (the locked door), after three presses leaning into
+  it for a moment. Picking something up makes it try every interactable again. dungeon-key:
+  0/0/0 to 8/8/8 (seeds 1-8), runs stuck on walls 24 of 28 to 0. Twin-stick keeps the old grid.
 - Top-down interact: grid A* over the obstacle footprint to each interactable (tags `interact`,
   `npc`, `switch`, `lever`, `chest`, `door`, `key`), presses action in range, then goes to the goal.
   With a `weapon` (the observation carries the player's weapon: kind, reach, arc, cooldown and
@@ -1497,6 +1509,16 @@ less than 0.8 s ahead, or shorten the gap.
   In flyer games `camera_sky` counts only stretches of 3 s or more, and not the explorer's: a
   chase camera behind a plane climbing over a ridge shows only sky for a moment, which is ordinary
   flight (flyer_rings flagged 21 of 28 runs before).
+  Goal flights (no rings): in a world with neither a ground nor a terrain there is no floor, so
+  the bot does not take the lowest static top for one (the space station in space-run made it
+  climb 14 m over the field). Anything that floats (more than a wing span above the ground or
+  terrain, or with neither under it) is a box, not a heightmap column; terrain is sampled 128 by
+  128 into the heightmap. Sensor hazards and kinematic bodies are boxes read from the current
+  frame, stretched 0.5 s along their velocity. With a tagged goal, a plain pickup (not thin, not
+  a touch tag) is taken only when it is within 41 degrees of the way to the goal and nearer than
+  the goal; if the bot reaches the goal and has not won, it goes back for all of them. Flyers
+  never stand, so `falls_here` is not reported for them. space-run: 0/0/0 to 8/8/8 (novice, good,
+  expert of 8, seeds 1-8); `flyer_goal.js` 0/0/0 to 7/8/8.
 - Explorer: random held directions and buttons biased toward the least visited cells; finds
   crashes, NaNs, stuck spots and falls out of the world. When the camera follows the player it
   also plays like a first-timer: a quarter of its choices walk back toward the camera (S for

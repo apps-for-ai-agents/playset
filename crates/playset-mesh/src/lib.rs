@@ -24,6 +24,7 @@ pub enum ColliderHint {
     Cylinder { half_height: f32, radius: f32, center: Vec3 },
     Convex,
     TriMesh,
+    Hull { points: Vec<Vec3> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

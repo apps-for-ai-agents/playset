@@ -330,6 +330,7 @@ impl Model {
             ColliderHint::Sphere { radius, center } => ColliderHint::Sphere { radius: radius * s_max, center: center * size },
             ColliderHint::Capsule { half_height, radius, center } => ColliderHint::Capsule { half_height: half_height * size.y, radius: radius * s_xz, center: center * size },
             ColliderHint::Cylinder { half_height, radius, center } => ColliderHint::Cylinder { half_height: half_height * size.y, radius: radius * s_xz, center: center * size },
+            ColliderHint::Hull { points } => ColliderHint::Hull { points: points.into_iter().map(|p| p * size).collect() },
             o => o,
         };
         let mut anim = self.anim;
