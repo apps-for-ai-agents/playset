@@ -75,7 +75,7 @@ The others also had Claude Code's file tools.
 
 ## Numbers
 
-Measured on 22 December 2026.
+Measured on 22 and 23 December 2026.
 
 | | Playset 0.1 | Unity 6.7 LTS |
 |---|---|---|
