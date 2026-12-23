@@ -516,8 +516,10 @@ mini-turbo levels 1, 2 and 3: boosts of 0.45, 0.85 and 1.3 s at 1.32 x top speed
 Off-road surface: top x0.5 plus drag. Boost pad: a 0.9 s boost. Walls: after the step, the
 contact with a mostly horizontal normal decides. Light touches (into-wall speed under 0.8 m/s,
 heading less than about 24 degrees into the wall, not pinned) are left to the solver. A hit
-below `wall_glance` (0.85, sin of the angle, about 58 degrees) keeps the along-wall speed times
-`1 - 0.3 sin^2` and adds a small push off the wall; a steeper hit reflects with 0.35 of the
+below `wall_glance` (0.85, sin of the angle, about 58 degrees) is a glance: the velocity is put
+along the wall, plus a small push off it. Below sin 0.5 (30 degrees) its size is the whole speed
+times `1 - 0.3 sin^2`, above sin 0.6 only the along-wall part times the same factor, with a smooth
+blend between; a steeper hit reflects with 0.35 of the
 into-wall speed and loses up to 30%. The heading then turns toward the wall tangent (75% of the
 way for glances, which also redirects the velocity along the new heading; 30% for steep hits),
 and a kart under 3 m/s with throttle and the nose into the wall counts as pinned and gets the same
@@ -529,12 +531,19 @@ Measured with the defaults (`top_speed` 22, `accel` 18, `turn` 2.6): 95% of top 
 full steer at top speed 12.0 m radius with 10.6 degrees of slip; drift radius 8.3 m into the turn,
 11.7 neutral, 16.4 counter-steered; levels after 0.38, 0.77 and 1.30 s of full drift; level-3
 boost peaks at 29.3 m/s; braking 22 to 0 takes 7.9 m; off-road top 11 m/s. Walls at top speed: a
-20-degree graze leaves 18.7 m/s and full speed 0.5 s later, 45 degrees leaves 13 m/s, head-on
+20-degree graze leaves 21.2 m/s and full speed 0.5 s later, 45 degrees leaves 13 m/s, head-on
 bounces back at 5.4 m/s. `tests/vehicles.rs` `kart_glances_off_barriers` drives a kart at top
-speed into a wall, W held: at 20 degrees it keeps at least 91% of its speed and drives along the
-wall at once, at 40 degrees 67% and at once, at 70 degrees it bounces back (31% at the lowest)
+speed into a wall, W held: at 20 degrees it keeps at least 97% of its speed and drives along the
+wall at once, at 30 degrees 93% and at once, at 40 degrees 67% and at once, at 70 degrees it bounces back (31% at the lowest)
 and drives along the wall 0.5 s later; no angle stalls. Rivals use the same controller. On a bumpy heightfield for 900 steps the kart never goes below the ground
 and its up vector stays above 0.6.
+
+Glances decide close races, because a wobbly novice grazes walls several times a lap. Playtest
+racing line, seeds 1-32, novice wins before and after shallow glances kept the whole speed: kart
+starter 5 and 6, island-kart 17 and 18, starter without boost pads 19 and 23; good and expert win
+all of seeds 1-8. Riding the barrier does not pay: an expert holding the outside wall for 93-96%
+of the lap takes 44.7 s on the starter (racing line 39.3 s), 42.2 s on island-kart (37.1 s) and
+29.4 s on `examples/kart` (26.2 s).
 
 #### Marble
 

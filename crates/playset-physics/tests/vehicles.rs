@@ -293,11 +293,11 @@ fn hit_wall_at(deg: f32) -> WallRun {
 
 #[test]
 fn kart_glances_off_barriers() {
-    for deg in [20.0f32, 40.0, 70.0] {
+    for (deg, least) in [(20.0f32, 0.95), (30.0, 0.9), (40.0, 0.6), (70.0, 0.0)] {
         let r = hit_wall_at(deg);
         println!("{deg} degrees: lowest speed {:.0}% of the speed before, driving along after {:?} s, bounced {}, stalled {:.2} s", r.keep * 100.0, r.along_after, r.bounced, r.stalled);
         if deg < 60.0 {
-            assert!(r.keep >= 0.6, "{deg} degrees: kept only {:.0}% of the speed", r.keep * 100.0);
+            assert!(r.keep >= least, "{deg} degrees: kept only {:.0}% of the speed", r.keep * 100.0);
             assert!(r.along_after.is_some_and(|t| t <= 1.0), "{deg} degrees: not driving along the wall within 1 s ({:?})", r.along_after);
         } else {
             assert!(r.bounced, "{deg} degrees: did not bounce back");
