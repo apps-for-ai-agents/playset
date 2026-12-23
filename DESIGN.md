@@ -1445,8 +1445,11 @@ Novice means a first-time human, so on top of that:
   enters turns too fast.
 - Learning: after a fall a platformer novice jumps 0.3 m earlier, up to 0.9 m; jumps also lead by
   the motor lag (fully for good and expert, half for novice).
-- A first look: outside races the novice touches nothing for the first 2.5 s of unfrozen time
-  (`NOVICE_FIRST_LOOK_S`), the time a person spends reading the controls hint. A game that drains
+- A first look: outside races the novice touches nothing for the first 1.5 to 3.5 s of unfrozen
+  time (`novice_first_look`, 2.5 s on average, drawn from the run's seed), the time a person spends
+  reading the controls hint. A fixed wait shifted all eight novice runs into the same phase of a
+  moving platform: Fox Sky Hop's novice fell from 6/8 to 2/8 with 2.5 s for everyone and is 5/8
+  with the spread. A game that drains
   fuel or health from the first frame used to pass with every novice winning; now it shows in the
   win rates (`the_novice_waits_before_its_first_input`). Pointer, idle and explorer bots and races,
   whose countdown already gives that time, are unchanged.

@@ -302,3 +302,14 @@ fn stuck_needs_a_steady_push_not_a_dodge_on_the_spot() {
     let short: Vec<StuckSample> = wall.iter().take(8).copied().collect();
     assert!(!stuck_window(&short, at));
 }
+
+#[test]
+fn novices_read_the_controls_for_different_times() {
+    use crate::run::{novice_first_look, NOVICE_FIRST_LOOK_S, NOVICE_FIRST_LOOK_SPREAD_S};
+    let looks: Vec<f32> = (1..=8).map(novice_first_look).collect();
+    assert!(looks.iter().all(|l| (l - NOVICE_FIRST_LOOK_S).abs() <= NOVICE_FIRST_LOOK_SPREAD_S), "{looks:?}");
+    let lo = looks.iter().cloned().fold(f32::MAX, f32::min);
+    let hi = looks.iter().cloned().fold(f32::MIN, f32::max);
+    assert!(hi - lo > NOVICE_FIRST_LOOK_SPREAD_S, "eight novices all wait about the same: {looks:?}");
+    assert_eq!(novice_first_look(3), novice_first_look(3));
+}
