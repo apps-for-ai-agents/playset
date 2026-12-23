@@ -1,149 +1,124 @@
-// Skeleton Siege: a little robot holds the castle courtyard against waves of skeletons.
-g.title("Skeleton Siege", { goal: "Survive all 5 waves of skeletons storming the courtyard" })
-g.world({ sky: "sunset", ground: "#7a7466", fog: 0.25, decor: false, bloom: 0.4 })
+// Skeleton Siege: a little robot defends the castle banner from waves of skeletons.
+g.title("Skeleton Siege", { goal: "Survive 5 waves of skeletons and keep the castle banner standing" })
+g.world({ sky: "sunset", ground: "grass", fog: 0.25, decor: false, bloom: 0.6 })
 
-const WAVES = g.tune("waves", 5, { min: 3, max: 8 })
-const BASE = g.tune("wave_size", 6, { min: 3, max: 10 })
-const SKEL_SPEED = g.tune("skeleton_speed", 3.2, { min: 1.5, max: 4.5 })
+const enemySpeed = g.tune("enemy_speed", 2.0, { min: 1, max: 6 })
+const fireRate = g.tune("fire_cooldown", 0.16, { min: 0.08, max: 0.4 })
+const waves = g.tune("waves", 5, { min: 2, max: 8 })
+const bannerMax = g.tune("banner_health", 15, { min: 3, max: 30 })
+
 const H = 15 // courtyard half size
+const GATE = 2.2 // half width of each gate
 
-// ---- Castle courtyard ----
-g.spawn("block", { at: [0, -0.05, 0], size: [2 * H, 0.1, 2 * H], color: "slate" })
+// --- Courtyard -------------------------------------------------------------
+g.spawn("block", { at: [0, -0.05, 0], size: [2 * H, 0.1, 2 * H], color: "slate", body: "none" })
+const segLen = H - GATE
 for (const s of [-1, 1]) {
-  for (const x of [-12, -6, 6, 12]) {
-    g.spawn("castle_wall", { at: [x, 0, s * H], size: [6, 4.1, 1.7] })
-    g.spawn("castle_wall", { at: [s * H, 0, x], size: [6, 4.1, 1.7], rot: 90 })
+  // north/south walls (along x)
+  for (const side of [-1, 1]) {
+    g.spawn("castle_wall", { at: [side * (GATE + segLen / 2), 0, s * H], size: [segLen, 4, 1.7] })
+    g.spawn("castle_wall", { at: [s * H, 0, side * (GATE + segLen / 2)], size: [segLen, 4, 1.7], rot: 90 })
   }
 }
-for (const [x, z] of [[-H - 1.5, -H - 1.5], [H + 1.5, -H - 1.5], [-H - 1.5, H + 1.5], [H + 1.5, H + 1.5]]) g.spawn("castle_tower", { at: [x, 0, z] })
-// invisible buffer along the south wall so the camera behind the robot never ends up inside it
-for (const s of [-1, 1]) g.spawn("block", { at: [s * 9, 0, -H + 1.6], size: [12, 2, 1.6], visible: false })
-// the gates are barred from outside: invisible stops keep the robot in the courtyard
-g.spawn("block", { at: [0, 0, H], size: [6, 3, 1.7], visible: false })
-g.spawn("block", { at: [0, 0, -H + 0.4], size: [6, 3, 2.4], visible: false })
-g.spawn("block", { at: [H, 0, 0], size: [1.7, 3, 6], visible: false })
-g.spawn("block", { at: [-H, 0, 0], size: [1.7, 3, 6], visible: false })
-// gate pillars with torches
-const GATES = [[0, H - 1.8], [0, -H + 3.2], [H - 1.8, 0], [-H + 1.8, 0]]
-for (const [gx, gz] of GATES) {
-  const along = gx === 0 ? [1, 0] : [0, 1]
-  for (const s of [-1, 1]) {
-    const px = Math.sign(gx) * (H + 1.2) + along[0] * s * 3.4
-    const pz = Math.sign(gz) * (H + 1.2) + along[1] * s * 3.4
-    g.spawn("torch", { at: [px, 0, pz], light: { color: "orange", range: 7 } })
-  }
+for (const [x, z] of [[-H, -H], [H, -H], [-H, H], [H, H]]) {
+  g.spawn("castle_tower", { at: [x, 0, z], size: [4.2, 10.6, 4.1], params: { roof_color: "crimson" } })
 }
-// courtyard dressing: well in the middle-ish, crates and barrels as cover
-g.spawn("well", { at: [-5, 0, -5] })
-g.spawn("market_stall", { at: [7, 0, -8], rot: 20 })
-for (const [x, z] of [[5, 5], [5.9, 5.4], [-8, 6], [9, 9], [-10, -10]]) g.spawn("crate", { at: [x, 0, z] })
-for (const [x, z] of [[-7, 7.2], [10, -3], [-11, 2]]) g.spawn("barrel", { at: [x, 0, z] })
-g.spawn("cannon", { at: [-11, 0, 11], rot: 135 })
-g.spawn("cannon", { at: [11, 0, 11], rot: -135 })
-g.scatter(["pine", "dead_tree", "rock"], { count: 70, radius: 60, inner: 22, seed: 3 })
+// gate torches
+const gates = [[0, -H + 0.8], [0, H - 0.8], [-H + 0.8, 0], [H - 0.8, 0]]
+for (const [x, z] of [[GATE + 0.6, H - 1.2], [-GATE - 0.6, H - 1.2], [GATE + 0.6, -H + 1.2], [-GATE - 0.6, -H + 1.2],
+                      [H - 1.2, GATE + 0.6], [H - 1.2, -GATE - 0.6], [-H + 1.2, GATE + 0.6], [-H + 1.2, -GATE - 0.6]]) {
+  g.spawn("torch", { at: [x, 0, z], light: { color: "orange", range: 7 } })
+}
+// cover inside the yard
+for (const [x, z] of [[-7, 6], [7, -6], [6, 7], [-6, -7]]) g.spawn("crate", { at: [x, 0, z] })
+for (const [x, z] of [[-9, -2], [9, 2], [2, 9], [-2, -9]]) g.spawn("barrel", { at: [x, 0, z] })
+g.spawn("market_stall", { at: [-10, 0, 10], rot: 45 })
+g.spawn("well", { at: [10, 0, -10] })
+// outside dressing
+g.scatter({ pine: 3, dead_tree: 1, rock: 2 }, { count: 70, radius: 60, inner: 24, seed: 3 })
 
-// ---- The robot ----
-const hero = g.spawn("robot", { at: [0, 0, 0], control: "twinstick", tag: "player" })
-g.health = 6
-g.camera.topdown(hero, { distance: 16 })
-const MAX_HP = 6
-const FIRE_RATE = g.tune("fire_rate", 0.18, { min: 0.08, max: 0.4 })
+// --- The banner to defend --------------------------------------------------
+const banner = g.spawn("flag", { at: [0, 0, 0], size: 3.4, params: { color: "blue" }, body: "none" })
+g.light([0, 3, 0], { color: "sky", intensity: 2, range: 6 })
+let bannerHP = bannerMax
+
+// --- Player ----------------------------------------------------------------
+const player = g.spawn("robot", { at: [0, 0, -3], control: "twinstick", tag: "player", health: 5 })
+g.camera.topdown(player, { distance: 8, height: 10.5 })
+
 let cooldown = 0
 g.onUpdate((dt) => {
-  cooldown -= dt
-  if (g.state !== "playing" || !g.input.fire || cooldown > 0) return
-  cooldown = FIRE_RATE
-  const a = hero.yaw * Math.PI / 180
-  const dx = Math.sin(a), dz = Math.cos(a)
-  hero.shoot([dx, 0, dz], { speed: 24, damage: 1 })
-  g.sfx("laser", { volume: 0.35, pitch: g.rand(0.9, 1.1) })
-})
-
-// ---- Waves ----
-let wave = 0
-let toSpawn = 0
-let spawnTimer = 0
-let between = 3 // seconds until first wave
-g.hud({ score: true, scoreLabel: "Bones" })
-
-function startWave() {
-  wave += 1
-  toSpawn = Math.round(BASE + (wave - 1) * 4)
-  spawnTimer = 0
-  g.banner(wave === WAVES ? "Final wave!" : "Wave " + wave, 2)
-  g.sfx("alarm", { volume: 0.6 })
-  g.musicIntensity(0.4 + wave / WAVES * 0.6)
-}
-
-function spawnSkeleton() {
-  // never pop a skeleton out right on top of the robot
-  const open = GATES.filter(([x, z]) => g.distXZ([x, 0, z], hero.pos) > 4)
-  const [gx, gz] = g.pick(open.length ? open : GATES)
-  const big = wave >= 3 && g.chance(0.15 + wave * 0.05)
-  const sk = g.spawn("skeleton", {
-    at: [gx + g.rand(-1.5, 1.5) * (gx === 0 ? 1 : 0), 0, gz + g.rand(-1.5, 1.5) * (gz === 0 ? 1 : 0)],
-    ai: { type: "chase", speed: big ? SKEL_SPEED * 0.75 : SKEL_SPEED + wave * 0.15 },
-    tag: "enemy",
-    health: big ? 4 : 1 + (wave >= 4 ? 1 : 0),
-    scale: big ? 1.5 : 1,
-    bar: big,
-  })
-  sk.data.big = big
-  g.fx("puff", sk.pos, { color: "#9a9a9a" })
-}
-
-g.onUpdate((dt) => {
   if (g.state !== "playing") return
-  if (toSpawn > 0) {
-    spawnTimer -= dt
-    if (spawnTimer <= 0) {
-      spawnSkeleton()
-      toSpawn -= 1
-      spawnTimer = Math.max(0.5, 1.4 - wave * 0.15)
+  cooldown -= dt
+  // the robot stays inside the courtyard (gates are for skeletons)
+  const lim = H - 2
+  if (player.x > lim) player.x = lim
+  if (player.x < -lim) player.x = -lim
+  if (player.z > lim) player.z = lim
+  if (player.z < -lim) player.z = -lim
+  if (g.input.fire && cooldown <= 0) { player.shoot(); cooldown = fireRate }
+
+  // skeletons that reach the banner hack at it
+  for (const s of g.all("enemy")) {
+    s.data.cd = (s.data.cd || 0) - dt
+    if (s.dist(banner) < 1.9 && s.data.cd <= 0) {
+      s.data.cd = 1.2
+      bannerHP -= 1
+      banner.flash("red", 0.15)
+      g.sfx("hit", { pitch: 0.7 })
+      g.fx("debris", banner.pos, { scale: 0.5 })
+      g.shake(0.2)
+      if (bannerHP <= 0) { g.fx("explosion", banner.pos); g.lose("The banner has fallen!") }
     }
-  } else if (g.count("enemy") === 0) {
-    if (wave >= WAVES) {
-      g.win("The courtyard holds!")
-      return
-    }
-    if (between <= 0) between = wave === 0 ? 3 : 4
-    between -= dt
-    if (between <= 0.001) startWave()
-    else if (wave > 0) g.ui.text("Next wave in " + Math.ceil(between), { at: "top", y: 60, size: 26 })
   }
-  g.ui.text("Wave " + Math.max(wave, 1) + " / " + WAVES + "   Skeletons " + (g.count("enemy") + toSpawn),
-    { at: "top", y: 14, size: 26 })
-  g.metric("wave", wave)
-  g.metric("enemies", g.count("enemy"))
+
+  g.ui.text("Wave " + wave + " / " + waves, { at: "top", size: 30, y: 10 })
+  g.ui.text("Banner", { at: "bottom", size: 20, y: -40 })
+  g.ui.bar(Math.max(0, bannerHP) / bannerMax, { at: "bottom", color: bannerHP > bannerMax * 0.3 ? "blue" : "crimson" })
+  g.metric("banner", bannerHP)
+  g.metric("skeletons", g.count("enemy"))
 })
 
-// skeletons snagged on cover (or squeezed outside the walls) climb back in through a gate
-g.every(2, () => {
-  for (const e of g.all("enemy")) {
-    const p = e.pos
-    const outside = Math.abs(p.x) > H - 0.5 || Math.abs(p.z) > H - 0.5
-    const last = e.data.last
-    const stuck = last && g.distXZ(last, p) < 0.4 && e.dist(hero) > 2
-    e.data.last = [p.x, 0, p.z]
-    if (outside || stuck) {
-      const [gx, gz] = g.pick(GATES)
-      e.pos = [gx, 0, gz]
-      e.data.last = null
-      g.fx("puff", e.pos, { color: "#9a9a9a" })
-    }
-  }
-})
+// --- Waves -----------------------------------------------------------------
+let wave = 0
+let pending = 0
+function spawnSkeleton(i) {
+  const [gx, gz] = gates[i % 4]
+  const big = wave >= 3 && i % 5 === 4
+  const goBanner = i % 3 === 1
+  g.spawn("skeleton", {
+    at: [gx + (gx === 0 ? g.rand(-1, 1) : 0), 0, gz + (gz === 0 ? g.rand(-1, 1) : 0)],
+    size: big ? 2.4 : 1.7,
+    tag: "enemy",
+    health: big ? 4 : 2,
+    bar: big,
+    params: { variant: big ? 2 : i % 3 === 0 ? 1 : 0 },
+    ai: { type: "chase", speed: enemySpeed * (big ? 0.7 : 1) + wave * 0.15, range: 60, target: goBanner ? banner : player },
+  })
+  g.fx("smoke", [gx, 0.5, gz], { scale: 0.6 })
+  pending--
+}
+function spawnWave() {
+  wave++
+  const n = 3 + Math.round(wave * 1.5)
+  pending = n
+  g.banner("Wave " + wave, 2)
+  g.sfx("alarm")
+  for (let i = 0; i < n; i++) g.after(0.6 + i * Math.max(0.35, 1.1 - wave * 0.12), () => spawnSkeleton(i))
+}
+g.after(1.5, spawnWave)
 
 g.onDeath("enemy", (e) => {
-  g.score += e.data.big ? 5 : 1
-  g.fx("debris", e.pos, { color: "#f4f0e0" })
-  g.sfx("hit", { pitch: 0.8 })
-  g.shake(0.15)
-  if (g.chance(0.08) && g.health < MAX_HP) {
-    g.spawn("heart", { at: [e.pos.x, 0.8, e.pos.z], tag: "pickup", spin: 120, bob: 0.2, life: 10 })
-  }
+  g.score += e.scale > 1.2 ? 5 : 1
+  g.fx("debris", e.pos, { color: "white" })
+  g.sfx("explosion", { volume: 0.4, pitch: 1.6 })
+  if (g.chance(0.12)) g.spawn("heart", { at: [e.pos.x, 0.6, e.pos.z], tag: "heart", body: "sensor", bob: 0.2, spin: 90, life: 12 })
+  if (g.count("enemy") > 0 || pending > 0) return
+  if (wave < waves) {
+    bannerHP = Math.min(bannerMax, bannerHP + 4)
+    g.after(2.5, spawnWave)
+  } else g.win("The castle stands!")
 })
-hero.onTouch("heart", (h) => { h.destroy(); g.health = Math.min(MAX_HP, g.health + 1); g.sfx("heal"); g.fx("heal", hero.pos) })
-hero.onHit(() => { g.shake(0.35); g.flash("red", 0.15, 0.3) })
+g.onTouch("player", "heart", (p, h) => { player.heal(1); g.sfx("powerup"); h.destroy() })
 
 g.music("epic")

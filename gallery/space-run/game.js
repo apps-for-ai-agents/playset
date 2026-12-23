@@ -1,73 +1,75 @@
-g.title("Space Run", { goal: "Dodge the asteroids and dock with the space station" })
-g.world({ sky: "space", ground: false, bloom: 0.6, clouds: false, decor: false, killY: -200 })
+g.title("Starhopper", { goal: "Fly through the asteroid field and dock at the space station" })
+g.world({ sky: "space", ground: false, clouds: false, killY: -200, bloom: 0.6 })
 
-const density = g.tune("asteroids", 55, { min: 30, max: 140 })
-const fieldLength = g.tune("distance", 360, { min: 200, max: 600 })
+const LENGTH = g.tune("length", 360, { min: 200, max: 500 })
+const ROCKS = g.tune("rocks", 70, { min: 20, max: 140 })
+const SPEED = g.tune("speed", 16, { min: 10, max: 24 })
 
-const ship = g.spawn("spaceship", { at: [0, 20, -20], control: { type: "flyer", speed: 16 }, tag: "player", params: { color: "sky" } })
-const rad = d => d * Math.PI / 180
+const ship = g.spawn("spaceship", {
+  at: [0, 30, 0], control: { type: "flyer", speed: SPEED }, tag: "player", health: 3, color: "sky",
+})
 
-// Backdrop planets
-g.spawn("planet", { at: [-160, 40, fieldLength * 0.6], size: 90, params: { variant: 0 }, body: "none" })
-g.spawn("planet", { at: [140, -30, fieldLength + 120], size: 50, params: { variant: 2 }, body: "none" })
+// Backdrop: planets and a satellite far away
+g.spawn("planet", { at: [-140, 10, 220], size: 90, params: { variant: 0 } })
+g.spawn("planet", { at: [160, 80, 420], size: 50, params: { variant: 2 } })
+g.spawn("satellite", { at: [25, 42, 120], size: 5 })
 
-// Asteroid field: a tube of rocks between the start and the station
-for (let i = 0; i < density; i++) {
-  const z = g.rand(20, fieldLength - 70)
-  const a = g.rand(360), r = g.rand(0, 22)
-  const at = [Math.cos(rad(a)) * r, 20 + Math.sin(rad(a)) * r * 0.7, z]
-  const size = g.rand(2.5, 7)
-  const rock = g.spawn("asteroid", { at, size, tag: "hazard", spin: g.rand(-40, 40), seed: i, params: { color: g.pick(["slategray", "dimgray", "rosybrown"]) } })
-  if (g.chance(0.3)) g.tween(rock, { move: [g.rand(-6, 6), g.rand(-3, 3), 0] }, { time: g.rand(2, 4), ease: "sineInOut", loop: "yoyo" })
+// The space station waiting at the end
+const station = g.spawn("space_station", { at: [0, 30, LENGTH + 30], size: 26, tag: "goal", light: { color: "cyan", range: 40 } })
+g.spawn("torus", { at: [0, 30, LENGTH + 14], params: { size: [14, 1, 14], thickness: 0.4 }, rot: [90, 0, 0], color: "lime", emissive: 1.5, body: "none" })
+
+// Asteroid field: a tube of rocks along the route, clearing near start and station
+const rnd = (a, b) => g.rand(a, b)
+for (let i = 0; i < ROCKS; i++) {
+  const z = rnd(40, LENGTH - 10)
+  const ang = rnd(0, Math.PI * 2)
+  const r = rnd(0, 22)
+  const size = rnd(2.5, 7)
+  const rock = g.spawn("asteroid", {
+    at: [Math.cos(ang) * r, 30 + Math.sin(ang) * r * 0.7, z],
+    size, tag: "hazard", body: "kinematic", spin: rnd(-40, 40),
+    params: { seed: i }, color: g.pick(["slate", "stone", "brown", "wood"]),
+  })
+  if (g.chance(0.35)) {
+    const dx = rnd(5, 12) * (g.chance(0.5) ? 1 : -1)
+    g.tween(rock, { x: rock.x + dx }, { time: rnd(2.5, 5), ease: "sineInOut", loop: "yoyo" })
+  }
 }
-// Decorative rocks outside the lane
-for (let i = 0; i < 60; i++) {
-  const z = g.rand(-20, fieldLength + 40), a = g.rand(360), r = g.rand(40, 90)
-  g.spawn("asteroid", { at: [Math.cos(rad(a)) * r, 20 + Math.sin(rad(a)) * r, z], size: g.rand(5, 16), spin: g.rand(-15, 15), seed: 100 + i, body: "none" })
+// Decorative outer rocks for depth (no collision)
+for (let i = 0; i < 90; i++) {
+  const ang = rnd(0, Math.PI * 2), r = rnd(40, 90)
+  g.spawn("asteroid", { at: [Math.cos(ang) * r, 30 + Math.sin(ang) * r * 0.6, rnd(-20, LENGTH + 60)], size: rnd(3, 12), body: "none", spin: rnd(-20, 20), params: { seed: 200 + i }, color: "slate" })
 }
 
-// Energy cells along the way
-for (let i = 1; i <= 8; i++) {
-  const z = i * (fieldLength - 40) / 9
-  g.spawn("gem", { at: [Math.sin(i * 1.3) * 8, 20 + Math.cos(i * 0.9) * 4, z], size: 1.5, tag: "pickup", spin: 120, bob: 0.3, emissive: 1.5, params: { color: "cyan" } })
-}
+// Energy cells along a weaving route
+const route = (t) => [Math.sin(t * 0.9) * 10, 30 + Math.sin(t * 1.7) * 5, 30 + t * (LENGTH - 50) / 9]
+for (let i = 0; i < 10; i++) g.spawn("gem", { at: route(i), size: 1.4, tag: "pickup", color: "cyan", emissive: 2, spin: 120 })
 
-// Checkpoint beacons: a crash respawns you at the last one you passed
-for (let i = 1; i <= 2; i++) {
-  g.spawn("torus", { at: [0, 20, i * (fieldLength - 70) / 3], size: [14, 1, 14], rot: [90, 0, 0], color: "orange", emissive: 1, tag: "checkpoint", body: "sensor" })
-}
+ship.onHit(() => { g.shake(0.5); g.flash("red", 0.15, 0.4); g.sfx("explosion", { volume: 0.6 }) })
+let invuln = 0
+g.onTouch("player", "hazard", (p, rock) => {
+  if (g.time < invuln) return
+  invuln = g.time + 1.2
+  g.fx("debris", rock.pos)
+  p.flash("red", 0.3)
+  p.damage(1, rock)
+})
 
-// The space station and its docking zone
-g.spawn("space_station", { at: [0, 20, fieldLength + 20], size: 26 })
-g.spawn("sphere", { at: [0, 20, fieldLength], size: 14, color: "lime", emissive: 1.2, glass: true, tag: "goal", label: "DOCK" })
-g.light([0, 20, fieldLength], { color: "lime", intensity: 4, range: 30 })
-
-ship.onHit(() => { g.shake(0.5); g.fx("debris", ship.pos); g.sfx("small_explosion"); g.flash("red", 0.15, 0.4) })
+// Keep the ship inside the field
 g.onUpdate(() => {
-  const left = Math.max(0, Math.round(fieldLength - ship.z))
-  g.ui.text("Station " + left + " m", { at: "bottom", y: -30, size: 26 })
-  g.metric("distance_left", left)
-})
-// Playtest pilot: head for the dock, sidestep the nearest rock ahead
-g.bot(() => {
-  const p = g.player
-  if (!p) return { move: [0, 0] }
-  let aim = [0, 20, fieldLength]
-  let worst = null, worstD = 1e9
-  for (const r of g.all("hazard")) {
-    const dz = r.z - p.z
-    if (dz < -2 || dz > 30) continue
-    const lat = Math.hypot(r.x - p.x, r.y - p.y)
-    if (lat < 9 && dz < worstD) { worst = r; worstD = dz }
+  if (g.state !== "playing") return
+  const d = Math.hypot(ship.x, ship.y - 30)
+  if (d > 40) {
+    // steer the ship back toward the field
+    ship.x *= 0.99; ship.y = 30 + (ship.y - 30) * 0.99
+    ship.yaw += (g.angle(ship.pos, [0, ship.y, ship.z + 40]) - ship.yaw) * 0.08
+    g.ui.text("Return to the route!", { at: "center", y: -80, size: 30, color: "orange" })
   }
-  if (worst) {
-    const ox = p.x - worst.x || 1, oy = p.y - worst.y || 1, l = Math.hypot(ox, oy)
-    aim = [p.x + ox / l * 12, p.y + oy / l * 12, p.z + 15]
-  }
-  const want = Math.atan2(aim[0] - p.x, aim[2] - p.z) * 180 / Math.PI
-  let dy = ((want - p.yaw + 540) % 360) - 180
-  return { move: [g.clamp(-dy / 20, -1, 1), g.clamp((aim[1] - p.y) / 4, -1, 1)] }
+  if (ship.z < -10) ship.z = -10
+  const left = Math.max(0, Math.round(station.z - ship.z))
+  g.ui.text("Station: " + left + " m", { at: "top", y: 40, size: 26, color: "cyan" })
+  g.metric("progress", ship.z / station.z)
 })
 
-g.countdown(90, () => g.lose("Oxygen ran out"))
+g.countdown(90, () => g.lose("Out of fuel"))
 g.music("epic")
