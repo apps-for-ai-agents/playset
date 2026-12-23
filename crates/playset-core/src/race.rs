@@ -311,6 +311,10 @@ impl Core {
         Some(((r.laps + 1).min(race.laps), race.laps, self.status.place.unwrap_or(1), cur, r.best, race.racers.len() as u32))
     }
 
+    pub fn race_finished_by_player(&self) -> bool {
+        self.race.as_ref().is_some_and(|race| race.racers.iter().any(|r| r.player && (r.finished.is_some() || r.laps >= race.laps)))
+    }
+
     pub fn racer_progress(&self, id: EntityId) -> Option<f32> {
         self.race.as_ref()?.racers.iter().find(|r| r.id == id).map(|r| r.progress)
     }

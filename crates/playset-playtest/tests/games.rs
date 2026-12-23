@@ -330,3 +330,14 @@ fn top_down_defaults_meet_the_far_view_goals() {
         }
     }
 }
+
+#[test]
+fn starters_meet_their_own_framing_rules() {
+    for g in ["platformer", "kart", "marble", "twinstick", "topdown", "pointer", "flyer"] {
+        let path = format!("{}/../playset/starters/{g}.js", env!("CARGO_MANIFEST_DIR"));
+        let loader = GameLoader::from_path(&path).unwrap();
+        let r = playset_playtest::check::check(&loader, 6.0).report;
+        assert_eq!(r.errors(), 0, "{g}: {}", r.to_text());
+        assert!(!has(&r, "camera_close") && !has(&r, "camera_far"), "{g}: {}", r.to_text());
+    }
+}

@@ -121,13 +121,16 @@ pub fn arm_scale(fov: f32) -> f32 {
     }
 }
 
+pub const KART_CHASE_DIST: f32 = 4.4;
+pub const KART_CHASE_HEIGHT: f32 = 1.9;
+
 pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
     match (kind, ctrl) {
         (RigKind::Follow, Some(CtrlKind::Marble)) => (7.2, 3.4, 58.0),
         (RigKind::Follow, Some(CtrlKind::Platformer)) => (6.4, 2.7, 55.0),
         (RigKind::Follow, _) => (7.0, 3.0, 55.0),
         (RigKind::Chase, Some(CtrlKind::Flyer)) => (10.0, 3.0, 62.0),
-        (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
+        (RigKind::Chase, Some(CtrlKind::Kart)) => (KART_CHASE_DIST, KART_CHASE_HEIGHT, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
         (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (5.6, 8.0, TOPDOWN_FOV),

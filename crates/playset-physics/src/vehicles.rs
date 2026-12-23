@@ -31,7 +31,14 @@ pub(crate) struct Kart {
     just_landed: bool,
     knock_t: f32,
     vy: f32,
+    scrape: f32,
 }
+
+pub const SCRAPE_AFTER_S: f32 = 0.6;
+pub const SCRAPE_SPEED: f32 = 0.6;
+pub const SCRAPE_DRAG: f32 = 16.0;
+pub const SCRAPE_INTO: f32 = 0.05;
+pub const SCRAPE_VIN: f32 = 0.5;
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -67,6 +74,7 @@ impl Kart {
             just_landed: false,
             knock_t: 0.0,
             vy: 0.0,
+            scrape: 0.0,
         }
     }
 
@@ -79,6 +87,7 @@ impl Kart {
         self.hopping = false;
         self.pre_v = Vec3::ZERO;
         self.normal = Vec3::Y;
+        self.scrape = 0.0;
     }
 
     pub fn knock(&mut self) {
@@ -164,7 +173,8 @@ impl Kart {
         }
         let offroad = self.surface == Surface::Offroad && self.boost_t <= 0.0;
         let ice = self.surface == Surface::Ice;
-        let top = t.top_speed * if offroad { t.offroad_speed } else { 1.0 } * if self.boost_t > 0.0 { t.boost_speed } else { 1.0 };
+        let scraping = self.scrape > SCRAPE_AFTER_S && self.boost_t <= 0.0;
+        let top = t.top_speed * if offroad { t.offroad_speed } else { 1.0 } * if self.boost_t > 0.0 { t.boost_speed } else { 1.0 } * if scraping { SCRAPE_SPEED } else { 1.0 };
 
         if now {
             let grip = if self.drifting { t.drift_grip } else { t.grip } * if ice { 0.25 } else { 1.0 } * if self.knock_t > 0.0 { 0.3 } else { 1.0 };
@@ -191,7 +201,7 @@ impl Kart {
                     let a = t.accel * accel_k * (1.0 - 0.65 * x * x);
                     vf = (vf + a * dt).min(tgt);
                 } else {
-                    let d = if offroad { t.offroad_drag } else { t.coast_drag * 1.5 };
+                    let d = if scraping { SCRAPE_DRAG } else if offroad { t.offroad_drag } else { t.coast_drag * 1.5 };
                     vf = (vf - d * dt).max(tgt);
                 }
             } else if throttle * ctl < -0.05 {
@@ -274,9 +284,10 @@ impl Kart {
         }
     }
 
-    pub fn post_step(&mut self, w: &mut PhysicsWorld, id: u32, _dt: f32) {
+    pub fn post_step(&mut self, w: &mut PhysicsWorld, id: u32, dt: f32) {
         self.wall_hit = 0.0;
         self.wall_normal = Vec3::ZERO;
+        self.scrape = (self.scrape - dt).max(0.0);
         let Some(center) = w.collider_center(id) else { return };
         let mut best: Option<(f32, Vec3)> = None;
         for (p, _) in w.wall_contacts(id) {
@@ -301,6 +312,9 @@ impl Kart {
         };
         let into = -f.dot(n);
         let vin = ph.dot(n);
+        if into > SCRAPE_INTO || vin < -SCRAPE_VIN {
+            self.scrape = (self.scrape + dt * 3.0).min(SCRAPE_AFTER_S * 3.0);
+        }
         let t = &self.t;
         let pinned = sp < 3.0 && self.throttle > 0.1 && into > 0.2;
         if vin > -0.8 && into < 0.4 && !pinned {

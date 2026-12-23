@@ -306,3 +306,32 @@ fn kart_glances_off_barriers() {
         assert!(r.stalled < 0.3, "{deg} degrees: stalled for {:.2} s", r.stalled);
     }
 }
+
+#[test]
+fn kart_scraping_along_a_wall_slows_down() {
+    for steer in [-1.0f32, 1.0] {
+        let mut w = flat();
+        ground(&mut w, Vec3::new(3.5, 0.0, -50.0), Vec3::new(4.5, 2.0, 600.0));
+        ground(&mut w, Vec3::new(-4.5, 0.0, -50.0), Vec3::new(-3.5, 2.0, 600.0));
+        let id = w.add_controller(kart(), Vec3::ZERO, 0.0);
+        run(&mut w, id, 150, inp(Vec3::Z, false, false));
+        let v0 = st(&w, id).speed;
+        let mut late = Vec::new();
+        let mut touching = 0;
+        for i in 0..240 {
+            w.drive(id, &inp(Vec3::new(steer, 0.0, 1.0), false, false));
+            w.step(STEP);
+            if st(&w, id).wall_normal != Vec3::ZERO {
+                touching += 1;
+            }
+            if i >= 150 {
+                late.push(Vec3::new(w.velocity(id).unwrap().x, 0.0, w.velocity(id).unwrap().z).length());
+            }
+            assert!(pos(&w, id).x.abs() < 3.5, "steer {steer}: through the wall");
+        }
+        let mean = late.iter().sum::<f32>() / late.len() as f32;
+        println!("steer {steer}: top {v0:.1}, touching {touching} of 240 steps, speed while scraping {mean:.1}");
+        assert!(touching > 120, "steer {steer}: never pressed into the wall ({touching})");
+        assert!(mean < v0 * 0.72, "steer {steer}: scraping kept {:.0}% of top speed", mean / v0 * 100.0);
+    }
+}
