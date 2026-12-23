@@ -55,6 +55,10 @@ fn text_of(r: &Value) -> String {
     r["content"].as_array().unwrap().iter().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
 }
 
+fn text_first(r: &Value) -> bool {
+    r.get("structuredContent").is_none() && r["content"][0]["type"] == "text"
+}
+
 fn images(r: &Value) -> usize {
     r["content"].as_array().unwrap().iter().filter(|c| c["type"] == "image").count()
 }
@@ -132,16 +136,20 @@ fn full_session() {
         let ck = s.tool("check", json!({"path": game_s}));
         assert_eq!(ck["isError"], false, "{}", text_of(&ck));
         assert_eq!(images(&ck), 1, "{}", text_of(&ck));
+        assert!(text_first(&ck) && text_of(&ck).lines().next().unwrap_or("").contains(": ok"), "{ck}");
         let shot = s.tool("screenshot", json!({"path": game_s, "at": 1.5, "angles": "all", "size": "640x360"}));
         assert_eq!(shot["isError"], false, "{}", text_of(&shot));
         assert_eq!(images(&shot), 1);
-        let p = shot["structuredContent"]["path"].as_str().unwrap().to_string();
+        assert!(text_first(&shot), "{shot}");
+        let p = text_of(&shot).lines().next().unwrap().strip_prefix("saved ").unwrap().to_string();
         assert!(std::fs::metadata(&p).unwrap().len() > 10_000);
         let clip = s.tool("clip", json!({"path": game_s, "seconds": 1.5, "fps": 10}));
         assert_eq!(clip["isError"], false, "{}", text_of(&clip));
         assert_eq!(images(&clip), 1);
-        for f in clip["structuredContent"]["files"].as_array().unwrap() {
-            assert!(std::fs::metadata(f.as_str().unwrap()).unwrap().len() > 1000, "{f}");
+        assert!(text_first(&clip), "{clip}");
+        let files = text_of(&clip).lines().next().unwrap().strip_prefix("files: ").unwrap().to_string();
+        for f in files.split(", ") {
+            assert!(std::fs::metadata(f).unwrap().len() > 1000, "{f}");
         }
     }
 

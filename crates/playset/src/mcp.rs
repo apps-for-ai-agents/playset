@@ -868,7 +868,7 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
             let out = str_arg(a, "out").map(PathBuf::from).unwrap_or_else(|| out_dir(&path).join(format!("{}-shot.png", stem(&path))));
             std::fs::write(&out, media::encode_png(&shot.image)).map_err(|e| format!("{}: {e}", out.display()))?;
             let show = if shot.image.w > 1600 { shot.image.fit(1600, 1600) } else { shot.image.clone() };
-            Ok((vec![png(&show), text(format!("saved {}\n{}", out.display(), shot.summary))], Some(json!({"path": out.display().to_string(), "error": shot.error}))))
+            Ok((vec![text(format!("saved {}\n{}", out.display(), shot.summary)), png(&show)], Some(json!({"path": out.display().to_string(), "error": shot.error}))))
         }
         "clip" => {
             let path = game_path(a)?;
@@ -890,7 +890,7 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
             }
             let out = str_arg(a, "out").map(PathBuf::from).unwrap_or_else(|| out_dir(&path).join(format!("{}-clip.gif", stem(&path))));
             let c = crate::clip::clip(&path, &out, &o)?;
-            Ok((vec![png(&c.sheet), text(format!("files: {}\n{}", c.files.join(", "), c.summary))], Some(json!({"files": c.files, "error": c.error}))))
+            Ok((vec![text(format!("files: {}\n{}", c.files.join(", "), c.summary)), png(&c.sheet)], Some(json!({"files": c.files, "error": c.error}))))
         }
         "export_web" => {
             let path = game_path(a)?;
@@ -961,14 +961,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
                 Err((-32602, format!("unknown tool \"{name}\"")))
             } else {
                 match call_safe(name, &args) {
-                    Ok((content, structured)) => {
-                        let has_image = content.iter().any(|c| c["type"] == "image");
-                        let mut r = json!({"content": content, "isError": false});
-                        if let Some(s) = structured.filter(|_| has_image) {
-                            r["structuredContent"] = s;
-                        }
-                        Ok(r)
-                    }
+                    Ok((content, _)) => Ok(json!({"content": content, "isError": false})),
                     Err(e) => Ok(json!({"content": [text(e)], "isError": true})),
                 }
             }
