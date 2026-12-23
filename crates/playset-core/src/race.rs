@@ -238,7 +238,8 @@ impl Core {
                 r.sector = sector;
             }
             let extra = if r.finished.is_some() { 1000.0 - r.finished.unwrap().0 as f32 } else { 0.0 };
-            r.progress = extra + r.laps as f32 + best as f32 / n as f32;
+            let before_line = r.laps == 0 && r.sector == 7 && r.mask & 0x7e == 0;
+            r.progress = extra + r.laps as f32 + best as f32 / n as f32 - if before_line { 1.0 } else { 0.0 };
         }
         let race_scrape = race.scrape;
         for (id, v) in scrape {
