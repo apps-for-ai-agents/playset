@@ -178,6 +178,8 @@ pub struct World {
     pub statics: Vec<(Vec3, Vec3, u32)>,
     pub bounds: (Vec3, Vec3),
     pub floor_y: f32,
+    pub ground: Option<(Vec3, Vec3)>,
+    pub relief: Vec<Tile>,
     pub nav: Nav,
     pub grid: Grid,
     pub track: Option<Track>,
@@ -212,6 +214,25 @@ pub struct Tile {
 }
 
 pub const WALKABLE_NY: f32 = 0.57;
+
+const RELIEF_CELLS: usize = 128;
+const BODY_MARGIN: f32 = 1.2;
+
+fn relief_of(sim: &dyn Sim, obs: &Obs) -> Vec<Tile> {
+    let mut out = Vec::new();
+    for e in obs.entities.iter().filter(|e| e.prefab == "terrain") {
+        let (lo, hi) = (e.pos - e.half, e.pos + e.half);
+        let n = RELIEF_CELLS;
+        let Some(samples) = sim.sample_tops(e.id, lo, hi, n, n) else { continue };
+        let cell = glam::Vec2::new(hi.x - lo.x, hi.z - lo.z) / n as f32;
+        for (k, hit) in samples.iter().enumerate() {
+            let Some((point, _)) = hit else { continue };
+            let at = glam::Vec2::new(lo.x, lo.z) + glam::Vec2::new((k % n) as f32, (k / n) as f32) * cell;
+            out.push(Tile { lo: at, hi: at + cell, top: point.y, slope: 0.0, up: glam::Vec2::ZERO, ent: e.id, width: cell.min_element() });
+        }
+    }
+    out
+}
 
 pub fn min_support(genre: Genre, half: Vec3) -> f32 {
     let w = 2.0 * half.x.min(half.z);
@@ -548,15 +569,27 @@ impl World {
                 }
             }
         }
+        let ground = obs.entities.iter().find(|e| e.prefab == "ground").map(|e| (e.pos - e.half, e.pos + e.half));
+        let relief = if genre == Genre::Flyer { relief_of(sim, obs) } else { Vec::new() };
         let floor_y = flat.iter().map(|s| s.1.y).chain(tiles.iter().map(|t| t.top)).fold(f32::MAX, f32::min);
         let floor_y = if floor_y == f32::MAX { 0.0 } else { floor_y };
         let support = min_support(genre, player_half);
         let walk_flat: Vec<(Vec3, Vec3, u32)> = flat.iter().copied().filter(|s| (s.1.x - s.0.x).min(s.1.z - s.0.z) >= support).collect();
         let walk_tiles: Vec<Tile> = tiles.iter().cloned().filter(|t| t.width >= support).collect();
         let nav = Nav::build(&walk_flat, &walk_tiles, &round, caps.as_ref(), player_half);
+        let walker = genre == Genre::TopDown;
         let mut solids = flat.clone();
-        solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
-        let grid = Grid::build(&solids, (lo, hi), player_half, floor_y);
+        let body = player_half.x.min(player_half.z) * BODY_MARGIN;
+        let body_half = if walker { Vec3::new(body, player_half.y, body) } else { player_half };
+        if !walker {
+            solids.extend(tiles.iter().map(|t| (Vec3::new(t.lo.x, t.top - 0.3, t.lo.y), Vec3::new(t.hi.x, t.top, t.hi.y), t.ent)));
+        }
+        let mut grid = Grid::build(&solids, (lo, hi), body_half, floor_y, walker);
+        if walker {
+            for s in statics.iter().filter(|s| nonflat.contains(&s.2)) {
+                grid.block_solid(s.0, s.1, s.2, body_half, floor_y, &|c, h| sim.static_overlap(c, h));
+            }
+        }
         World {
             genre,
             caps,
@@ -567,6 +600,8 @@ impl World {
             statics,
             bounds: (lo, hi),
             floor_y,
+            ground,
+            relief,
             nav,
             grid,
             track: sim.track(),
@@ -597,6 +632,21 @@ impl World {
             l += (t.centre[0] - t.centre[t.centre.len() - 1]).length();
         }
         l
+    }
+
+    pub fn has_floor(&self) -> bool {
+        self.ground.is_some() || !self.relief.is_empty()
+    }
+
+    pub fn floats(&self, lo: Vec3, hi: Vec3, clearance: f32) -> bool {
+        let c = (lo + hi) * 0.5;
+        let flat = self.ground.map(|g| g.1.y);
+        let terrain = self.relief.iter().find(|t| c.x >= t.lo.x && c.x < t.hi.x && c.z >= t.lo.y && c.z < t.hi.y).map(|t| t.top);
+        let support = match (flat, terrain) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        support.is_none_or(|s| lo.y > s + clearance)
     }
 
     pub fn line_of(&self, id: u32) -> Option<u32> {

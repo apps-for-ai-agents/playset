@@ -621,10 +621,11 @@ pub struct Grid {
     pub w: usize,
     pub h: usize,
     pub blocked: Vec<bool>,
+    pub owners: Vec<(u32, Vec3, Vec<usize>)>,
 }
 
 impl Grid {
-    pub fn build(statics: &[(Vec3, Vec3, u32)], bounds: (Vec3, Vec3), player_half: Vec3, floor_y: f32) -> Grid {
+    pub fn build(statics: &[(Vec3, Vec3, u32)], bounds: (Vec3, Vec3), player_half: Vec3, floor_y: f32, by_centre: bool) -> Grid {
         let (lo, hi) = bounds;
         let size = Vec2::new(hi.x - lo.x, hi.z - lo.z).max(Vec2::splat(1.0));
         let cell = (size.max_element() / 300.0).max(0.5);
@@ -632,22 +633,108 @@ impl Grid {
         let h = ((size.y / cell).ceil() as usize + 3).min(700);
         let origin = Vec2::new(lo.x - cell, lo.z - cell);
         let mut blocked = vec![false; w * h];
+        let mut owners: Vec<(u32, Vec3, Vec<usize>)> = Vec::new();
         let r = player_half.x.max(player_half.z) * 0.9;
-        for (a, b, _) in statics {
+        for (a, b, id) in statics {
             if b.y <= floor_y + STEP || a.y >= floor_y + player_half.y * 2.0 {
                 continue;
             }
-            let x0 = (((a.x - r - origin.x) / cell).floor().max(0.0)) as usize;
-            let x1 = (((b.x + r - origin.x) / cell).ceil().max(0.0) as usize).min(w);
-            let z0 = (((a.z - r - origin.y) / cell).floor().max(0.0)) as usize;
-            let z1 = (((b.z + r - origin.y) / cell).ceil().max(0.0) as usize).min(h);
+            let mut cells = Vec::new();
+            let edge = |v: f32| if by_centre { (v / cell - 0.5).ceil() } else { (v / cell).floor() };
+            let end = |v: f32| if by_centre { (v / cell - 0.5).floor() + 1.0 } else { (v / cell).ceil() };
+            let x0 = edge(a.x - r - origin.x).max(0.0) as usize;
+            let x1 = (end(b.x + r - origin.x).max(0.0) as usize).min(w);
+            let z0 = edge(a.z - r - origin.y).max(0.0) as usize;
+            let z1 = (end(b.z + r - origin.y).max(0.0) as usize).min(h);
             for z in z0..z1 {
                 for x in x0..x1 {
                     blocked[z * w + x] = true;
+                    cells.push(z * w + x);
+                }
+            }
+            owners.push((*id, (*a + *b) * 0.5, cells));
+        }
+        Grid { origin, cell, w, h, blocked, owners }
+    }
+
+    pub fn block_solid(&mut self, lo: Vec3, hi: Vec3, id: u32, player_half: Vec3, floor_y: f32, overlaps: &dyn Fn(Vec3, Vec3) -> Vec<u32>) {
+        let (low, high) = (floor_y + STEP, floor_y + player_half.y * 2.0);
+        if hi.y <= low || lo.y >= high {
+            return;
+        }
+        let r = player_half.x.max(player_half.z) * 0.9;
+        let (x0, z0) = self.cell_of(lo - Vec3::splat(r));
+        let (x1, z1) = self.cell_of(hi + Vec3::splat(r));
+        let half = Vec3::new(r, (high - low) * 0.5, r);
+        let mut cells = Vec::new();
+        for z in z0..=z1 {
+            for x in x0..=x1 {
+                if overlaps(self.centre(x, z, (low + high) * 0.5), half).contains(&id) {
+                    self.blocked[z * self.w + x] = true;
+                    cells.push(z * self.w + x);
                 }
             }
         }
-        Grid { origin, cell, w, h, blocked }
+        if !cells.is_empty() {
+            self.owners.push((id, (lo + hi) * 0.5, cells));
+        }
+    }
+
+    pub fn without(&self, gone: &[u32]) -> Grid {
+        let mut g = self.clone();
+        g.blocked.iter_mut().for_each(|b| *b = false);
+        for (_, _, cells) in self.owners.iter().filter(|o| !gone.contains(&o.0)) {
+            for &c in cells {
+                g.blocked[c] = true;
+            }
+        }
+        g
+    }
+
+    pub fn regions(&self) -> Vec<u32> {
+        let mut out = vec![0u32; self.w * self.h];
+        let mut next = 0;
+        let mut stack = Vec::new();
+        for start in 0..out.len() {
+            if out[start] != 0 || self.blocked[start] {
+                continue;
+            }
+            next += 1;
+            out[start] = next;
+            stack.push(start);
+            while let Some(i) = stack.pop() {
+                let (x, z) = (i % self.w, i / self.w);
+                for (nx, nz) in [(x.wrapping_sub(1), z), (x + 1, z), (x, z.wrapping_sub(1)), (x, z + 1)] {
+                    if self.free(nx, nz) && out[nz * self.w + nx] == 0 {
+                        out[nz * self.w + nx] = next;
+                        stack.push(nz * self.w + nx);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    pub fn region_at(&self, regions: &[u32], p: Vec3) -> u32 {
+        self.nearest_free(self.cell_of(p)).map(|(x, z)| regions[z * self.w + x]).unwrap_or(0)
+    }
+
+    pub fn closest_in(&self, regions: &[u32], region: u32, p: Vec3, reach: f32) -> Option<Vec3> {
+        let (cx, cz) = self.cell_of(p);
+        let span = (reach / self.cell).ceil() as usize;
+        let (x0, x1) = (cx.saturating_sub(span), (cx + span).min(self.w - 1));
+        let (z0, z1) = (cz.saturating_sub(span), (cz + span).min(self.h - 1));
+        (z0..=z1)
+            .flat_map(|z| (x0..=x1).map(move |x| (x, z)))
+            .filter(|&(x, z)| regions[z * self.w + x] == region)
+            .map(|(x, z)| self.centre(x, z, p.y))
+            .min_by(|a, b| (*a - p).length_squared().total_cmp(&(*b - p).length_squared()))
+    }
+
+    pub fn borders(&self, regions: &[u32], region: u32, p: Vec3, pad: f32) -> bool {
+        let (x0, z0) = self.cell_of(p - Vec3::splat(pad));
+        let (x1, z1) = self.cell_of(p + Vec3::splat(pad));
+        (z0..=z1).any(|z| (x0..=x1).any(|x| regions[z * self.w + x] == region))
     }
 
     pub fn cell_of(&self, p: Vec3) -> (usize, usize) {
