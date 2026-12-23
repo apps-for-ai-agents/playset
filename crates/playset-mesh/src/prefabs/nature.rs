@@ -719,6 +719,7 @@ pub fn floating_island(cx: &mut Ctx) -> Prefab {
         m.add(ico(rr, 0).jag(0.2, 2.0, s + 60 + k as u32), Xf::atv(p).ry(r.range(0.0, 90.0)), Look::flat(vary(rock, r, 3.0, 0.05)).jit(0.06));
     }
     if decor {
+        m.part("decor", Vec3::ZERO);
         let h_at = |f: f32| -> f32 { if f < 0.55 { 0.1 - 0.04 * f / 0.55 } else { 0.06 * (1.0 - (f - 0.55) / 0.45) } };
         let spot = |r: &mut Rng, lo: f32, hi: f32| -> Vec3 {
             let a = r.range(0.0, tau);

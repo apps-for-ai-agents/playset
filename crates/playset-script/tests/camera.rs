@@ -73,3 +73,58 @@ fn twinstick_camera_rises_over_the_arena_wall() {
     assert_eq!(inside, 0);
     assert!(closest > 8.0, "the topdown camera crept in to {closest:.2} m instead of rising over the wall");
 }
+
+fn settled(src: &str) -> Game {
+    let mut game = Game::load_with(src, &LoadOptions { skip_title: true, ..LoadOptions::default() }).expect("game loads");
+    for _ in 0..90 {
+        game.step(&Input::default()).expect("game steps");
+    }
+    game
+}
+
+fn fades(game: &Game, prefab: &str) -> Vec<f32> {
+    game.with_core(|c| c.store.iter().filter(|e| e.prefab == prefab).map(|e| e.cam_fade).collect())
+}
+
+#[test]
+fn island_decor_fades_and_the_ground_under_the_player_stays() {
+    let game = settled(
+        r#"
+g.world({ ground: false })
+g.spawn("floating_island", { at: [0, 0, 0], params: { radius: 4.5, depth: 6.3, seed: 3 } })
+const fox = g.spawn("fox", { at: [0, 0, 0], control: "platformer", tag: "player" })
+g.camera.follow(fox, { turn: false, yaw: 338 })
+"#,
+    );
+    let (ground, decor) = game.with_core(|c| {
+        let island = c.store.iter().find(|e| e.prefab == "floating_island").expect("an island");
+        let frame = c.build_frame(Default::default());
+        let alpha = |name: &str| {
+            let part = island.visual.iter().find(|v| v.skel.as_ref().is_some_and(|s| s.prefab.parts[v.idx].name == name)).expect("part");
+            frame.instances.iter().find(|i| i.mesh == part.mesh).expect("instance").tint[3]
+        };
+        (alpha("main"), alpha("decor"))
+    });
+    assert_eq!(ground, 1.0);
+    assert!(decor < 0.5, "decor alpha {decor}");
+}
+
+#[test]
+fn only_scenery_on_the_sight_line_fades() {
+    let game = settled(
+        r#"
+g.world({ ground: "grass", decor: false })
+g.spawn("pine", { at: [0, 0, -3], body: "none" })
+for (const x of [-9, -6, 6, 9]) for (const z of [-12, -6, 0, 6]) g.spawn("pine", { at: [x, 0, z] })
+g.spawn("gem", { at: [0, 1.6, -2], tag: "pickup" })
+g.spawn("slime", { at: [0, 0, -1.6], tag: "enemy" })
+const hero = g.spawn("hero", { at: [0, 0, 0], control: "topdown", tag: "player" })
+g.camera.follow(hero, { turn: false, yaw: 0, distance: 14, height: 4 })
+"#,
+    );
+    let pines = fades(&game, "pine");
+    assert_eq!(pines.iter().filter(|f| **f > 0.9).count(), 1, "{pines:?}");
+    assert_eq!(pines.iter().filter(|f| **f == 0.0).count(), pines.len() - 1, "{pines:?}");
+    assert_eq!(fades(&game, "gem"), [0.0]);
+    assert_eq!(fades(&game, "slime"), [0.0]);
+}

@@ -311,8 +311,11 @@ With the span they win 8/8 at every skill. `crates/playset-script/tests/shots.rs
 load, or the previous camera's yaw) and moves the eye by the same offset as the look point, so
 it pans with the target and never rotates, whatever the player aims at. Before, the yaw was read
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
-strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
-controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+strafed. Defaults: twinstick 5.6 m back and 8 m up (55 degrees down, 9.8 m away), other topdown
+controllers 6 m back and 7.7 m up (52 degrees), so walls and characters show their sides and the
+hero passes the far-view framing goal. A call that gives only one of `distance` or `height` takes
+the other from the earlier pair (8 / 11.5 twinstick, 7 / 9 otherwise), so games that set one
+number keep the framing they were built with.
 The default lens is 30 degrees with the eye moved 1.546 times farther along the same arm, so the
 player keeps its size on screen while vertical edges lean less toward the bottom of the frame: at
 pixel (1180, 300) of 1280x720 a topdown pillar leans 26 degrees instead of 36 (28.5 instead of 39
@@ -331,10 +334,18 @@ lift sag, the arm snapped to the 1.7 m floor and took a second to come back; now
 12.7 m away (`twinstick_camera_rises_over_the_arena_wall`). The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
 (three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
 collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
-stays and the collider fades. Entities on the line from the eye to the head and to the body
-centre (except those over 30 m, ground and track) and any visual whose box comes within 0.35 m of
-the eye get `cam_fade`, which multiplies their alpha by 0.3 in `frame.rs` (fades in at damp 10,
-out at 4). While the arm is squeezed, the look point slides toward the player's head, so the
+stays and the collider fades. Three things get `cam_fade`, which multiplies their alpha by 0.3
+in `frame.rs` (fades in at damp 10, out at 4): colliders on the line from the eye to the head and
+body centre; any visual whose box comes within 0.35 m of the eye; and any mesh whose triangles
+cross one of nine sight lines from the eye to a 3 x 3 grid over the player (`scenery`). The mesh
+test is what catches foliage, which is mostly outside its collider or has none. The player,
+enemies, pickups, anything with a controller, AI or velocity, terrain and track meshes, visuals
+over 30 m and flat ones under 0.35 m never fade. A floating island never fades as a whole: its
+decoration (tree, bushes, rocks) is a separate mesh part named `decor`, and only that part is
+tested and faded. Measured on the fox-islands gallery game over 272 respawn views (16 yaws, 17
+spots), mean visible share of the fox went from 76.5 % to 97.1 % and views with under half of it
+visible from 58 to 0; what still covers it is mostly gems. In a forest of 186 trees at most 2
+fade at once at camera distances 7, 22 and 40, and the whole camera update takes 0.12 ms. While the arm is squeezed, the look point slides toward the player's head, so the
 player stays centred under a lifted camera. Follow cameras on a `topdown` or `twinstick` player
 default to `turn: false` with the topdown rig's rigid pan and a 0.12 s look-ahead: walking
 backwards toward the camera no longer swings it around into the wall behind. `turn: true`
@@ -1635,13 +1646,17 @@ camera-to-player distance count, so a far slime down a follow camera's corridor 
 `check` stands still for 3 s after its first 75 steps and takes the median of samples every 15
 steps; `playtest` samples the main bot runs every 60 steps after the first second. Thresholds: the
 player under 1/14 of the view or the median enemy under 1/25 is `camera_far`; the player over 1/3
-is `camera_close`. Sizes are reported in pixels of a 720 px view.
+is `camera_close`. Sizes are reported in pixels of a 720 px view. Far-view genres (`topdown`,
+`twinstick`) are held higher, because a gallery page shows a game about 467 px tall: the goals are
+1/8 for the player (58 px there) and 1/14 for enemies (33 px), and `camera_far` fires below 0.9 of
+either (`framing::goals`).
 
 The fix is measured, not guessed. The `g.camera.<rig>(...)` call is found in the source; its
 height and distance (or the measured eye offset when the script leaves them at the default) are
 scaled by the size ratio, the game is loaded with a line-1 prefix that wraps that `g.camera` method
 to force the new values, the player is measured again after 1.5 s idle, and up to two secant steps
-bring it within 8 % of the goal (1/10 for the player, larger when enemies would stay under 1/18;
+bring it within 8 % of the goal (1/10 for the player, larger when enemies would stay under 1/18,
+1/8 and 1/14 for far-view genres;
 1/5 for a close camera). The fix is the rewritten call with the other options kept, for example
 `line 12: g.camera.topdown(player, { height: 10, distance: 4 })  (now height 22, distance 8.5;
 measured with that camera: the robot 70 px, 1/10 of the view, skeletons about 1/10)`. Scaling
