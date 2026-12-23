@@ -185,42 +185,75 @@ fn num_arg(a: &Value, k: &str) -> Option<f64> {
 
 fn game_path(a: &Value) -> Result<String, String> {
     let p = str_arg(a, "path").ok_or("missing \"path\": the game's .js file")?;
-    if !Path::new(p).exists() {
+    let (real, _) = confine(p)?;
+    need_ext(p, &["js"], "the game's .js file")?;
+    if !real.is_file() {
         return Err(format!("{p}: no such file (use new_game to create one)"));
     }
     Ok(p.to_string())
 }
 
+fn need_ext(p: &str, exts: &[&str], what: &str) -> Result<(), String> {
+    let ext = Path::new(p).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if exts.contains(&ext.as_str()) {
+        Ok(())
+    } else {
+        Err(format!("{p}: must be {what} ({})", exts.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(" or ")))
+    }
+}
+
+fn out_arg(a: &Value, exts: &[&str], what: &str) -> Result<Option<PathBuf>, String> {
+    let Some(o) = str_arg(a, "out") else { return Ok(None) };
+    need_ext(o, exts, what)?;
+    let (real, _) = confine(o)?;
+    if real.is_dir() {
+        return Err(format!("{o} is a folder; give a file name such as \"dist/game.{}\"", exts[0]));
+    }
+    Ok(Some(PathBuf::from(o)))
+}
+
 fn local_path(a: &Value) -> Result<(PathBuf, String), String> {
     let p = str_arg(a, "path").ok_or("missing \"path\"")?;
+    confine(p)
+}
+
+fn confine(p: &str) -> Result<(PathBuf, String), String> {
     let root = std::env::current_dir().and_then(|d| d.canonicalize()).map_err(|e| format!("working folder: {e}"))?;
-    let mut norm = PathBuf::new();
-    for c in root.join(p).components() {
+    let outside = || format!("{p} is outside the game folder {}; use a path inside it, e.g. \"games/hop.js\"", root.display());
+    let mut real = root.clone();
+    let mut resolved = true;
+    for c in Path::new(p).components() {
         match c {
-            Component::ParentDir => {
-                norm.pop();
+            Component::Prefix(_) | Component::RootDir => {
+                real = PathBuf::from(c.as_os_str());
+                if let Component::Prefix(_) = c {
+                    continue;
+                }
+                real = real.canonicalize().unwrap_or(real);
             }
             Component::CurDir => {}
-            c => norm.push(c.as_os_str()),
-        }
-    }
-    let mut base = norm;
-    let mut rest = Vec::new();
-    while !base.exists() {
-        match (base.file_name().map(|n| n.to_os_string()), base.parent().map(|q| q.to_path_buf())) {
-            (Some(n), Some(parent)) => {
-                rest.push(n);
-                base = parent;
+            Component::ParentDir => {
+                if !real.pop() {
+                    return Err(outside());
+                }
             }
-            _ => break,
+            Component::Normal(n) => {
+                real.push(n);
+                if resolved {
+                    if std::fs::symlink_metadata(&real).is_ok() {
+                        real = real.canonicalize().map_err(|_| format!("{p}: {} is a link that points nowhere", real.display()))?;
+                    } else {
+                        resolved = false;
+                    }
+                }
+            }
         }
-    }
-    let mut real = base.canonicalize().unwrap_or(base);
-    for n in rest.iter().rev() {
-        real.push(n);
+        if resolved && !real.starts_with(&root) && !root.starts_with(&real) {
+            return Err(outside());
+        }
     }
     if !real.starts_with(&root) {
-        return Err(format!("{p} is outside the game folder {}; use a path inside it, e.g. \"games/hop.js\"", root.display()));
+        return Err(outside());
     }
     Ok((real, p.to_string()))
 }
@@ -800,6 +833,8 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
             let path = str_arg(a, "path").ok_or("missing \"path\"")?;
             let genre = str_arg(a, "genre").unwrap_or("platformer");
             let src = STARTERS.iter().find(|s| s.0 == genre).map(|s| s.1).ok_or_else(|| format!("unknown genre \"{genre}\"; genres: {}", STARTERS.iter().map(|s| s.0).collect::<Vec<_>>().join(", ")))?;
+            confine(path)?;
+            need_ext(path, &["js"], "a .js game file")?;
             let p = Path::new(path);
             if p.exists() && !a.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false) {
                 return Err(format!("{path} already exists; pass \"overwrite\": true to replace it"));
@@ -854,6 +889,7 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
         }
         "screenshot" => {
             let path = game_path(a)?;
+            let out = out_arg(a, &["png"], "a .png image")?;
             let mut o = crate::shot::ShotOpts { drive: drive_opts(a)?, ..crate::shot::ShotOpts::default() };
             if let Some(t) = num_arg(a, "at") {
                 o.at = t as f32;
@@ -865,13 +901,17 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
                 o.size = crate::drive::parse_size(s)?;
             }
             let shot = crate::shot::shoot(&path, &o)?;
-            let out = str_arg(a, "out").map(PathBuf::from).unwrap_or_else(|| out_dir(&path).join(format!("{}-shot.png", stem(&path))));
+            let out = out.unwrap_or_else(|| out_dir(&path).join(format!("{}-shot.png", stem(&path))));
+            if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
             std::fs::write(&out, media::encode_png(&shot.image)).map_err(|e| format!("{}: {e}", out.display()))?;
             let show = if shot.image.w > 1600 { shot.image.fit(1600, 1600) } else { shot.image.clone() };
             Ok((vec![text(format!("saved {}\n{}", out.display(), shot.summary)), png(&show)], Some(json!({"path": out.display().to_string(), "error": shot.error}))))
         }
         "clip" => {
             let path = game_path(a)?;
+            let out = out_arg(a, &["gif", "mp4"], "a .gif or .mp4 file")?;
             let mut o = crate::clip::ClipOpts { drive: drive_opts(a)?, ..crate::clip::ClipOpts::default() };
             if let Some(s) = num_arg(a, "seconds") {
                 o.seconds = s as f32;
@@ -888,13 +928,19 @@ fn call(name: &str, a: &Value) -> Result<(Vec<Value>, Option<Value>), String> {
             if let Some(s) = str_arg(a, "angle") {
                 o.angle = s.to_string();
             }
-            let out = str_arg(a, "out").map(PathBuf::from).unwrap_or_else(|| out_dir(&path).join(format!("{}-clip.gif", stem(&path))));
+            let out = out.unwrap_or_else(|| out_dir(&path).join(format!("{}-clip.gif", stem(&path))));
             let c = crate::clip::clip(&path, &out, &o)?;
             Ok((vec![text(format!("files: {}\n{}", c.files.join(", "), c.summary)), png(&c.sheet)], Some(json!({"files": c.files, "error": c.error}))))
         }
         "export_web" => {
             let path = game_path(a)?;
-            let out = str_arg(a, "out").map(|s| s.to_string()).unwrap_or_else(|| Path::new(&path).parent().unwrap_or(Path::new(".")).join("dist").join(format!("{}.html", stem(&path))).display().to_string());
+            let out = out_arg(a, &["html", "htm"], "an .html file")?.map(|p| p.display().to_string()).unwrap_or_else(|| Path::new(&path).parent().unwrap_or(Path::new(".")).join("dist").join(format!("{}.html", stem(&path))).display().to_string());
+            if Path::new(&out).exists() {
+                let old = std::fs::read(&out).map_err(|e| format!("{out}: {e}"))?;
+                if !String::from_utf8_lossy(&old).contains("id=\"ps-wasm\"") {
+                    return Err(format!("{out} already exists and is not a Playset export, so export_web will not replace it; pass another \"out\" or delete the file first"));
+                }
+            }
             if let Some(dir) = Path::new(&out).parent() {
                 if !dir.as_os_str().is_empty() {
                     let _ = std::fs::create_dir_all(dir);
@@ -948,7 +994,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
                 "protocolVersion": ver,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "playset", "title": "Playset 3D game engine", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Playset makes 3D browser games from one JavaScript file. Read guide once, start with new_game, run check after every edit, playtest to learn whether novice and expert players can win and why not, look at screenshot and clip before calling a game done, then export_web. A client without its own file tools can use read_file, write_file and edit_file inside the folder the server runs in."
+                "instructions": "Playset makes 3D browser games from one JavaScript file. Read guide once, start with new_game, run check after every edit, playtest to learn whether novice and expert players can win and why not, look at screenshot and clip before calling a game done, then export_web. A game is done only when check has no errors and the last playtest reports no too_easy, too_hard, stuck, lose_at_start or goal_overshoot. Every tool reads and writes only inside the folder the server runs in; a client without its own file tools can use read_file, write_file and edit_file there."
             }))
         }
         "ping" => Ok(json!({})),

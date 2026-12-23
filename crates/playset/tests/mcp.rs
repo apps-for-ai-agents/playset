@@ -10,9 +10,6 @@ struct Session {
 }
 
 impl Session {
-    fn start() -> Session {
-        Session::start_in(&std::env::current_dir().unwrap())
-    }
     fn start_in(dir: &std::path::Path) -> Session {
         let bin = std::env::var("PLAYSET_BIN").unwrap_or_else(|_| env!("CARGO_BIN_EXE_playset").to_string());
         let mut child = Command::new(bin).arg("mcp").current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("start playset mcp");
@@ -72,7 +69,7 @@ fn full_session() {
     let game_s = game.display().to_string();
     let render = std::env::var("PLAYSET_TEST_RENDER").map(|v| v != "0").unwrap_or(true);
 
-    let mut s = Session::start();
+    let mut s = Session::start_in(&dir);
     let init = s.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}));
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(init["result"]["serverInfo"]["name"], "playset");
@@ -200,4 +197,116 @@ fn file_tools() {
     assert!(text_of(&ck).len() > 0);
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn no_tool_reaches_outside_the_game_folder() {
+    let base = std::env::temp_dir().join(format!("playset-mcp-sandbox-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("game");
+    let out = base.join("outside");
+    std::fs::create_dir_all(dir.join("games")).unwrap();
+    std::fs::create_dir_all(out.join("deep")).unwrap();
+    let game = "g.world({ sky: \"day\" })\nconst p = g.spawn(\"hero\", { at: [0, 0, 0], control: \"platformer\", tag: \"player\" })\ng.spawn(\"flag\", { at: [0, 0, 10], tag: \"goal\" })\n";
+    std::fs::write(dir.join("games/hop.js"), game).unwrap();
+    std::fs::write(out.join("precious.txt"), "precious").unwrap();
+    std::fs::write(out.join("secret.env"), "export SECRET_TOKEN=\"sk-test-123456\"\n").unwrap();
+    std::fs::write(out.join("outside.js"), "export SECRET_TOKEN=\"sk-test-654321\"\n").unwrap();
+    std::fs::write(out.join("page.html"), "<p>mine</p>").unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&out, dir.join("link")).unwrap();
+        std::os::unix::fs::symlink(out.join("deep"), dir.join("deeplink")).unwrap();
+        std::os::unix::fs::symlink(out.join("outside.js"), dir.join("games/alias.js")).unwrap();
+    }
+    let snapshot = |p: &std::path::Path| -> Vec<(String, Vec<u8>)> {
+        let mut v: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut stack = vec![p.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap() {
+                let e = e.unwrap();
+                let t = e.file_type().unwrap();
+                if t.is_dir() {
+                    stack.push(e.path());
+                } else {
+                    v.push((e.path().display().to_string(), std::fs::read(e.path()).unwrap()));
+                }
+            }
+        }
+        v.sort();
+        v
+    };
+    let before = snapshot(&base.join("outside"));
+    let parent_before: Vec<String> = std::fs::read_dir(&base).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
+    let mut s = Session::start_in(&dir);
+    s.request("initialize", json!({"protocolVersion": "2025-06-18"}));
+    let abs = |n: &str| out.join(n).display().to_string();
+    let mut games = vec!["../outside/outside.js".to_string(), abs("outside.js"), abs("secret.env"), "games/../../outside/outside.js".into(), "../outside/secret.env".into()];
+    let mut outs = vec!["../escape".to_string(), abs("precious"), abs("deep/new"), "games/../../outside/x".into()];
+    #[cfg(unix)]
+    {
+        games.extend(["link/outside.js".to_string(), "link/secret.env".into(), "games/alias.js".into(), "deeplink/../outside.js".into()]);
+        outs.extend(["link/precious".to_string(), "deeplink/x".into(), "deeplink/../precious".into()]);
+    }
+    let tools: Vec<(&str, Value)> = vec![
+        ("check", json!({"seconds": 0.2})),
+        ("playtest", json!({"runs": 1, "seconds": 1})),
+        ("screenshot", json!({})),
+        ("clip", json!({"seconds": 0.2})),
+        ("export_web", json!({})),
+        ("run_steps", json!({"inputs": "W10"})),
+        ("read_file", json!({})),
+        ("edit_file", json!({"old_text": "SECRET", "new_text": "x"})),
+    ];
+    for g in &games {
+        for (name, extra) in &tools {
+            let mut args = extra.clone();
+            args["path"] = json!(g);
+            let r = s.tool(name, args);
+            let t = text_of(&r);
+            assert_eq!(r["isError"], true, "{name} {g}: {t}");
+            assert!(!t.contains("sk-test"), "{name} {g} echoed an outside file: {t}");
+        }
+        for (name, extra) in [("write_file", json!({"content": "x"})), ("new_game", json!({"genre": "kart", "overwrite": true}))] {
+            let mut args = extra;
+            args["path"] = json!(g);
+            let r = s.tool(name, args);
+            assert_eq!(r["isError"], true, "{name} {g}: {}", text_of(&r));
+        }
+    }
+    for o in &outs {
+        for (name, ext) in [("screenshot", "png"), ("clip", "gif"), ("export_web", "html")] {
+            let p = format!("{o}.{ext}");
+            let r = s.tool(name, json!({"path": "games/hop.js", "out": p, "seconds": 0.2}));
+            assert_eq!(r["isError"], true, "{name} out {p}: {}", text_of(&r));
+        }
+        for (name, ext) in [("write_file", "js"), ("new_game", "js")] {
+            let p = format!("{o}.{ext}");
+            let r = s.tool(name, json!({"path": p, "content": "x", "genre": "kart", "overwrite": true}));
+            assert_eq!(r["isError"], true, "{name} {p}: {}", text_of(&r));
+        }
+    }
+    let wrong = s.tool("export_web", json!({"path": "games/hop.js", "out": abs("precious.txt")}));
+    assert_eq!(wrong["isError"], true, "{}", text_of(&wrong));
+    std::fs::write(dir.join("notes.html"), "<p>my notes</p>").unwrap();
+    let keep = s.tool("export_web", json!({"path": "games/hop.js", "out": "notes.html"}));
+    assert_eq!(keep["isError"], true, "{}", text_of(&keep));
+    assert!(text_of(&keep).contains("not a Playset export"), "{}", text_of(&keep));
+    assert_eq!(std::fs::read_to_string(dir.join("notes.html")).unwrap(), "<p>my notes</p>");
+    std::fs::write(dir.join("games/secret.env"), "TOKEN=inside\n").unwrap();
+    let env = s.tool("check", json!({"path": "games/secret.env"}));
+    assert_eq!(env["isError"], true, "{}", text_of(&env));
+    assert!(!text_of(&env).contains("TOKEN=inside"), "{}", text_of(&env));
+    let ok = s.tool("run_steps", json!({"path": "games/hop.js", "inputs": "W10"}));
+    assert_eq!(ok["isError"], false, "{}", text_of(&ok));
+    let ok = s.tool("new_game", json!({"path": "games/kart.js", "genre": "kart"}));
+    assert_eq!(ok["isError"], false, "{}", text_of(&ok));
+    drop(s);
+    assert_eq!(snapshot(&base.join("outside")), before, "a file outside the game folder changed");
+    let mut parent_after: Vec<String> = std::fs::read_dir(&base).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
+    let mut pb = parent_before;
+    pb.sort();
+    parent_after.sort();
+    assert_eq!(parent_after, pb, "a file appeared next to the game folder");
+    let _ = std::fs::remove_dir_all(&base);
 }
