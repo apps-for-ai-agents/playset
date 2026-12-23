@@ -28,12 +28,37 @@ fn main() {
         Some("export") => export::main(rest),
         Some("site") => site::main(rest),
         Some("new") => new_game(rest),
+        Some("--help") | Some("-h") | Some("help") => {
+            print!("{}", usage());
+            0
+        }
         _ => {
-            eprintln!("usage: playset <run|check|playtest|shot|clip|export|site|mcp|new> ...");
+            eprint!("{}", usage());
             2
         }
     };
     std::process::exit(code);
+}
+
+pub fn usage() -> String {
+    let genres = mcp::STARTERS.iter().map(|s| s.0).collect::<Vec<_>>().join(", ");
+    let rows = [
+        ("new <genre> [game.js]", format!("write a starter game; genres: {genres}")),
+        ("run <game.js>", "play the game in a window".to_string()),
+        ("check <game.js>", "load it, run a few seconds and list errors and warnings with fixes".to_string()),
+        ("playtest <game.js>", "bots play it at three skill levels: win rates, where players fall or get stuck".to_string()),
+        ("shot <game.js> -o shot.png", "save a screenshot".to_string()),
+        ("clip <game.js> -o clip.gif", "save a short GIF or MP4 of a bot playing".to_string()),
+        ("export <game.js> -o game.html", "write the game as one web page".to_string()),
+        ("site <games-dir> -o <out-dir>", "build a web gallery of several games".to_string()),
+        ("mcp", "serve the tools to an agent over MCP (stdio)".to_string()),
+    ];
+    let mut out = format!("playset {}: a game engine an AI agent can see, test and ship with\n\nusage: playset <command> [options]\n\n", env!("CARGO_PKG_VERSION"));
+    for (c, d) in rows {
+        out.push_str(&format!("  {c:<32}{d}\n"));
+    }
+    out.push_str("\nEach command prints its options with --help. playset --version prints the version.\n");
+    out
 }
 
 fn new_game(args: &[String]) -> i32 {
