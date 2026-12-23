@@ -45,7 +45,7 @@ pub struct Race {
     pub engine: Option<u32>,
     pub skid: Option<u32>,
     pub scrape: f32,
-    pub rubber_band: bool,
+    pub rubber_band: Option<bool>,
     pub length: f32,
 }
 
@@ -70,7 +70,7 @@ impl Core {
         let music = o.take(&["music"]).cloned();
         let scrape = o.num_or(&["scrape"], SCRAPE_DRAG)?.max(0.0);
         let boosts = o.take(&["boosts"]).cloned();
-        let rubber_band = o.bool(&["rubberBand"]).unwrap_or(true);
+        let rubber_band = o.bool(&["rubberBand"]);
         o.finish(RACE_OPTS)?;
         if self.track.is_none() {
             self.build_track(&Val::Nil)?;
@@ -316,9 +316,10 @@ impl Core {
     }
 
     pub fn rival_pace(&self, id: EntityId) -> f32 {
-        let Some(race) = self.race.as_ref().filter(|r| r.rubber_band) else { return 1.0 };
+        let Some(race) = self.race.as_ref().filter(|r| r.rubber_band != Some(false)) else { return 1.0 };
         let (Some(me), Some(player)) = (self.racer_progress(id), self.player_progress()) else { return 1.0 };
-        let ease = ((me - player).max(0.0) * race.length * LEAD_EASE_PER_M).min(LEAD_EASE_MAX);
+        let eases = race.rubber_band.unwrap_or(!self.boost_bodies.is_empty());
+        let ease = if eases { ((me - player).max(0.0) * race.length * LEAD_EASE_PER_M).min(LEAD_EASE_MAX) } else { 0.0 };
         let catch_up = ((player - me - 0.06).max(0.0) * 0.8).min(0.04);
         1.0 - ease + catch_up
     }

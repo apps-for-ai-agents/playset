@@ -225,15 +225,25 @@ lap and best times, respawns karts that fall into water, below killY or more tha
 widths off the road at their last good point, and ends the game with win or lose by place.
 AI drives with look-ahead on the centreline, a lane offset per kart, overtaking (lane shift when a
 kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a
-rubber band (`Core::rival_pace`, `rubberBand: false` turns it off): a rival ahead of the player
-loses 0.6% of its pace per metre of lead, at most 12% from 20 m, and one more than 0.06 laps behind
-gains at most 4%. It multiplies the rival's `skill`, so an explicit skill keeps its meaning, and it
-never acts on the player's kart. A kart still behind the start line on lap 1 counts as minus one
-lap, so a rival that has crossed reads as ahead and not almost a lap behind. Playtest racing line,
-seeds 1-32, novice wins before and after: kart starter 6 and 17 (seeds 33-64 4 and 15, 65-96 6 and
-14), island-kart 18 and 30, `examples/kart` 28 and 32, `race_fair` 25 and 29. Good and expert win
-32 of 32 on all four, and the expert's median margin over the first rival on the starter stays 4.8 s
-(island-kart 7.7 to 7.4 s). `Game::bot_input()` falls back to the same driver for the
+rubber band (`Core::rival_pace`): pace = 1 - ease + catch-up, multiplied into the rival's `skill`,
+so an explicit skill keeps its meaning; it never acts on the player's kart. ease = min(12%,
+0.6% x metres of lead) x g, where g is 1 when the race has boost pads (`g.race({boosts})` or
+`g.track({boosts})`) and 0 when it has none. catch-up = min(4%, 0.8 x (lap fraction behind - 0.06)),
+with or without pads. `rubberBand: true` sets g to 1 on any track; `rubberBand: false` removes both
+terms. A kart still behind the start line on lap 1 counts as minus one lap, so a rival that has
+crossed reads as ahead and not almost a lap behind.
+
+The pads decide because they, not the track's width, are what makes a novice lose: the kart starter
+and the old island race run on the same ring (947 m, 9.5 m wide), and with no easing the novice wins
+6 of 32 on the first (4 pads) and 19 on the second (none). No rule of lead and width can tell them
+apart; among lead-only shapes tried (dead zone, lower slope, lower cap) each one that lifted the
+starter to 13 or more left the old island at 29 or more. Playtest racing line, seeds 1-32,
+novice / good / expert wins, easing on every track (0726a76) and now: kart starter 17/32/32 and
+17/32/32, old island race 30/32/32 and 19/32/32, gallery island-kart (bean, 731 m, 11 m, 5 pads)
+17/32/32 and 17/32/32, `examples/kart` (579 m, no pads) 32/32/32 and 28/32/32, `race_fair`
+(331 m, no pads) 29/32/32 and 24/28/32. Novice wins on seeds 33-64 and 65-96: starter 15 and 14,
+old island 21 and 20, gallery island-kart 19 and 21. The expert's median margin over the first rival
+is 2.4 to 7.7 s. `Game::bot_input()` falls back to the same driver for the
 player's kart, so the playtester can race without a `g.bot`. Kart juice uses render's presets every step: `drift_sparks`
 from both rear wheels in the drift tier colour, `boost_flame` from two exhausts while boosting,
 `speed_lines` at the camera for the player above 85% of top speed or while boosting, `dirt` past

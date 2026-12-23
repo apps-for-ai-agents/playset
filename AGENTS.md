@@ -176,13 +176,13 @@ g.scatter(["palm", "tree", "rock"], { count: 200 })
 
 `g.race` options: `laps` (3), `rivals` (5), `kart` (prefab), `color`, `colors`, `scrape` (speed lost per second on the barriers, 0.28), `skill`
 (`[min, max]`, 0..1), `countdown` (3), `win` (finish at this place or better to win, 1), `grid`
-(player slot, default last), `music`, `rubberBand` (true). It spawns the karts on the grid (unless you already spawned
+(player slot, default last), `music`, `rubberBand` (see below). It spawns the karts on the grid (unless you already spawned
 a `player`), freezes them until GO, counts laps and positions for everyone, shows lap, lap time,
 best lap, position and speed, respawns karts that fall into water or leave the track, adds drift
 sparks, boost flames, engine and skid sounds, and ends with a win or lose card that shows the
 place and time. Returns `{ player, rivals }`. Playtest bots drive the player's kart by themselves.
 
-Race rivals rubber band (`rubberBand`, on by default): a rival ahead of the player eases off 0.6% of its pace per metre of lead, at most 12% (reached 20 m ahead); one more than 6% of a lap behind gains at most 4%. It scales the `skill` you set, so faster skills stay faster. `g.race({ rubberBand: false })` makes rivals drive at `skill` whatever the player does.
+Race rivals rubber band (`rubberBand`): when the track has boost pads, a rival ahead of the player eases off 0.6% of its pace per metre of lead, at most 12% (reached 20 m ahead); on a track without pads rivals ahead keep their pace. In both cases a rival more than 6% of a lap behind gains at most 4%. It scales the `skill` you set, so faster skills stay faster. `g.race({ rubberBand: true })` eases rivals with or without pads; `false` removes both the easing and the catch-up, so rivals drive at `skill` whatever the player does.
 
 Boost pads: `g.race({ ..., boosts: 6 })` (or `g.track({ boosts: [0.2, 0.55] })`, lap fractions) lays glowing chevron pads on the centreline, turned along the track, on the straightest stretch near each spot; any kart that drives over one gets a boost with flames, a whoosh and a camera kick. Don't build your own from discs.
 
