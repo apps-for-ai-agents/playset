@@ -128,3 +128,23 @@ g.camera.follow(hero, { turn: false, yaw: 0, distance: 14, height: 4 })
     assert_eq!(fades(&game, "gem"), [0.0]);
     assert_eq!(fades(&game, "slime"), [0.0]);
 }
+
+#[test]
+fn topdown_camera_keeps_its_arm_and_fades_the_house_in_the_way() {
+    let mut game = settled(
+        r#"
+g.world({ ground: "grass", decor: false })
+g.spawn("house_tall", { at: [0, 0, -5] })
+const hero = g.spawn("hero", { at: [0, 0, 0], control: "topdown", tag: "player" })
+"#,
+    );
+    let mut closest = f32::MAX;
+    for _ in 0..180 {
+        game.step(&Input { move_dir: [0.0, -1.0], ..Input::default() }).expect("game steps");
+        let (d, hits) = game.with_core(|c| c.camera_clearance()).expect("a player and a camera");
+        assert!(hits.is_empty(), "{hits:?}");
+        closest = closest.min(d);
+    }
+    assert!(closest > 12.0, "the topdown camera came in to {closest:.2} m");
+    assert!(fades(&game, "house_tall")[0] > 0.9);
+}
