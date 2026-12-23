@@ -1,0 +1,15 @@
+{
+  "title": "Bunny Bop",
+  "order": 7,
+  "prompt": "Use playset to make a click-to-play game where I bop the bunnies popping out of a vegetable garden before they eat all the carrots, then export it as a web page.",
+  "followups": [],
+  "model": "claude-opus-5-5",
+  "made_by": "Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's",
+  "wall_seconds": 83,
+  "user_turns": 1,
+  "agent_turns": 33,
+  "tool_calls": 32,
+  "cost_usd": 0.51,
+  "started": "2026-12-23T10:35:14",
+  "source_url": "https://github.com/mikamika06/playset/tree/main/gallery/bunny-garden"
+}
