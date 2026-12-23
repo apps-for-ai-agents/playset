@@ -1528,7 +1528,12 @@ less than 0.8 s ahead, or shorten the gap.
   five chasing skeletons) and `melee_guard.js` (two guards in a gap before the exit) are 8/8 at
   every skill; novices lose a life on the way.
 - Pointer: projects build spots and targets through the game camera and clicks them (tower
-  defense, clickers), with click error and a click rate per skill.
+  defense, clickers), with click error and a click rate per skill. A game is a pointer game when
+  it has build spots or targets at load, or no controlled player and a `g.onClick` handler (the
+  rule `Core::player_controls` uses for the "Mouse point and click" hint). Bunny Bop tags its
+  bunnies `target` only once they pop up, so before the second rule `check` and `playtest`
+  called it a game with no player and reported `no_player` as an error on every run;
+  `click_game_with_no_player_body_passes_check` checks it with the gallery file.
 - Flyer: flies through pickups and rings in course order, then the goal. A ring is anything the
   game counts on touch: entities tagged `pickup` or `coin`, plus every tag the script's
   `onTouch("tag", ...)` handlers use that is not a role tag and whose handler does not lose,
@@ -1916,9 +1921,9 @@ that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages c
 #### Playset, measured on 23 Dec 2026
 
 - The release `playset` for x86_64 Linux (`cargo build --release -p playset` with the web
-  runtime embedded; fat LTO, one codegen unit, stripped), built from the tree with the pointer
-  fixes and Bunny Bop (eedeca9), is 18,245,616 bytes, 18.2 MB.
-- The seven gallery games exported with that binary (`playset export gallery/<game>/game.js`)
+  runtime embedded; fat LTO, one codegen unit, stripped), built from the tree whose `check`
+  treats click games as pointer games, is 18,245,968 bytes, 18.2 MB.
+- The seven gallery games exported with the eedeca9 binary (`playset export gallery/<game>/game.js`)
   are single HTML files of 3,237,275 to 3,242,235 bytes, 3.2 MB each; the engine is 2.29 MB of
   that, packed.
 

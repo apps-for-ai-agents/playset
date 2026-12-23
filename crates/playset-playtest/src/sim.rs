@@ -304,6 +304,9 @@ pub trait Sim {
     fn control_hints(&self) -> Vec<String> {
         Vec::new()
     }
+    fn pointer_game(&self) -> bool {
+        false
+    }
     fn sample_tops(&self, _id: u32, _lo: Vec3, _hi: Vec3, _nx: usize, _nz: usize) -> Option<Vec<Option<(Vec3, Vec3)>>> {
         None
     }
@@ -517,6 +520,12 @@ impl Sim for GameSim {
     }
     fn control_hints(&self) -> Vec<String> {
         self.game.with_core(|c| c.player_controls().1.iter().map(|h| h.text()).collect())
+    }
+    fn pointer_game(&self) -> bool {
+        self.game.with_core(|c| {
+            let (ctrl, hints) = c.player_controls();
+            ctrl.is_none() && hints.iter().any(|h| h.input == "pointer")
+        })
     }
     fn hud_texts(&self) -> Vec<String> {
         self.game.with_core(|c| {

@@ -524,7 +524,7 @@ impl World {
         let spots = things(SPOT);
         let targets = things(TARGET);
         let mut genre = player.as_ref().and_then(|p| p.controller.as_ref()).map(genre_of).unwrap_or(Genre::Unknown);
-        if genre == Genre::Unknown && (!spots.is_empty() || !targets.is_empty()) {
+        if genre == Genre::Unknown && (!spots.is_empty() || !targets.is_empty() || sim.pointer_game()) {
             genre = Genre::Pointer;
         }
         if genre == Genre::TopDown && !enemies.is_empty() && interactables.is_empty() && obs.weapon.is_none() {

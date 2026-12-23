@@ -200,6 +200,17 @@ fn check(name: &str) -> playset_playtest::report::Report {
 }
 
 #[test]
+fn click_game_with_no_player_body_passes_check() {
+    let path = format!("{}/../../gallery/bunny-garden/game.js", env!("CARGO_MANIFEST_DIR"));
+    let loader = GameLoader::from_path(&path).unwrap();
+    let r = playset_playtest::check::check(&loader, 6.0).report;
+    println!("{}", r.to_text());
+    assert!(!has(&r, "no_player"), "{}", r.to_text());
+    assert_eq!(r.errors(), 0, "{}", r.to_text());
+    assert!(r.verdict.starts_with("ok"), "{}", r.verdict);
+}
+
+#[test]
 fn far_camera_is_reported_with_a_measured_fix() {
     for r in [check("camera_far.js"), race("camera_far.js")] {
         let f = r.findings.iter().find(|f| f.code == "camera_far").unwrap_or_else(|| panic!("{}", r.to_text()));
