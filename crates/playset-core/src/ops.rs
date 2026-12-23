@@ -319,6 +319,7 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
             }
             let size = if style == "island" { gsize.max(480.0) } else { gsize.max(300.0) };
             c.ground_size = size;
+            c.env.open_below = false;
             let t = crate::terrain::Terrain::new(&style, size, (size / 3.0).round().clamp(64.0, 200.0) as usize, c.seed);
             if let Some(w) = t.water {
                 c.env.water_level = Some(w);
@@ -344,6 +345,7 @@ fn op_world(c: &mut Core, a: &[Val]) -> Result<Val, String> {
     if let Some(gid) = c.ground.take() {
         c.destroy(gid);
     }
+    c.env.open_below = gcolor.is_none();
     if gcolor.is_none() {
         let h = c.env.sky_horizon;
         let lum = h[0] * 0.2126 + h[1] * 0.7152 + h[2] * 0.0722;

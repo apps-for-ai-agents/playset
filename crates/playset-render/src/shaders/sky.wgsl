@@ -53,7 +53,7 @@ fn clouds(dir: vec3<f32>, col_in: vec3<f32>) -> vec3<f32> {
 
 fn stars(dir: vec3<f32>) -> vec3<f32> {
     let amount = g.sky_horizon.w;
-    if (amount <= 0.001 || dir.y <= -0.02) {
+    if (amount <= 0.001 || (dir.y <= -0.02 && !deep_space())) {
         return vec3<f32>(0.0);
     }
     var acc = vec3<f32>(0.0);
@@ -73,9 +73,14 @@ fn stars(dir: vec3<f32>) -> vec3<f32> {
         }
     }
     let band = exp(-pow(dot(dir, normalize(vec3<f32>(0.3, 0.5, 0.81))) * 3.2, 2.0));
-    let neb = fbm(vec2<f32>(atan2(dir.z, dir.x) * 3.0, dir.y * 6.0)) * band;
+    var neb_uv = vec2<f32>(atan2(dir.z, dir.x) * 3.0, dir.y * 6.0);
+    if (deep_space()) {
+        neb_uv = vec2<f32>(dir.x * 5.0 + dir.z * 2.0, dir.y * 6.0 - dir.z * 3.0);
+    }
+    let neb = fbm(neb_uv) * band;
     acc = acc + vec3<f32>(0.35, 0.3, 0.6) * neb * 0.12;
-    return acc * amount * smoothstep(-0.02, 0.15, dir.y);
+    let above = select(smoothstep(-0.02, 0.15, dir.y), 1.0, deep_space());
+    return acc * amount * above;
 }
 
 @fragment

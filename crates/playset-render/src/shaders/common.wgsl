@@ -151,7 +151,25 @@ fn fog_factor(cam: vec3<f32>, dir: vec3<f32>, dist: f32) -> f32 {
     return clamp(f, 0.0, 1.0);
 }
 
+fn deep_space() -> bool {
+    return g.fog.w < -0.5;
+}
+
+fn space_sky(dir: vec3<f32>) -> vec3<f32> {
+    let a = dot(dir, normalize(vec3<f32>(0.3, 0.5, 0.81))) * 1.6;
+    var col = mix(g.sky_zenith.rgb, g.sky_horizon.rgb, 0.5 + 0.5 * exp(-a * a));
+    let l = g.sun_dir.xyz;
+    let mu = max(dot(dir, l), 0.0);
+    let sun_e = g.sun_color.rgb * min(g.sun_dir.w, 3.0);
+    let glow = pow(mu, 5.0) * 0.3 * sun_low() + pow(mu, 8.0) * 0.22 + pow(mu, 28.0) * 0.45 + pow(mu, 400.0) * 0.8;
+    col = col + sun_e * glow * 0.3;
+    return col + sun_e * smoothstep(0.99950, 0.99968, mu) * 4.0;
+}
+
 fn sky_base(dir: vec3<f32>) -> vec3<f32> {
+    if (deep_space()) {
+        return space_sky(dir);
+    }
     if (dir.y >= 0.0) {
         return sky_above(dir);
     }
@@ -203,7 +221,11 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let delta = world - cam;
     let dist = length(delta);
     let dir = delta / max(dist, 0.0001);
-    return mix(col, fog_tint(dir), fog_factor(cam, dir, dist));
+    var tint = fog_tint(dir);
+    if (deep_space()) {
+        tint = sky_base(dir);
+    }
+    return mix(col, tint, fog_factor(cam, dir, dist));
 }
 
 fn tame_albedo(c: vec3<f32>) -> vec3<f32> {
