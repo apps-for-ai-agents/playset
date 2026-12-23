@@ -112,6 +112,47 @@ fn text(t: &str, anchor: Anchor, offset: [f32; 2], size: f32, color: [f32; 4]) -
     HudItem::Text { text: t.to_string(), anchor, offset, size, color, shadow: true, align: anchor }
 }
 
+pub const BUILTIN_TOP: f32 = 22.0;
+pub const BUILTIN_GAP: f32 = 8.0;
+
+fn item_anchor_top(i: &HudItem) -> Option<(Anchor, f32)> {
+    match i {
+        HudItem::Text { anchor, offset, .. } | HudItem::Bar { anchor, offset, .. } | HudItem::Rect { anchor, offset, .. } => Some((*anchor, offset[1])),
+        _ => None,
+    }
+}
+
+pub fn below_builtin(items: &[HudItem], ends: [f32; 3]) -> Vec<HudItem> {
+    let slot = |a: Anchor| match a {
+        Anchor::TopLeft => Some(0),
+        Anchor::Top => Some(1),
+        Anchor::TopRight => Some(2),
+        _ => None,
+    };
+    let mut shift = [0.0f32; 3];
+    for k in 0..3 {
+        if ends[k] <= BUILTIN_TOP {
+            continue;
+        }
+        let top = items.iter().filter_map(item_anchor_top).filter(|(a, _)| slot(*a) == Some(k)).map(|(_, y)| y).fold(f32::MAX, f32::min);
+        if top < ends[k] + BUILTIN_GAP {
+            shift[k] = ends[k] + BUILTIN_GAP - top;
+        }
+    }
+    items
+        .iter()
+        .cloned()
+        .map(|mut i| {
+            if let HudItem::Text { anchor, offset, .. } | HudItem::Bar { anchor, offset, .. } | HudItem::Rect { anchor, offset, .. } = &mut i {
+                if let Some(k) = slot(*anchor) {
+                    offset[1] += shift[k];
+                }
+            }
+            i
+        })
+        .collect()
+}
+
 pub fn fmt_time(t: f32) -> String {
     let t = t.max(0.0);
     let m = (t / 60.0).floor() as u32;
@@ -243,7 +284,7 @@ impl Core {
         if playing_like {
             let pickups = self.tag_ix.get("pickup").is_some() || self.tag_ix.get("coin").is_some();
             let show_score = self.hud.score.unwrap_or(pickups || self.status.score != 0.0);
-            let mut y = 22.0;
+            let mut y = BUILTIN_TOP;
             if show_score {
                 out.push(text(&self.hud.label_score, Anchor::TopLeft, [30.0, y], 17.0, [1.0, 1.0, 1.0, 0.8]));
                 out.push(text(&fmt_num(self.status.score), Anchor::TopLeft, [28.0, y + 18.0], 46.0, WHITE));
@@ -256,13 +297,16 @@ impl Core {
                     if self.hud.health.unwrap_or(has_hazards && p.max_health > 1.0) {
                         let v = if p.max_health > 0.0 { (h / p.max_health).clamp(0.0, 1.0) } else { 0.0 };
                         let col = if v > 0.34 { [0.4, 0.9, 0.5, 1.0] } else { [1.0, 0.35, 0.3, 1.0] };
-                        out.push(HudItem::Bar { anchor: Anchor::TopLeft, offset: [30.0, y], size: [210.0, 18.0], value: v, color: col, back: [0.02, 0.02, 0.03, 0.55], radius: 9.0 });
-                        y += 30.0;
+                        out.push(text("HEALTH", Anchor::TopLeft, [30.0, y], 15.0, [1.0, 1.0, 1.0, 0.8]));
+                        out.push(HudItem::Bar { anchor: Anchor::TopLeft, offset: [30.0, y + 19.0], size: [210.0, 18.0], value: v, color: col, back: [0.02, 0.02, 0.03, 0.55], radius: 9.0 });
+                        y += 49.0;
                     }
                 }
             }
-            let _ = y;
+            let mut ends = [y, 0.0, 0.0];
             if let Some((lap, laps, place, cur, best, count)) = self.racer_info() {
+                ends[0] = ends[0].max(if best.is_some() { 146.0 } else { 124.0 });
+                ends[2] = ends[2].max(96.0);
                 out.push(text("LAP", Anchor::TopLeft, [30.0, 22.0], 17.0, [1.0, 1.0, 1.0, 0.8]));
                 out.push(text(&format!("{lap}/{laps}"), Anchor::TopLeft, [28.0, 40.0], 46.0, WHITE));
                 out.push(text(&fmt_time(cur), Anchor::TopLeft, [30.0, 96.0], 24.0, WHITE));
@@ -290,6 +334,7 @@ impl Core {
             if self.hud.lives.unwrap_or(self.rules.lives && (has_hazards || self.lives_touched)) {
                 out.push(text("LIVES", Anchor::TopRight, [-30.0, 22.0], 17.0, [1.0, 1.0, 1.0, 0.8]));
                 out.push(text(&format!("x{}", self.status.lives.max(0)), Anchor::TopRight, [-28.0, 40.0], 40.0, WHITE));
+                ends[2] = ends[2].max(84.0);
             }
             if self.hud.timer.unwrap_or(self.timer_shown) {
                 let t = match self.countdown {
@@ -298,9 +343,12 @@ impl Core {
                 };
                 let col = if self.countdown.is_some() && t < 10.0 { [1.0, 0.45, 0.35, 1.0] } else { WHITE };
                 out.push(text(&fmt_time(t), Anchor::Top, [0.0, 22.0], 38.0, col));
+                ends[1] = ends[1].max(64.0);
             }
+            out.extend(below_builtin(&self.ui_items, ends));
+        } else {
+            out.extend(self.ui_items.iter().cloned());
         }
-        out.extend(self.ui_items.iter().cloned());
         if let Some((t, age, life)) = &self.banner_text {
             let k_in = (age / 0.18).min(1.0);
             let k_out = ((life - age) / 0.35).clamp(0.0, 1.0);
@@ -335,8 +383,12 @@ impl Core {
                     if self.status.score != 0.0 || self.tag_ix.contains_key("pickup") || self.tag_ix.contains_key("coin") {
                         stats.push(format!("Score {}", fmt_num(self.status.score)));
                     }
-                    stats.push(format!("Time {}", fmt_time(self.status.time)));
-                    out.push(text(&stats.join("     "), Anchor::Center, [0.0, 48.0], 26.0, [1.0, 1.0, 1.0, 0.85 * k]));
+                    if !self.race_finished_by_player() {
+                        stats.push(format!("Time {}", fmt_time(self.status.time)));
+                    }
+                    if !stats.is_empty() {
+                        out.push(text(&stats.join("     "), Anchor::Center, [0.0, 48.0], 26.0, [1.0, 1.0, 1.0, 0.85 * k]));
+                    }
                     if self.real_time - self.ended_at > 1.2 {
                         let pulse = 0.55 + 0.45 * (self.real_time * 3.2).sin().abs();
                         out.push(text("Press Space to play again", Anchor::Center, [0.0, 120.0], 26.0, [GOLD[0], GOLD[1], GOLD[2], pulse * k]));
