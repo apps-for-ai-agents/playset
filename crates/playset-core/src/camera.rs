@@ -1,9 +1,10 @@
 use glam::{Quat, Vec3};
 use playset_physics::{BodyId, Shape};
-use playset_scene::Camera;
+use playset_scene::{Camera, MeshData};
+use std::rc::Rc;
 
 use crate::val::{did_you_mean, Opts, Val};
-use crate::world::{CtrlKind, EntityId};
+use crate::world::{CtrlKind, Entity, EntityId, VisualPart};
 use crate::Core;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +144,55 @@ fn see_through_prefabs() -> &'static std::collections::HashSet<&'static str> {
     })
 }
 
+fn pickup_prefabs() -> &'static std::collections::HashSet<&'static str> {
+    static SET: std::sync::OnceLock<std::collections::HashSet<&'static str>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| playset_mesh::prefab_info().into_iter().filter(|i| i.category == "pickup").map(|i| i.name).collect())
+}
+
+pub(crate) fn is_decor(v: &VisualPart) -> bool {
+    v.skel.as_ref().and_then(|s| s.prefab.parts.get(v.idx)).is_some_and(|p| p.name == "decor")
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct MeshBounds {
+    lo: Vec3,
+    hi: Vec3,
+    mesh: Rc<MeshData>,
+}
+
+impl MeshBounds {
+    fn hit(&self, from: Vec3, delta: Vec3) -> bool {
+        let inv = delta.recip();
+        let a = (self.lo - from) * inv;
+        let b = (self.hi - from) * inv;
+        let near = a.min(b).max_element().max(0.0);
+        let far = a.max(b).min_element().min(0.999);
+        if near > far {
+            return false;
+        }
+        let at = |i: u32| Vec3::from(self.mesh.vertices[i as usize].pos);
+        self.mesh.indices.chunks_exact(3).any(|t| {
+            let p = at(t[0]);
+            let (e1, e2) = (at(t[1]) - p, at(t[2]) - p);
+            let n = delta.cross(e2);
+            let det = e1.dot(n);
+            if det.abs() < 1e-12 {
+                return false;
+            }
+            let s = from - p;
+            let u = s.dot(n) / det;
+            let q = s.cross(e1);
+            let v = delta.dot(q) / det;
+            let k = e2.dot(q) / det;
+            u >= 0.0 && v >= 0.0 && u + v <= 1.0 && k > 0.0 && k < 0.999
+        })
+    }
+}
+
+const GROUND_MESHES: [&str; 6] = ["terrain", "track", "curb", "start_line", "verge", "track_wall"];
+const HUGE: f32 = 30.0;
+const FLAT: f32 = 0.35;
+
 const TOPDOWN_FOV: f32 = 30.0;
 const TOPDOWN_DOLLY: f32 = 1.546;
 const MIN_ARM: f32 = 1.7;
@@ -251,10 +301,86 @@ impl Core {
         }
         for h in self.physics.raycast_all(eye, d / dl, dl - 0.25, false) {
             let Some(he) = self.arm_solid(h.body, excl) else { continue };
-            if self.has_tag_name(he, "player") || he.world_half().max_element() > 30.0 {
+            if !self.may_fade(he) || he.world_half().max_element() > HUGE || self.island(he) {
                 continue;
             }
             fade.push(he.id);
+        }
+    }
+
+    fn may_fade(&self, e: &Entity) -> bool {
+        if e.dead || e.ai.is_some() || e.ctrl.is_some() || e.projectile.is_some() {
+            return false;
+        }
+        if ["player", "enemy", "pickup"].iter().any(|t| self.has_tag_name(e, t)) {
+            return false;
+        }
+        let name = playset_mesh::resolve_name(&e.prefab).unwrap_or(e.prefab.as_str());
+        !pickup_prefabs().contains(name) && !GROUND_MESHES.contains(&name)
+    }
+
+    fn island(&self, e: &Entity) -> bool {
+        playset_mesh::resolve_name(&e.prefab) == Some("floating_island")
+    }
+
+    fn mesh_bounds(&mut self, mesh: playset_scene::MeshId) -> Option<MeshBounds> {
+        let all = &self.meshes.all;
+        self.cam_bounds
+            .entry(mesh)
+            .or_insert_with(|| {
+                let (_, data) = all.iter().find(|(id, _)| *id == mesh)?;
+                let (lo, hi) = data.bounds();
+                Some(MeshBounds { lo: Vec3::from(lo), hi: Vec3::from(hi), mesh: data.clone() })
+            })
+            .clone()
+    }
+
+    fn scenery(&mut self, eye: Vec3, targets: &[Vec3], fade: &mut Vec<EntityId>) {
+        let seen: Vec<(EntityId, Vec<(playset_scene::MeshId, glam::Mat4)>)> = self
+            .store
+            .iter()
+            .filter(|e| e.visible && !e.visual.is_empty() && self.may_fade(e))
+            .map(|e| {
+                let world = self.world_matrix(e.id);
+                let island = self.island(e);
+                let parts = e
+                    .visual
+                    .iter()
+                    .filter(|v| !island || is_decor(v))
+                    .map(|v| {
+                        let pose = v.skel.as_ref().and_then(|s| s.rest.get(v.idx).copied()).unwrap_or(glam::Mat4::IDENTITY);
+                        (v.mesh, world * v.local * pose)
+                    })
+                    .collect();
+                (e.id, parts)
+            })
+            .collect();
+        let (from, to) = targets.iter().fold((eye, eye), |(a, b), t| (a.min(*t), b.max(*t)));
+        for (id, parts) in seen {
+            let mut lo = Vec3::splat(f32::MAX);
+            let mut hi = Vec3::splat(f32::MIN);
+            let mut placed = Vec::with_capacity(parts.len());
+            for (mesh, m) in parts {
+                let Some(b) = self.mesh_bounds(mesh) else { continue };
+                let c = m.transform_point3((b.lo + b.hi) * 0.5);
+                let h = (b.hi - b.lo) * 0.5;
+                let h = m.x_axis.truncate().abs() * h.x + m.y_axis.truncate().abs() * h.y + m.z_axis.truncate().abs() * h.z;
+                lo = lo.min(c - h);
+                hi = hi.max(c + h);
+                placed.push((b, m));
+            }
+            let size = hi - lo;
+            if placed.is_empty() || size.y < FLAT || size.max_element() > HUGE * 2.0 || lo.cmpgt(to).any() || hi.cmplt(from).any() {
+                continue;
+            }
+            let blocks = placed.iter().any(|(b, m)| {
+                let inv = m.inverse();
+                let from = inv.transform_point3(eye);
+                targets.iter().any(|t| b.hit(from, inv.transform_point3(*t) - from))
+            });
+            if blocks {
+                fade.push(id);
+            }
         }
     }
 
@@ -264,7 +390,7 @@ impl Core {
                 continue;
             }
             let h = e.world_half();
-            if h.max_element() > 30.0 || self.has_tag_name(e, "player") {
+            if h.max_element() > HUGE || !self.may_fade(e) {
                 continue;
             }
             let d = (eye - e.world_center()).abs() - h;
@@ -390,6 +516,7 @@ impl Core {
             rig.target = self.player_id();
         }
         let tgt = rig.target.and_then(|t| self.store.get(t));
+        let twide = tgt.map(|e| e.world_half()).map_or(0.3, |h| h.x.max(h.z).max(0.2));
         let (tpos, tvel, tyaw, grounded, theight) = match tgt {
             Some(e) => (e.pos, e.vel, e.yaw(), e.ctrl_state.grounded || e.ctrl.is_none(), (e.half.y * e.scale.y).max(0.3)),
             None => (rig.point, Vec3::ZERO, 0.0, true, 0.5),
@@ -488,6 +615,7 @@ impl Core {
         }
         rig.out_eye = rig.eye;
         rig.out_look = rig.look;
+        let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
         let mut fade: Vec<EntityId> = Vec::new();
         let mut inside: Vec<EntityId> = Vec::new();
         if matches!(rig.kind, RigKind::Follow | RigKind::Chase | RigKind::TopDown) && !rig.frozen {
@@ -543,10 +671,12 @@ impl Core {
                     self.occluders(eye, head, excl, &mut fade);
                     self.near_eye(eye, &mut inside);
                     self.occluders(eye, mid, excl, &mut fade);
+                    let side = (eye - mid).cross(Vec3::Y).normalize_or(Vec3::X) * twide * 0.8;
+                    let targets: Vec<Vec3> = [0.35, 1.0, 1.75].iter().flat_map(|k| [-1.0, 0.0, 1.0].map(|s| tpos + Vec3::Y * theight * *k + side * s)).collect();
+                    self.scenery(eye, &targets, &mut fade);
                 }
             }
         }
-        let boosting = tgt.map(|e| e.ctrl_state.boost > 0.05).unwrap_or(false) && rig.kind == RigKind::Chase;
         self.fade_occluders(&fade, &inside, dt, snap);
         rig.kick = if boosting { (rig.kick + dt / 0.15).min(1.0) } else { (rig.kick - dt / 0.5).max(0.0) };
         rig.fov_cur = if snap { fov } else { rig.fov_cur + (fov - rig.fov_cur) * damp(3.0, dt) };

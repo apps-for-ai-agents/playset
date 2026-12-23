@@ -323,10 +323,18 @@ lift sag, the arm snapped to the 1.7 m floor and took a second to come back; now
 12.7 m away (`twinstick_camera_rises_over_the_arena_wall`). The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
 (three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
 collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
-stays and the collider fades. Entities on the line from the eye to the head and to the body
-centre (except those over 30 m, ground and track) and any visual whose box comes within 0.35 m of
-the eye get `cam_fade`, which multiplies their alpha by 0.3 in `frame.rs` (fades in at damp 10,
-out at 4). While the arm is squeezed, the look point slides toward the player's head, so the
+stays and the collider fades. Three things get `cam_fade`, which multiplies their alpha by 0.3
+in `frame.rs` (fades in at damp 10, out at 4): colliders on the line from the eye to the head and
+body centre; any visual whose box comes within 0.35 m of the eye; and any mesh whose triangles
+cross one of nine sight lines from the eye to a 3 x 3 grid over the player (`scenery`). The mesh
+test is what catches foliage, which is mostly outside its collider or has none. The player,
+enemies, pickups, anything with a controller, AI or velocity, terrain and track meshes, visuals
+over 30 m and flat ones under 0.35 m never fade. A floating island never fades as a whole: its
+decoration (tree, bushes, rocks) is a separate mesh part named `decor`, and only that part is
+tested and faded. Measured on the fox-islands gallery game over 272 respawn views (16 yaws, 17
+spots), mean visible share of the fox went from 76.5 % to 97.1 % and views with under half of it
+visible from 58 to 0; what still covers it is mostly gems. In a forest of 186 trees at most 2
+fade at once at camera distances 7, 22 and 40, and the whole camera update takes 0.12 ms. While the arm is squeezed, the look point slides toward the player's head, so the
 player stays centred under a lifted camera. Follow cameras on a `topdown` or `twinstick` player
 default to `turn: false` with the topdown rig's rigid pan and a 0.12 s look-ahead: walking
 backwards toward the camera no longer swings it around into the wall behind. `turn: true`

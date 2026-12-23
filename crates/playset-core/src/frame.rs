@@ -52,9 +52,6 @@ impl Core {
             let world = self.world_matrix(e.id);
             let flash = (e.flash / 0.18).clamp(0.0, 1.0);
             let mut tint = e.tint;
-            if e.cam_fade > 0.0 {
-                tint[3] *= 1.0 - 0.7 * e.cam_fade;
-            }
             if flash > 0.0 {
                 for i in 0..3 {
                     tint[i] += (e.flash_color[i] * 2.5 - tint[i]) * flash;
@@ -71,6 +68,7 @@ impl Core {
                 distance: e.anim_dist,
             };
             let mut posed: Vec<(*const Skel, Vec<Mat4>)> = Vec::new();
+            let decor_fades = e.cam_fade > 0.0 && e.visual.iter().any(crate::camera::is_decor);
             for p in &e.visual {
                 let pm = match &p.skel {
                     None => Mat4::IDENTITY,
@@ -89,7 +87,10 @@ impl Core {
                     }
                 };
                 let m = world * p.local * pm;
-                let t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
+                let mut t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
+                if e.cam_fade > 0.0 && (!decor_fades || crate::camera::is_decor(p)) {
+                    t[3] *= 1.0 - 0.7 * e.cam_fade;
+                }
                 f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: e.flags | p.flags });
             }
             if let Some((c, i, r)) = e.light {
