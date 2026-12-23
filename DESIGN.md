@@ -1916,10 +1916,11 @@ that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages c
 #### Playset, measured on 23 Dec 2026
 
 - The release `playset` for x86_64 Linux (`cargo build --release -p playset` with the web
-  runtime embedded; fat LTO, one codegen unit, stripped), built from the tree with dithered
-  occluder fades, is 18,244,368 bytes, 18.2 MB.
-- The six gallery games exported with that binary are single HTML files of 3,236,414 to
-  3,241,374 bytes, 3.2 MB each; the engine is 2.19 MiB of that, packed.
+  runtime embedded; fat LTO, one codegen unit, stripped), built from the tree with the pointer
+  fixes and Bunny Bop (eedeca9), is 18,245,616 bytes, 18.2 MB.
+- The seven gallery games exported with that binary (`playset export gallery/<game>/game.js`)
+  are single HTML files of 3,237,275 to 3,242,235 bytes, 3.2 MB each; the engine is 2.29 MB of
+  that, packed.
 
 #### Unity and Godot, measured on 22 Dec 2026
 
