@@ -42,6 +42,7 @@ fn every_feature_frame() -> Frame {
     f.instances.push(inst([-2.0, 1.0, 0.0], 1.0, [1.0; 4], flags::UNLIT));
     f.instances.push(inst([0.0, 0.2, 3.0], 3.0, [0.2, 0.6, 0.8, 1.0], flags::WATER));
     f.instances.push(inst([1.0, 1.5, 1.5], 0.8, [0.6, 0.9, 1.0, 1.0], flags::DEFAULT | flags::GLASS));
+    f.instances.push(inst([-1.0, 1.5, 1.5], 0.8, [1.0, 1.0, 1.0, 0.25], flags::DEFAULT | flags::FADE));
     f.lights.push(PointLight { pos: [0.0, 2.0, 1.0], color: [1.0, 0.7, 0.4], intensity: 5.0, range: 6.0 });
     for s in [shapes::SOFT, shapes::CUBE, shapes::SHARD, shapes::STREAK, shapes::RING, shapes::SMOKE] {
         f.particles.push(Particle { pos: [s as f32 - 2.0, 2.5, 1.0], vel: [1.0, 2.0, 0.0], size: 0.3, rot: 0.5, color: [1.0, 0.8, 0.5, 0.9], emissive: 1.0, shape: s });
@@ -118,6 +119,50 @@ fn glass_frame(glass: bool) -> Frame {
     f.camera.eye = [0.0, 1.0, 6.0];
     f.camera.target = [0.0, 1.0, 0.0];
     f
+}
+
+fn centre_block(backends: wgpu::Backends, f: &Frame) -> Option<Vec<[u8; 3]>> {
+    let _gpu = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let opts = RenderOptions { backends: Some(backends), webgl2_limits: true, ..Default::default() };
+    let mut r = Renderer::new_offscreen_blocking(320, 180, opts).ok()?;
+    r.upload_mesh(1, &cube());
+    r.render(f);
+    r.render(f);
+    let img = r.capture();
+    let mut out = vec![];
+    for y in 86..94 {
+        for x in 156..164 {
+            let i = (y * 320 + x) * 4;
+            out.push([img[i], img[i + 1], img[i + 2]]);
+        }
+    }
+    Some(out)
+}
+
+fn faded_frame() -> Frame {
+    let mut f = glass_frame(false);
+    f.instances[1].tint = [1.0, 1.0, 1.0, 0.25];
+    f.instances[1].flags = flags::DEFAULT | flags::FADE;
+    f
+}
+
+fn check_fade(backends: wgpu::Backends) {
+    let Some(px) = centre_block(backends, &faded_frame()) else {
+        assert!(backends != wgpu::Backends::GL || std::env::var("PLAYSET_REQUIRE_GL").is_err(), "no GL adapter");
+        return;
+    };
+    let wall = px.iter().filter(|p| p[1] > p[0] && p[1] > p[2]).count();
+    let cube = px.iter().filter(|p| p[0] > p[1]).count();
+    assert_eq!(wall + cube, 64, "{backends:?}: a faded cube is drawn or not per pixel, never blended: {px:?}");
+    assert_eq!(cube, 16, "{backends:?}: a cube faded to 0.25 should cover a quarter of the pixels, got {cube} of 64");
+}
+
+#[test]
+fn faded_occluders_dither_over_what_is_behind() {
+    check_fade(wgpu::Backends::PRIMARY);
+    if std::env::var("PLAYSET_REQUIRE_GL").is_ok() || std::env::var("PLAYSET_TRY_GL").is_ok() {
+        check_fade(wgpu::Backends::GL);
+    }
 }
 
 fn centre_pixel(backends: wgpu::Backends, f: &Frame) -> Option<[u8; 3]> {

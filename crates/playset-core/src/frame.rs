@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 use std::rc::Rc;
 
 use playset_mesh::AnimState;
-use playset_scene::{Frame, Instance, PointLight};
+use playset_scene::{flags, Frame, Instance, PointLight};
 
 use crate::world::{Entity, EntityId, Skel};
 use crate::Core;
@@ -88,10 +88,12 @@ impl Core {
                 };
                 let m = world * p.local * pm;
                 let mut t = [tint[0] * p.tint[0], tint[1] * p.tint[1], tint[2] * p.tint[2], tint[3] * p.tint[3]];
+                let mut fl = e.flags | p.flags;
                 if e.cam_fade > 0.0 && (!decor_fades || crate::camera::is_decor(p)) {
-                    t[3] *= 1.0 - 0.85 * e.cam_fade;
+                    t[3] *= 1.0 - 0.75 * e.cam_fade;
+                    fl |= flags::FADE;
                 }
-                f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: e.flags | p.flags });
+                f.instances.push(Instance { mesh: p.mesh, model: m.to_cols_array_2d(), tint: t, emissive, flags: fl });
             }
             if let Some((c, i, r)) = e.light {
                 let p = world.transform_point3(e.light_off);

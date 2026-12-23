@@ -79,6 +79,17 @@ fn has_flag(flags: f32, bit: u32) -> bool {
     return (u32(flags + 0.5) & bit) != 0u;
 }
 
+fn dither_cut(frag: vec2<f32>, flags: f32, coverage: f32) -> bool {
+    if (!has_flag(flags, 256u)) {
+        return false;
+    }
+    let x = u32(frag.x) & 3u;
+    let y = u32(frag.y) & 3u;
+    let a = x ^ y;
+    let rank = ((a & 1u) << 3u) | ((y & 1u) << 2u) | (a & 2u) | ((y & 2u) >> 1u);
+    return (f32(rank) + 0.5) / 16.0 > coverage;
+}
+
 fn sun_low() -> f32 {
     return 1.0 - clamp(g.sun_dir.y * 1.6, 0.0, 1.0);
 }

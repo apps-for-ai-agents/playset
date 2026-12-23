@@ -99,14 +99,15 @@ g.camera.follow(fox, { turn: false, yaw: 338 })
     let (ground, decor) = game.with_core(|c| {
         let island = c.store.iter().find(|e| e.prefab == "floating_island").expect("an island");
         let frame = c.build_frame(Default::default());
-        let alpha = |name: &str| {
+        let inst = |name: &str| {
             let part = island.visual.iter().find(|v| v.skel.as_ref().is_some_and(|s| s.prefab.parts[v.idx].name == name)).expect("part");
-            frame.instances.iter().find(|i| i.mesh == part.mesh).expect("instance").tint[3]
+            let i = frame.instances.iter().find(|i| i.mesh == part.mesh).expect("instance");
+            (i.tint[3], i.flags & playset_scene::flags::FADE != 0)
         };
-        (alpha("main"), alpha("decor"))
+        (inst("main"), inst("decor"))
     });
-    assert_eq!(ground, 1.0);
-    assert!(decor < 0.5, "decor alpha {decor}");
+    assert_eq!(ground, (1.0, false));
+    assert!(decor.0 < 0.5 && decor.1, "decor alpha {} dithered {}", decor.0, decor.1);
 }
 
 #[test]

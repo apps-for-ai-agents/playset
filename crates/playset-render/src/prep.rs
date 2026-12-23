@@ -276,7 +276,8 @@ pub fn prepare(
             extra: [emissive, fl as f32, 0.0, 0.0],
         };
         let is_water = fl & flags::WATER != 0;
-        if fl & flags::CAST_SHADOW != 0 && !is_water && tint[3] > 0.5 {
+        let faded = fl & flags::FADE != 0 && fl & flags::GLASS == 0;
+        if fl & flags::CAST_SHADOW != 0 && !is_water && (tint[3] > 0.5 || faded) {
             for (ci, info) in infos.iter().enumerate() {
                 let ls = lview.transform_point3(c);
                 let dx = (ls.x - info.center_ls.x).abs();
@@ -299,6 +300,8 @@ pub fn prepare(
             let mut gr = raw;
             gr.extra[2] = r;
             glass_list.push((mesh, gr));
+        } else if faded {
+            opaque_list.push((mesh, raw));
         } else if tint[3] < 0.995 {
             let d = (c - eye).length();
             trans_list.push((d, mesh, raw));

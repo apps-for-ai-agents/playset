@@ -344,8 +344,13 @@ lift sag, the arm snapped to the 1.7 m floor and took a second to come back; now
 12.7 m away (`twinstick_camera_rises_over_the_arena_wall`). The arm never gets shorter than 1.7 m from the head. A 0.3 m sphere
 (three times the near plane) at the eye is checked with `overlap_shape`; inside a solid
 collider the eye steps in 0.25 m toward the floor, then tries higher pitches, and if all fail it
-stays and the collider fades. Three things get `cam_fade`, which multiplies their alpha by 0.15
-in `frame.rs` (fades in at damp 10, out at 4): colliders on the line from the eye to the head and
+stays and the collider fades. Three things get `cam_fade`, which `frame.rs` turns into the
+`FADE` flag and a coverage of 1 - 0.75 x fade (fades in at damp 10, out at 4). A faded mesh stays
+in the opaque pass and keeps its shadow; the prepass and the main pass both discard the pixels
+whose 4x4 Bayer rank is above that coverage, so at full fade one pixel in four is drawn in a
+regular screen-door grid. It reads as see-through on purpose, and unlike alpha blending it never
+stacks the inner faces of a tree into a pale ghost (`faded_occluders_dither_over_what_is_behind`
+checks that 16 of 64 pixels are drawn). Faded: colliders on the line from the eye to the head and
 body centre; any visual whose box comes within 0.35 m of the eye; and any mesh whose triangles
 cross one of nine sight lines from the eye to a 3 x 3 grid over the player (`scenery`). The mesh
 test is what catches foliage, which is mostly outside its collider or has none. The player,

@@ -196,6 +196,9 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     let albedo = tame_albedo(in.color.rgb) * surface_variation(in.world, in.extra.y);
     var col = shade(albedo, normalize(in.normal), in.world, in.mat, in.extra.x, in.extra.y, in.clip.xy);
     col = apply_fog(col, in.world);
+    if (dither_cut(in.clip.xy, in.extra.y, in.color.a)) {
+        discard;
+    }
     return vec4<f32>(col, 1.0);
 }
 

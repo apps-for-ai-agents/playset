@@ -37,6 +37,7 @@ fn vs_shadow(v: VIn) -> @builtin(position) vec4<f32> {
 struct PreOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) n_view: vec3<f32>,
+    @location(1) fade: vec2<f32>,
 };
 
 @vertex
@@ -47,11 +48,15 @@ fn vs_prepass(v: VIn) -> PreOut {
     out.clip = g.view_proj * vec4<f32>(w, 1.0);
     let nw = world_normal(m, v.normal);
     out.n_view = (g.view * vec4<f32>(nw, 0.0)).xyz;
+    out.fade = vec2<f32>(v.extra.y, v.color.a * v.tint.a);
     return out;
 }
 
 @fragment
 fn fs_prepass(in: PreOut) -> @location(0) vec4<f32> {
     let n = normalize(in.n_view);
+    if (dither_cut(in.clip.xy, in.fade.x, in.fade.y)) {
+        discard;
+    }
     return vec4<f32>(n * 0.5 + 0.5, 1.0);
 }
