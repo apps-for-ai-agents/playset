@@ -272,3 +272,18 @@ fn control_hints_parse_into_key_claims() {
     assert!(claims("Press E to open the gate", "line 1").is_empty());
     assert_eq!(claims("Press Q to dash", "line 1").iter().map(|x| (x.key, x.verb)).collect::<Vec<_>>(), vec![(Key::Letter('Q'), Verb::Boost)]);
 }
+
+#[test]
+fn masked_brightness_looks_only_at_what_differs_from_the_sky() {
+    use crate::media::{masked_mean_luma, Image};
+    let px = |c: [u8; 4], n: usize| c.iter().copied().cycle().take(n * 4).collect::<Vec<u8>>();
+    let sky = Image { w: 4, h: 1, rgba: px([5, 5, 20, 255], 4) };
+    let mut scene = sky.clone();
+    scene.rgba[0..4].copy_from_slice(&[200, 200, 200, 255]);
+    let dim = masked_mean_luma(&scene, &scene, &sky, 12).unwrap();
+    assert!(dim > 0.7, "{dim}");
+    let mut dark = sky.clone();
+    dark.rgba[0..4].copy_from_slice(&[30, 30, 40, 255]);
+    assert!(masked_mean_luma(&dark, &dark, &sky, 12).unwrap() < 0.14);
+    assert_eq!(masked_mean_luma(&sky, &sky, &sky, 12), None);
+}

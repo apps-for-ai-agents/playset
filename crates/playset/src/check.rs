@@ -4,6 +4,8 @@ use playset_playtest::report::{Finding, Report};
 use playset_playtest::sim::GameLoader;
 use playset_scene::Camera;
 
+pub const SPACE_OBJECT_LUMA: f32 = 0.14;
+
 pub struct CheckOut {
     pub report: Report,
     pub image: Option<Image>,
@@ -47,7 +49,15 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
     let mut out = Vec::new();
     let s = frame_stats(&full);
     let t = d.time();
-    if s.mean_luma < 0.06 || s.dark_fraction > 0.85 {
+    let space = frame.env.deep_space;
+    if space {
+        if let Some(l) = media::masked_mean_luma(&full, &bare, &sky, 12).filter(|l| *l < SPACE_OBJECT_LUMA) {
+            out.push(
+                Finding::warning("frame_dark", format!("the frame at {t:.1} s shows dark things on a dark sky: in space the background is meant to be dark, but the ships, rocks and pickups in view average brightness {l:.2}, so they are hard to see"))
+                    .fix("give them lighter colours or glow (color: \"lightgray\", glow: 0.4), or put g.light(...) along the route"),
+            );
+        }
+    } else if s.mean_luma < 0.06 || s.dark_fraction > 0.85 {
         out.push(
             Finding::warning("frame_dark", format!("the frame at {t:.1} s is nearly black: mean brightness {:.2}, {:.0} % of pixels dark", s.mean_luma, s.dark_fraction * 100.0))
                 .fix("use a brighter sky (g.world({ sky: \"day\" })), add g.light(...) near the player, or move the camera out of the geometry"),
@@ -60,7 +70,7 @@ pub fn render_findings(path: &str, at: f32, w: u32, h: u32) -> Result<(Vec<Findi
         );
     }
     let covered = diff_fraction(&bare, &sky, 12);
-    if covered < 0.15 {
+    if covered < 0.15 && !frame.env.deep_space {
         out.push(
             Finding::warning("mostly_sky", format!("only {:.0} % of the frame at {t:.1} s shows anything but sky", covered * 100.0))
                 .why(format!("camera at {} looking at {}", fmt3(frame.camera.eye), fmt3(frame.camera.target)))

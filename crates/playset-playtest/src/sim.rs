@@ -489,7 +489,7 @@ pub fn camera_probe(c: &playset_core::Core) -> CamProbe {
         }
     }
     let pulled = (c.cam.out_eye - c.cam.eye).length() > 0.05;
-    CamProbe { eye, inside, close, pulled, sky: !hit }
+    CamProbe { eye, inside, close, pulled, sky: !hit && !c.env.deep_space }
 }
 
 pub fn observe_game(game: &playset_script::Game) -> Obs {

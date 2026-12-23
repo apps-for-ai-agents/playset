@@ -135,6 +135,20 @@ pub fn diff_fraction(a: &Image, b: &Image, threshold: u8) -> f32 {
     c as f32 / n as f32
 }
 
+pub fn masked_mean_luma(img: &Image, a: &Image, b: &Image, threshold: u8) -> Option<f32> {
+    if a.w != b.w || a.h != b.h || img.w != a.w || img.h != a.h {
+        return None;
+    }
+    let (mut sum, mut n) = (0f64, 0u32);
+    for ((p, q), r) in a.rgba.chunks_exact(4).zip(b.rgba.chunks_exact(4)).zip(img.rgba.chunks_exact(4)) {
+        if differs(p, q, threshold) {
+            sum += luma(r) as f64;
+            n += 1;
+        }
+    }
+    (n > 0).then(|| (sum / n as f64) as f32)
+}
+
 pub fn diff_bbox(a: &Image, b: &Image, threshold: u8) -> Option<(u32, u32, u32, u32)> {
     if a.w != b.w || a.h != b.h {
         return Some((0, 0, a.w.max(b.w), a.h.max(b.h)));

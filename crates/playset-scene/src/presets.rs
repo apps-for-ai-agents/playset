@@ -121,7 +121,7 @@ pub fn environment(name: &str) -> Option<Environment> {
             ground: lin(0x101018),
             sun_color: lin(0xffffff),
             sun_intensity: 3.5,
-            ambient: 0.25,
+            ambient: 0.4,
             fog_density: 0.0,
             stars: 1.0,
             clouds: 0.0,

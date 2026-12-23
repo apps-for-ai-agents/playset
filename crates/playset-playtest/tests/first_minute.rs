@@ -38,3 +38,13 @@ fn the_novice_waits_before_its_first_input() {
     let expert = r.skills.iter().find(|s| s.skill == "expert").unwrap_or_else(|| panic!("{}", r.to_text()));
     assert!(novice.wins < expert.wins, "novice {} expert {}: {}", novice.wins, expert.wins, r.to_text());
 }
+
+#[test]
+fn open_space_is_not_reported_as_a_camera_that_shows_only_sky() {
+    let l = loader("flyer_missed.js");
+    let r = check(&l, 5.0).report;
+    assert!(!codes(&r).contains(&"camera_sky".to_string()), "{}", r.to_text());
+    let cfg = Config { runs_per_skill: 2, max_time: 30.0, threads: 4, fixes: false, ..Config::default() };
+    let p = playtest(&l, &cfg);
+    assert!(!p.findings.iter().any(|f| f.code == "camera_sky"), "{}", p.to_text());
+}
