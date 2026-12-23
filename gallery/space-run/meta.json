@@ -1,6 +1,6 @@
 {
   "title": "Starhopper",
-  "order": 6,
+  "order": 5,
   "prompt": "Use playset to make a game where I fly a little spaceship through an asteroid field to reach a space station, then export it as a web page.",
   "followups": [],
   "model": "claude-opus-5-5",

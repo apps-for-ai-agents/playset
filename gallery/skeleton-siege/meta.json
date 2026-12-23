@@ -1,6 +1,6 @@
 {
   "title": "Skeleton Siege",
-  "order": 7,
+  "order": 6,
   "prompt": "Use playset to make a twin-stick shooter where a little robot defends a castle courtyard from waves of skeletons, then export it as a web page.",
   "followups": [],
   "model": "claude-opus-5-5",

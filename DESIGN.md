@@ -227,9 +227,9 @@ AI drives with look-ahead on the centreline, a lane offset per kart, overtaking 
 kart is within 9 m ahead), reverse for 0.9 s when stuck, corner braking by curvature and a
 rubber band (`Core::rival_pace`): pace = 1 - ease + catch-up, multiplied into the rival's `skill`,
 so an explicit skill keeps its meaning; it never acts on the player's kart. ease = min(12%,
-0.6% x metres of lead) x g, where g is 1 when the race has boost pads (`g.race({boosts})` or
+0.6% x metres of lead) x pads, where pads is 1 when the race has boost pads (`g.race({boosts})` or
 `g.track({boosts})`) and 0 when it has none. catch-up = min(4%, 0.8 x (lap fraction behind - 0.06)),
-with or without pads. `rubberBand: true` sets g to 1 on any track; `rubberBand: false` removes both
+with or without pads. `rubberBand: true` sets pads to 1 on any track; `rubberBand: false` removes both
 terms. A kart still behind the start line on lap 1 counts as minus one lap, so a rival that has
 crossed reads as ahead and not almost a lap behind.
 
@@ -359,7 +359,7 @@ fade at once at camera distances 7, 22 and 40, and the whole camera update takes
 player stays centred under a lifted camera. Follow cameras on a `topdown` or `twinstick` player
 default to `turn: false` with the topdown rig's rigid pan and a 0.12 s look-ahead: walking
 backwards toward the camera no longer swings it around into the wall behind. `turn: true`
-brings the turning back. Measured on the lantern-village gallery game (`headless` with
+brings the turning back. Measured on a lantern-village test game (`headless` with
 `CAMCHECK=1`, 11 walks of 40 s): before, 4 walks put the eye inside a barn or a market stall (10 to
 295 frames, the dark-brown screen) and 5 walks came within 0.25 m of the head; after, 0 frames
 inside and the closest is 1.70 m. `crates/playset-script/tests/camera.rs` walks a topdown hero
@@ -1888,10 +1888,10 @@ that reproduces it. 1 MB = 10^6 bytes and 1 GB = 10^9 bytes, as download pages c
 #### Playset, measured on 23 Dec 2026
 
 - The release `playset` for x86_64 Linux (`cargo build --release -p playset` with the web
-  runtime embedded; fat LTO, one codegen unit, stripped) at commit 79c2f94 is 18,243,792 bytes,
+  runtime embedded; fat LTO, one codegen unit, stripped) at commit 62aabce is 18,244,080 bytes,
   18.2 MB.
-- The seven gallery games exported with `playset export` at the same commit are single HTML
-  files of 3,235,921 to 3,241,401 bytes, 3.2 MB each; the engine is 2.19 MiB of that, packed.
+- The six gallery games exported with `playset export` at the same commit are single HTML
+  files of 3,236,041 to 3,241,004 bytes, 3.2 MB each; the engine is 2.19 MiB of that, packed.
 
 #### Unity and Godot, measured on 22 Dec 2026
 
