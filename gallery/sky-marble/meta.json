@@ -1,0 +1,15 @@
+{
+  "title": "Sky Marble",
+  "order": 4,
+  "prompt": "Use playset to make a marble game where I roll a glass marble down a twisting track in the sky, past ramps and spinning bars, to reach the goal, then export it as a web page.",
+  "followups": [],
+  "model": "claude-opus-5-5",
+  "made_by": "Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's",
+  "wall_seconds": 726,
+  "user_turns": 1,
+  "agent_turns": 25,
+  "tool_calls": 24,
+  "cost_usd": 0.67,
+  "started": "2026-12-22T23:11:35",
+  "source_url": "https://github.com/mikamika06/playset/tree/main/gallery/sky-marble"
+}
