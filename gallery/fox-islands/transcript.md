@@ -1,6 +1,6 @@
-# How Claude Code made Fox Islands
+# How Claude Code made Fox Sky Hop
 
-Model `claude-opus-5-5`, 7.0 minutes, 1 message(s) from the person, 28 agent turns, 27 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
+Model `claude-opus-5-5`, 1.4 minutes, 1 message(s) from the person, 21 agent turns, 20 tool calls. Claude Code (claude -p) in a new empty folder with no settings, CLAUDE.md, memory or skills; its only tools were the playset MCP server's.
 
 Images the agent looked at are left out here; the raw session is in `transcript.jsonl.gz`.
 
@@ -59,7 +59,7 @@ and `export_web`. A client without its own file tools can use `read_file`, `writ
   `"colors"`, `"ease"`, `"control"`, `"ai"`, `"camera"`, `"spawn"`, `"world"`, `"scatter"`,
   `"props"`, `"ops"`.
 - Errors point at yo
-... (21701 more characters)
+... (22260 more characters)
 ```
 
 </details>
@@ -91,314 +91,293 @@ music upbeat: bright major-key pop loop, 124
 
 </details>
 
-`playset.write_file` {"path": "fox_islands.js", "content": "// Fox Islands: a little fox hops across floating sky islands, gathering gems on the way to the flag.\ng.title(\"Fox Islands\", { goal: \"Collect every gem across the sky islands, then reach the flag\" })\ng.world({ sky: \"golden\", ground: false, fog: 0.3, bloom: 0.6 })\n\nconst gap = g.tune(\"gap\", 2.8, { min: 1.5, max: 4.5 })        // edge-to-edge distan
-... (2591 more characters)
+`playset.api_search` {"query": "fox"}
 
 <details><summary>result</summary>
 
 ```text
-{"lines":74,"path":"fox_islands.js"}
+fox (character): chibi fox hero with bushy white-tipped tail (Biped); params color (fur), belly. g.spawn("fox", { at: [0, 0, 0], size: 1.5 })  // as built 0.8 x 1.5 x 1.1 m (w h d), at is the base
+AGENTS.md:102: - animals `fox`, `cat`, `dog`, `bunny`, `frog`, `bear`, `penguin`, `duck`, `pig`, `panda`,
 ```
 
 </details>
 
-`playset.check` {"path": "fox_islands.js"}
+`playset.write_file` {"path": "games/fox_islands.js", "content": "// Fox Sky Hop: a little fox hops across floating sky islands collecting gems, then reaches the flag.\ng.title(\"Fox Sky Hop\", { goal: \"Collect every gem across the sky islands, then reach the flag\" })\ng.world({ sky: \"golden\", ground: false, fog: 0.3, bloom: 0.4 })\n\nconst gap = g.tune(\"gap\", 1.0, { min: 0.6, max: 1.4 })   // scales distances b
+... (2743 more characters)
 
 <details><summary>result</summary>
 
 ```text
-[image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/219e96bb-50f9-4c14-ac18-3a26ad6d15d1/tool-results/mcp-playset-blob-1797972677708-8be6m6.png]
-{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"code":"unknown_api","fix":"did you mean g.win?","line":71,"message":"line 71: g.onWin is not part of the API","severity":"warning"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"runs":3,"sim_seconds":15.0000305,"skills":[],"speedup":0,"step_us":0,"sweeps":[],"tunables":[{"line":5,"max":4.5,"min":1.5,"name":"gap","value":2.8},{"line":6,"max":3.5,"min":1.6,"name":"jump","value":2.4}],"verdict":"ok (1 warning); next: playtest for win rates and difficulty","wall_ms":366.07892}
+wrote games/fox_islands.js (68 lines). Next: check.
 ```
 
 </details>
 
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "g.onWin(() => { g.fx(\"confetti\", fox.pos); g.sfx(\"win\") })\n", "new_text": ""}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "    g.spawn(\"tree\", { at: [x - r + 1.2, y, z + 0.5], scale: 0.8 })", "new_text": "    g.spawn(\"tree\", { at: [x - r + 1.4, y, z + r - 1.6], scale: 0.8 })"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.playtest` {"path": "fox_islands.js"}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[0.7391592,-7.8417406,7.8020506],"code":"unbeatable","fix":"lower the floor at (-0.6, 4.9, 75.9) by 2.6 m, or add a step between (-0.6, 0.1, -3.2) and (-0.6, 4.9, 75.9); or raise jump_height to 6279822.0","max":2.4944525,"message":"no bot won in 24 runs; best progress 47 % (novice platformer, seed 3) at (0.7, -7.8, 7.8)","needs":6279822,"severity":"error","why":["goal at (0.4, 6.4, 77.5) sits on a ledge 4.8 m above the nearest reachable floor at (-0.6, 0.1, -3.2); max jump is 2.5 m","24 of 24 runs lost: \"Out of lives\" (24x)","re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem"]},{"at":[-1,1.45,10.5],"code":"unreachable","fix":"move the floor at (-1.4, 0.6, 9.6) 9.1 m closer to (-0.9, 0.1, -3.2) (gap 12.8 m, clear 4.0 m), or add a platform in the middle; or raise jump_height to 6279822.0","line":34,"max":2.4944525,"message":"pickup at (-1.0, 1.5, 10.5): the jump from (-0.9, 0.1, -3.2) to (-1.4, 0.6, 9.6) is a 12.8 m gap and +0.5 m up; the player clears 4.0 m at that height (jump 2.5 m)","needs":6279822,"severity":"warning","why":["re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem"]},{"at":[1,1.45,10.5],"code":"unreachable","fix":"move the floor at (0.1, 0.6, 9.6) 9.1 m closer to (-0.2, 0.1, -3.2) (gap 12.8 m, clear 4.0 m), or add a platform in the middle; or raise jump_height to 6279822.0","line":35,"max":2.4944525,"message":"pickup at (1.0, 1.5, 10.5): the jump from (-0.2, 0.1, -3.2) to (0.1, 0.6, 9.6) is a 12.8 m gap and +0.5 m up; the player clears 4.0 m at that height (jump 2.5 m)","needs":6279822,"severity":"warning","why":["re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem"]},{"at":[2,2.15,19.7],"code":"unreachable","fix":"move the floor at (0.8, 1.3, 18.8) 18.8 m closer to (-0.2, 0.1, -3.2) (gap 22.1 m, clear 3.6 m), or add a platform in the middle; or raise jump_height to 6279822.0","line":34,"max":2.4944525,"message":"pickup at (2.0, 2.2, 19.7): the jump from (-0.2, 0.1, -3.2) to (0.8, 1.3, 18.8) is a 22.1 m gap and +1.2 m up; the player clears 3.6 m at that height (jump 2.5 m)","needs":6279822,"severity":"warning"},{"at":[4,2.15,19.7],"code":"unreachable","fix":"move the floor at (3.2, 1.3, 18.8) 19.0 m closer to (-0.2,
-... (9130 more characters)
-```
-
-</details>
-
-**Claude:** Quick status: the first playtest showed the islands sit too far apart to jump, so I'm checking their real sizes from above before I respace them.
-
-`playset.screenshot` {"path": "fox_islands.js", "angles": "top", "bot": "none", "at": 0.5}
+`playset.check` {"path": "games/fox_islands.js"}
 
 <details><summary>result</summary>
 
 ```text
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/219e96bb-50f9-4c14-ac18-3a26ad6d15d1/tool-results/mcp-playset-blob-1797972692346-hzhxwg.png]
-{"error":null,"path":".playset/fox_islands-shot.png"}
+[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/bef99b24-8488-44d2-9b55-4231faafc21f/tool-results/mcp-playset-blob-1798011117248-e7tndf.png]
+{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"code":"unknown_color","fix":"known color names: red, crimson, orange, amber, yellow, gold, lime, grass, green, forest, mint, teal, cyan, sky, blue, navy, indigo, violet, purple, plum, pink, rose, brown, wood, ...","line":40,"message":"line 40: unknown color \"hotpink\"","severity":"error"},{"code":"unknown_api","fix":"did you mean g.restart?","line":64,"message":"line 64: g.onStart is not part of the API","severity":"warning"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"runs":3,"sim_seconds":15.0000305,"skills":[],"speedup":0,"step_us":0,"sweeps":[],"tunables":[{"line":5,"max":1.4,"min":0.6,"name":"gap","value":1}],"verdict":"NOT ok: 1 error, 1 warning; fix the errors first","wall_ms":489.39377}
 ```
 
 </details>
 
-`playset.run_steps` {"path": "fox_islands.js", "inputs": "W30 WJ25 W40 .30"}
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "  [-10, 4.6, 50, 3],\n  [-6, 5.2, 59, 2.6],", "new_text": "  [-9, 4.6, 49, 3],\n  [-5, 5.2, 57, 2.6],"}
 
 <details><summary>result</summary>
 
 ```text
-{"error":null,"events":["  0.02 s  touch floating_island#0 fox#9 |player","  0.97 s  touch fox#9 #24 player|pickup","  0.97 s  score fox#9 #24 pickup","  1.25 s  touch floating_island#1 fox#9 |player","  1.68 s  fell fox#9  -18.86646842956543","  1.68 s  died fox#9"],"score":1,"state":"playing","time":2.083332061767578,"track":[{"t":[-1.4739365283844563e-8,0.07811486721038818,2.855556011199951],"time":0.5000001788139343},{"t":[-1.4739365283844563e-8,2.0475006103515625,6.105551719665527],"time":0.9999997019767761},{"t":[0.0007759748841635883,-8.350011825561523,8.244668006896973],"time":1.4999992847442627},{"t":[0.0008302386850118637,-24.35000991821289,9.888290405273438],"time":1.9999988079071045},{"t":[0.0008302386850118637,-27.016674041748047,9.888290405273438],"time":2.083332061767578}],"won":false}
+edited games/fox_islands.js: replaced 1 occurrence (first at line 17). Next: check.
 ```
 
 </details>
 
-`playset.run_steps` {"path": "fox_islands.js", "inputs": "W38 WJ25 W30 .30"}
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "[\"deepskyblue\", \"magenta\", \"lime\", \"gold\", \"orangered\"]", "new_text": "[\"sky\", \"purple\", \"lime\", \"gold\", \"orange\"]"}
 
 <details><summary>result</summary>
 
 ```text
-{"error":null,"events":["  0.02 s  touch floating_island#0 fox#9 |player","  0.80 s  touch fox#9 #24 player|pickup","  0.80 s  score fox#9 #24 pickup","  1.28 s  touch floating_island#1 fox#9 |player"],"score":1,"state":"playing","time":2.0499987602233887,"track":[{"t":[-1.4739365283844563e-8,0.07811486721038818,2.855556011199951],"time":0.5000001788139343},{"t":[-1.4671321046932917e-8,2.4768357276916504,6.105551719665527],"time":0.9999997019767761},{"t":[0.00012756719661410898,0.5850001573562622,9.2672119140625],"time":1.4999992847442627},{"t":[0.00014093442587181926,0.5849126577377319,9.799798011779785],"time":1.9999988079071045},{"t":[0.00014093442587181926,0.5849126577377319,9.799798011779785],"time":2.0499987602233887}],"won":false}
+edited games/fox_islands.js: replaced 1 occurrence (first at line 22). Next: check.
 ```
 
 </details>
 
-`playset.run_steps` {"path": "fox_islands.js", "inputs": "W38 WJ6 W50 .20"}
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "color: \"hotpink\", value: 3 })", "new_text": "color: \"pink\", value: 3 })"}
 
 <details><summary>result</summary>
 
 ```text
-{"error":null,"events":["  0.02 s  touch floating_island#0 fox#9 |player","  0.80 s  touch fox#9 #24 player|pickup","  0.80 s  score fox#9 #24 pickup","  1.60 s  fell fox#9  -18.86646842956543","  1.60 s  died fox#9"],"score":1,"state":"playing","time":1.8999989032745361,"track":[{"t":[-1.4739365283844563e-8,0.07811486721038818,2.855556011199951],"time":0.5000001788139343},{"t":[-1.4671321046932917e-8,0.7617001533508301,6.105551719665527],"time":0.9999997019767761},{"t":[-1.4671321046932917e-8,-10.833551406860352,9.355550765991211],"time":1.4999992847442627},{"t":[-1.4671321046932917e-8,-23.633548736572266,10.88914680480957],"time":1.8999989032745361}],"won":false}
+edited games/fox_islands.js: replaced 1 occurrence (first at line 40). Next: check.
 ```
 
 </details>
 
-`playset.playtest` {"path": "fox_islands.js", "runs": 2, "set": {"gap": 1.5}, "fixes": false, "skill": "expert"}
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "g.onStart(() => g.banner(\"Hop to the flag!\", 2))", "new_text": "g.after(0.3, () => g.banner(\"Hop to the flag!\", 2))"}
 
 <details><summary>result</summary>
 
 ```text
-{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[0.6120407,-7.2741165,7.246741],"code":"unbeatable","message":"no bot won in 2 runs; best progress 23 % (expert platformer, seed 1) at (0.6, -7.3, 7.2)","severity":"error","why":["2 of 2 runs lost: \"Out of lives\" (2x)"]},{"at":[-1,1.45,9.2],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":34,"message":"pickup at (-1.0, 1.5, 9.2) was never taken in 6 runs (spawned at line 34)","severity":"warning"},{"at":[1,1.45,9.2],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":35,"message":"pickup at (1.0, 1.5, 9.2) was never taken in 6 runs (spawned at line 35)","severity":"warning"},{"at":[2,2.15,17.1],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":34,"message":"pickup at (2.0, 2.2, 17.1) was never taken in 6 runs (spawned at line 34)","severity":"warning"},{"at":[4,2.15,17.1],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":35,"message":"pickup at (4.0, 2.2, 17.1) was never taken in 6 runs (spawned at line 35)","severity":"warning"},{"at":[6,2.75,25],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":34,"message":"pickup at (6.0, 2.8, 25.0) was never taken in 6 runs (spawned at line 34)","severity":"warning"},{"at":[8,2.75,25],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":35,"message":"pickup at (8.0, 2.8, 25.0) was never taken in 6 runs (spawned at line 35)","severity":"warning"},{"at":[6,3.35,32.9],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":34,"message":"pickup at (6.0, 3.3, 32.9) was never taken in 6 runs (spawned at line 34)","severity":"warning"},{"at":[8,3.35,32.9],"code":"never_taken","fix":"check that touching it is handled (onTouch with its tag) and that the path to it is clear","line":35,"message":"pickup at (8.0, 3.3, 32.9) was never taken in 6 runs (spawned at line 35)","severity":"warnin
-... (4158 more characters)
+edited games/fox_islands.js: replaced 1 occurrence (first at line 63). Next: check.
 ```
 
 </details>
 
-**Claude:** The bot keeps diving for the floating bonus gem in the gap. I'll put that gem on the start island instead and retest.
+**Claude:** Also fixing the stale comment and other possibly-unknown colours ("violet", "cyan" are listed). Running check:
 
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "// A bonus gem floating in the gap between the first islands, on the jump arc\ng.spawn(\"gem\", { at: [0, 1.6, step * 0.55 + 0.6], tag: \"pickup\", color: \"white\", spin: 120, bob: 0.15 })", "new_text": "// A first gem on the start island to show the way\ng.spawn(\"gem\", { at: [0, 0.6, 2.5], tag: \"pickup\", color: \"white\", spin: 120, bob: 0.15 })"}
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "// Moving cloud platform between island 7 and 8 isn't needed; add a drifting platform as a shortcut bonus", "new_text": "// A drifting wooden platform carries the fox out to a bonus gem"}
 
 <details><summary>result</summary>
 
 ```text
-{"path":"fox_islands.js","replaced":1}
+edited games/fox_islands.js: replaced 1 occurrence (first at line 36). Next: check.
 ```
 
 </details>
 
-`playset.playtest` {"path": "fox_islands.js"}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[0.8522766,-11.594759,8.636951],"code":"unbeatable","fix":"lower the floor at (-0.6, 4.9, 75.9) by 2.6 m, or add a step between (-0.6, 0.1, -3.2) and (-0.6, 4.9, 75.9); or raise jump_height to 3.9; or g.tune(\"gap\", 1.5) (line 5): no value in 1.5..4.5 hits the band; 1.5 comes closest (novice 100 %, expert 100 %); or g.tune(\"jump\", 3.5) (line 6): no value in 1.6..3.5 hits the band; 3.5 comes closest (novice 0 %, expert 50 %)","max":2.4944525,"message":"no bot won in 24 runs; best progress 47 % (novice platformer, seed 7) at (0.9, -11.6, 8.6)","needs":3.897582,"severity":"error","why":["goal at (0.4, 6.4, 77.5) sits on a ledge 4.8 m above the nearest reachable floor at (-0.6, 0.1, -3.2); max jump is 2.5 m","24 of 24 runs lost: \"Out of lives\" (24x)","re-run with jump_height 3.9 (now 2.5): the expert bot succeeds in 2 of 3 runs"]},{"at":[-1,1.45,10.5],"code":"unreachable","fix":"move the floor at (-1.4, 0.6, 9.6) 9.1 m closer to (-0.9, 0.1, -3.2) (gap 12.8 m, clear 4.0 m), or add a platform in the middle; or raise jump_height to 3.1","line":34,"max":2.4944525,"message":"pickup at (-1.0, 1.5, 10.5): the jump from (-0.9, 0.1, -3.2) to (-1.4, 0.6, 9.6) is a 12.8 m gap and +0.5 m up; the player clears 4.0 m at that height (jump 2.5 m)","needs":3.1180656,"severity":"warning","why":["re-run with jump_height 3.1 (now 2.5): the expert bot succeeds in 3 of 3 runs"]},{"at":[1,1.45,10.5],"code":"unreachable","fix":"move the floor at (0.1, 0.6, 9.6) 9.1 m closer to (-0.2, 0.1, -3.2) (gap 12.8 m, clear 4.0 m), or add a platform in the middle; or raise jump_height to 3.1","line":35,"max":2.4944525,"message":"pickup at (1.0, 1.5, 10.5): the jump from (-0.2, 0.1, -3.2) to (0.1, 0.6, 9.6) is a 12.8 m gap and +0.5 m up; the player clears 4.0 m at that height (jump 2.5 m)","needs":3.1180656,"severity":"warning","why":["re-run with jump_height 3.1 (now 2.5): the expert bot succeeds in 3 of 3 runs"]},{"at":[2,2.15,19.7],"code":"unreachable","fix":"move the floor at (0.8, 1.3, 18.8) 18.8 m closer to (-0.2, 0.1, -3.2) (gap 22.1 m, clear 3.6 m), or add a platform in the middle; or raise jump_height to 6279822.0","line":34,"max":2.4944525,"message":"pickup at (2.0, 2.2, 19.7): the jump from (-0.2, 0.1, -3.2) to (0.8, 1.3, 18.8) is a 22.1 m gap and +1.2 
-... (9650 more characters)
-```
-
-</details>
-
-**Claude:** Closing the gaps to 1.5 m lets every bot win. I'll try 2.0 m to see if I can keep some challenge.
-
-`playset.playtest` {"path": "fox_islands.js", "set": {"gap": 2}, "fixes": false}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":true,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"code":"too_hard","fix":"aim for novice 40-80 %: wider platforms, slower enemies, more time; see the sweep lines if the game declares g.tune values","message":"novice wins 1/8 while expert wins 6/8: a first-time player will not finish","severity":"warning"},{"at":[0.5430114,1.320554,11.64524],"code":"falls_here","fix":"shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster","line":24,"message":"a first-timer misses the jump near (0.5, 1.3, 11.6): 8 of 8 novice runs (good 2/8, expert 2/8) leave the lip at 3 m/s and drop into the 3.1 m gap","severity":"warning","why":["line 24: g.spawn(\"floating_island\", { at: [x, y, z], params: { radius: r, depth: r * 1.4, seed: i + 3 } })"]},{"at":[3.8029947,1.4973043,38.88968],"code":"camera_inside","fix":"move the camera or the checkpoint so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player","message":"the camera goes inside the checkpoint in 2 of 28 runs, so the frame is black or one colour: 0.9 s from 25.0 s (novice platformer, seed 5, after no keys for 0.3 s, now W), player at (3.8, 1.5, 38.9), camera at (5.8, 6.2, 33.5)","severity":"warning"},{"at":[0.44323817,-12.939953,17.438864],"code":"loss_cluster","message":"4 of 14 losses \"Out of lives\" within 3 m of (0.4, -12.9, 17.4), after 32 s on average","severity":"info"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"run_list":[{"bot":"platformer","falls":5,"fell_at":[[1.2,1.3,12],[3.7,1.8,21.3],[5,3.2,37.8],[0.3,3.8,46.4]],"message":"Out of lives","outcome":"lost","progress":0.76,"score":11,"seed":1,"skill":"novice","time":47.1},{"bot":"platformer","falls":5,"fell_at":[[0.8,1.3,11.8],[5.2,3.1,38.3],[5,3,38.2],[-0.1,3.8,46.4]],"message":"Out of lives","outcome":"lost","progress":0.81,"score":12,"seed":2,"skill":"novice","time":52.5},{"bot":"platformer","falls":5,"fell_at":[[0.8,1.3,11.6],[0.7,1.3,12.2],[3.7,1.8,21.3],[0,3.6,46.6]],"message":"Out of lives","outcome":"lost","progress":0.72,"score":11,"seed":3,"skill":"novice","time":34.5},{"bot":"platformer","falls":5,"fell_at":[[0.8,1.3,11.7],[0,0.8,3.7],[3.8,1.8,21.3],[5,3.2,37.8]],"m
-... (4860 more characters)
-```
-
-</details>
-
-**Claude:** At 2.0 m novices win only 1 in 8. I'll set the gap to 1.6 m and move the checkpoint off the camera's path.
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "g.tune(\"gap\", 2.8,", "new_text": "g.tune(\"gap\", 1.6,"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "g.spawn(\"checkpoint\", { at: [path[4][0], path[4][1], path[4][2] - 1.5] })", "new_text": "g.spawn(\"checkpoint\", { at: [path[4][0] + 2.2, path[4][1], path[4][2] + 1.2] })"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.playtest` {"path": "fox_islands.js", "fixes": false}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":true,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[0.55355513,1.3283308,10.962113],"code":"falls_here","fix":"shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster","line":24,"message":"a first-timer misses the jump near (0.6, 1.3, 11.0): 5 of 8 novice runs (good 2/8, expert 1/8) leave the lip at 3 m/s and drop into the 2.7 m gap","severity":"warning","why":["line 24: g.spawn(\"floating_island\", { at: [x, y, z], params: { radius: r, depth: r * 1.4, seed: i + 3 } })"]},{"at":[0.31988272,5.6287937,67.98578],"code":"boring","fix":"put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch","message":"79 s without a score, pickup, hit or checkpoint (novice platformer, seed 1, from 41 s near (0.3, 5.6, 68.0)); median longest quiet stretch 2 s","severity":"warning"},{"at":[0.55838907,-13.004209,17.102278],"code":"loss_cluster","message":"3 of 10 losses \"Out of lives\" within 3 m of (0.6, -13.0, 17.1), after 39 s on average","severity":"info"},{"at":[0.2537708,-13.448528,8.478116],"code":"loss_cluster","message":"3 of 10 losses \"Out of lives\" within 3 m of (0.3, -13.4, 8.5), after 19 s on average","severity":"info"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"run_list":[{"bot":"platformer","falls":3,"fell_at":[[0.7,1.3,10.8],[5.2,3.1,36.7],[0.6,1.3,10.9]],"outcome":"timeout","progress":0.99,"score":14,"seed":1,"skill":"novice","time":120},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":15,"seed":2,"skill":"novice","time":22.6},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":15,"seed":3,"skill":"novice","time":21.6},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":15,"seed":4,"skill":"novice","time":22.1},{"bot":"platformer","falls":5,"fell_at":[[4.8,3.1,36.5],[5,3.2,36.1],[-1.1,5.4,62.8],[0.4,1.3,11.1]],"message":"Out of lives","outcome":"lost","progress":0.99,"score":11,"seed":5,"skill":"novice","time":46.4},{"bot":"platformer","falls":5,"fell_at":[[4.9,3.1,36.6],[0.5,1.3,11],[0.5,1.3,11],[0.5,1.3,11]],"message":"Out of lives","outcome":"lost","progress":0.64,"score":9,"seed":6,"skill":"novice","time":27.6},{"bo
-... (4417 more characters)
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "// A first gem on the start island to show the way\ng.spawn(\"gem\", { at: [0, 0.6, 2.5], tag: \"pickup\", color: \"white\", spin: 120, bob: 0.15 })\n", "new_text": ""}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "const R = 3.2", "new_text": "const R = 3.6"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.playtest` {"path": "fox_islands.js", "fixes": false}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":true,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[3.7893248,2.0287027,21.42674],"code":"falls_here","fix":"shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster","line":24,"message":"a first-timer misses the jump near (3.8, 2.0, 21.4): 3 of 8 novice runs (good 2/8, expert 2/8) leave the lip at 3 m/s and drop into the 2.7 m gap","severity":"warning","why":["line 24: g.spawn(\"floating_island\", { at: [x, y, z], params: { radius: r, depth: r * 1.4, seed: i + 3 } })"]},{"at":[7.5883408,3.2285984,37.13346],"code":"boring","fix":"put a pickup, an enemy or a checkpoint every 10-15 s of travel along that stretch","message":"97 s without a score, pickup, hit or checkpoint (novice platformer, seed 2, from 23 s near (7.6, 3.2, 37.1)); median longest quiet stretch 3 s","severity":"warning"},{"at":[3.9375453,1.3534033,43.166164],"code":"camera_inside","fix":"move the camera or the checkpoint so they do not overlap; with g.camera.follow, a shorter distance or more height keeps it out of solids behind the player","message":"the camera goes inside the checkpoint in 3 of 28 runs, so the frame is black or one colour: 0.9 s from 16.0 s (good platformer, seed 7, after W+Space for 0.5 s, now W), player at (3.9, 1.4, 43.2), camera at (5.1, 6.2, 37.8)","severity":"warning"},{"at":[3.3969858,-12.260387,28.384972],"code":"loss_cluster","message":"4 of 12 losses \"Out of lives\" within 3 m of (3.4, -12.3, 28.4), after 38 s on average","severity":"info"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"run_list":[{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":1,"skill":"novice","time":24.4},{"bot":"platformer","falls":1,"fell_at":[[-2.9,5,66.4]],"outcome":"timeout","progress":0.88,"score":14,"seed":2,"skill":"novice","time":120},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":3,"skill":"novice","time":25.9},{"bot":"platformer","falls":5,"fell_at":[[5,3.1,39.8],[3.7,2,21.6],[5.6,3.2,39.8],[5.1,3,39.9]],"message":"Out of lives","outcome":"lost","progress":0.63,"score":8,"seed":4,"skill":"novice","time":43.9},{"bot":"platformer","falls":1,"fell_at":[[0.7,1.3,12.7]],"message":"
-... (4743 more characters)
-```
-
-</details>
-
-**Claude:** Novice wins are still low (3/8) because the islands' solid edges are smaller than they look. I'll tighten the gaps a bit more and move the checkpoint again.
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "g.tune(\"gap\", 1.6,", "new_text": "g.tune(\"gap\", 1.1,"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "[path[4][0] + 2.2, path[4][1], path[4][2] + 1.2]", "new_text": "[path[4][0] + 1.5, path[4][1], path[4][2] + 2.2]"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.edit_file` {"path": "fox_islands.js", "old_text": "  [0, 0.5, step + 1.3, R],", "new_text": "  [0, 0.5, step + 0.9, R],"}
-
-<details><summary>result</summary>
-
-```text
-{"path":"fox_islands.js","replaced":1}
-```
-
-</details>
-
-`playset.playtest` {"path": "fox_islands.js"}
-
-<details><summary>result</summary>
-
-```text
-{"beatable":true,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[{"at":[3.7018352,2.0287647,20.007229],"code":"falls_here","fix":"shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster","line":24,"message":"a first-timer misses the jump near (3.7, 2.0, 20.0): 4 of 8 novice runs (good 0/8, expert 1/8) leave the lip at 3 m/s and drop into the 2.2 m gap","severity":"warning","why":["line 24: g.spawn(\"floating_island\", { at: [x, y, z], params: { radius: r, depth: r * 1.4, seed: i + 3 } })"]},{"at":[3.4557538,-12.169668,27.129185],"code":"loss_cluster","message":"2 of 6 losses \"Out of lives\" within 3 m of (3.5, -12.2, 27.1), after 28 s on average","severity":"info"}],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"run_list":[{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":1,"skill":"novice","time":22.2},{"bot":"platformer","falls":2,"fell_at":[[0.1,0.8,3.1],[3.3,2,20]],"message":"You made it!","outcome":"won","progress":1,"score":14,"seed":2,"skill":"novice","time":32},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":3,"skill":"novice","time":22.9},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":4,"skill":"novice","time":22.1},{"bot":"platformer","falls":5,"fell_at":[[0.1,0.8,3.7],[5,3.2,37.5],[3.9,2,20],[0.6,1.3,11.5]],"message":"Out of lives","outcome":"lost","progress":0.61,"score":8,"seed":5,"skill":"novice","time":31.9},{"bot":"platformer","falls":2,"fell_at":[[3.4,2,20.1],[0.4,0.8,2.8]],"message":"You made it!","outcome":"won","progress":1,"score":14,"seed":6,"skill":"novice","time":28.8},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":7,"skill":"novice","time":23},{"bot":"platformer","falls":5,"fell_at":[[3.4,2,20.2],[0.5,0.8,2.7],[4.1,2,20],[-0.1,0.8,2.5]],"message":"Out of lives","outcome":"lost","progress":0.44,"score":4,"seed":8,"skill":"novice","time":24.3},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":1,"skill":"good","time":19.8},{"bot":"platformer","message":"You made it!","outcome":"won","progress":1,"score":14,"seed":2,"skill
-... (3489 more characters)
-```
-
-</details>
-
-**Claude:** Now novices win 6/8 and good and expert bots win 8/8. Next I'll watch a clip to check how it looks.
-
-`playset.clip` {"path": "fox_islands.js", "seconds": 18}
+`playset.check` {"path": "games/fox_islands.js"}
 
 <details><summary>result</summary>
 
 ```text
 [image: the agent looked at a rendered frame]
-[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/219e96bb-50f9-4c14-ac18-3a26ad6d15d1/tool-results/mcp-playset-blob-1797973069668-0ayfd2.png]
-{"error":null,"files":[".playset/fox_islands-clip.gif",".playset/fox_islands-clip-sheet.png"]}
+[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/bef99b24-8488-44d2-9b55-4231faafc21f/tool-results/mcp-playset-blob-1798011131189-to9ddl.png]
+{"beatable":false,"bot":"platformer","caps":{"accel":46.312496,"body_height":1.5057502,"gravity":20,"jump_gap":4.708191,"jump_height":2.4944525,"measured":true,"min_turn_radius":0,"run_speed":6.5,"top_speed":6.5},"findings":[],"game":"fox_islands.js","genre":"platformer","goal":"Collect every gem across the sky islands, then reach the flag","loaded":true,"runs":3,"sim_seconds":15.0000305,"skills":[],"speedup":0,"step_us":0,"sweeps":[],"tunables":[{"line":5,"max":1.4,"min":0.6,"name":"gap","value":1}],"verdict":"ok (0 warnings); next: playtest for win rates and difficulty","wall_ms":471.9941}
 ```
 
 </details>
 
-**Claude:** It looks good: the fox hops across the islands, picks up gems and wins. Exporting now.
-
-`playset.export_web` {"path": "fox_islands.js", "out": "dist/fox_islands.html", "title": "Fox Islands"}
+`playset.playtest` {"path": "games/fox_islands.js"}
 
 <details><summary>result</summary>
 
 ```text
-{"out":"dist/fox_islands.html"}
+fox_islands.js: NOT beatable: unbeatable: no bot won in 24 runs; best progress 55 % (good platformer, seed 8) at (12.1, -0.4, 28.6) (1 error, 7 warnings)
+  ran      28 runs (platformer bot) in 2.3 s, 409 s of play, 176x real time
+  goal     Collect every gem across the sky islands, then reach the flag
+  player   jump 2.5 m, gap 4.7 m, run 6.5 m/s, reach 4.0 m above a floor
+  wins     novice 0/8 (best 54 %), good 0/8 (best 55 %), expert 0/8 (best 54 %)
+  error    unbeatable: no bot won in 24 runs; best progress 55 % (good platformer, seed 8) at (12.1, -0.4, 28.6)
+           why: 24 of 24 runs lost: "Out of lives" (24x)
+           why: re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem
+  warning  never_taken: pickup at (4.0, 4.3, 38.0) was never taken in 28 runs (spawned at line 29)
+           why: re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  never_taken: pickup at (-4.0, 5.2, 42.0) was never taken in 28 runs (spawned at line 29)
+           why: re-run with up to 3x jump_height (7.5) still fails: height alone is not the problem
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  never_taken: pickup at (-9.0, 5.8, 49.0) was never taken in 28 runs (spawned at line 29)
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  never_taken: pickup at (-5.0, 6.3, 57.0) was never taken in 28 runs (spawned at line 29)
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  unreachable: pickup at (12.0, 4.5, 28.0) floats 1.5 m from the nearest reachable floor at (12.0, 2.7, 29.5) (+1.6 m height); nothing to stand on near it
+           fix: put a platform under the pickup (line 35) or move it next to the floor at (12.0, 2.7, 29.5)
+  warning  unreachable: pickup at (-16.0, 5.9, 42.0) floats 6.7 m from the nearest reachable floor at (-11.1, 4.7, 46.7) (+1.0 m height); nothing to stand on near it
+           fix: put a platform under the pickup (line 40) or move it next to the floor at (-11.1, 4.7, 46.7)
+  warning  falls_here: a first-timer misses the jump near (-0.2, 0.6, 4.3): 8 of 8 novice runs (good 8/8, expert 8/8) leave the lip at 5 m/s and drop into the 2.2 m gap
+           why: line 26: g.spawn("f
+... (382 more characters)
 ```
 
 </details>
 
-**Claude:** I made **Fox Islands**, a 3D platformer where a little fox hops across floating sky islands, and exported it as a web page. Bots can beat it at every skill level.
+`playset.screenshot` {"path": "games/fox_islands.js", "angles": "top", "at": 0.5, "bot": "none"}
+
+<details><summary>result</summary>
+
+```text
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/bef99b24-8488-44d2-9b55-4231faafc21f/tool-results/mcp-playset-blob-1798011138694-bromoy.png]
+{"error":null,"path":"games/.playset/fox_islands-shot.png"}
+```
+
+</details>
+
+`playset.run_steps` {"path": "games/fox_islands.js", "inputs": ".60 W30 WJ20 W40 .30"}
+
+<details><summary>result</summary>
+
+```text
+180 frames (3.00 s) of fox_islands.js
+state playing score 2 health 3 lives 5
+
+player every 0.5 s:
+  0.50 s  player (-0.00, 0.08, 0.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.00 s  player (-0.00, 0.08, 0.00)  speed 0.0 m/s  vy 0.0  grounded
+  1.50 s  player (-0.00, 0.08, 2.88)  speed 6.5 m/s  vy 0.0  grounded
+  2.00 s  player (-0.00, 1.81, 6.13)  speed 6.5 m/s  vy -8.5
+  2.50 s  player (-0.00, 0.58, 9.38)  speed 6.5 m/s  vy 0.0  grounded
+  3.00 s  player (-0.00, 0.58, 9.59)  speed 0.0 m/s  vy 0.0  grounded
+
+events:
+  0.02 s  touch fox#0 floating_island#1 player|
+  1.65 s  touch platform#20 gem#21 |pickup
+  1.70 s  touch fox#0 #18 player|pickup
+  1.70 s  score fox#0 #18 pickup
+  2.12 s  touch fox#0 floating_island#2 player|
+  2.47 s  touch fox#0 #3 player|pickup
+  2.47 s  score fox#0 #3 pickup
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "// Bonus gems floating over the gaps (collected mid-jump)\ng.spawn(\"gem\", { at: [0, 2.2, 5 * gap], tag: \"pickup\", spin: 120, bob: 0.2, color: \"violet\" })\ng.spawn(\"gem\", { at: [12 * gap, 4.2, 28 * gap], tag: \"pickup\", spin: 120, bob: 0.2, color: \"cyan\" })\n\n// A drifting wooden platform carries the fox out to a bonus gem\nconst mover = g.s
+... (1062 more characters)
+
+<details><summary>result</summary>
+
+```text
+edited games/fox_islands.js: replaced 1 occurrence (first at line 32). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/fox_islands.js"}
+
+<details><summary>result</summary>
+
+```text
+fox_islands.js: NOT beatable: unbeatable: no bot won in 24 runs; best progress 74 % (novice platformer, seed 8) at (-9.2, 5.4, 48.8) (1 error, 3 warnings)
+  ran      28 runs (platformer bot) in 7.9 s, 549 s of play, 70x real time
+  goal     Collect every gem across the sky islands, then reach the flag
+  player   jump 2.5 m, gap 4.7 m, run 6.5 m/s, reach 4.0 m above a floor
+  wins     novice 0/8 (best 74 %), good 0/8 (best 64 %), expert 0/8 (best 64 %)
+  error    unbeatable: no bot won in 24 runs; best progress 74 % (novice platformer, seed 8) at (-9.2, 5.4, 48.8)
+           why: 2 of 24 runs gave up on the goal near (1.3, 1.3, 12.2)
+           why: 24 of 24 runs lost: "Out of lives" (24x)
+           why: re-run with jump_height 4.6 (now 2.5): the expert bot succeeds in 1 of 3 runs
+           fix: g.tune("gap", 0.8) (line 5): measured novice 50 %, expert 100 % at that value
+  warning  never_taken: pickup at (-5.0, 6.3, 57.0) was never taken in 28 runs (spawned at line 29)
+           why: re-run with jump_height 4.6 (now 2.5): the expert bot succeeds in 1 of 3 runs
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  never_taken: pickup at (-16.5, 5.2, 42.0) was never taken in 28 runs (spawned at line 40)
+           why: bots tried 1 times and gave up after 8 s without getting closer; closest 2.6 m, last seen at (12.6, 3.4, 33.3)
+           why: re-run with jump_height 4.5 (now 2.5): the expert bot succeeds in 2 of 3 runs
+           fix: check that touching it is handled (onTouch with its tag) and that the path to it is clear
+  warning  falls_here: a first-timer misses the jump near (9.2, 3.4, 33.3): 4 of 8 novice runs (good 8/8, expert 8/8) leave the lip at 3 m/s and drop into the 2.6 m gap
+           why: line 26: g.spawn("floating_island", { at: p, params: { radius: r, depth: r * 1.4, seed: i + 3 } })
+           fix: shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster
+  info     loss_cluster: 16 of 28 losses "Out of lives" within 3 m of (3.7, -10.9, 36.8), after 20 s on average
+  sweep    tune gap (novice/expert wins): 0.6 -> 75/25 %, 0.8 -> 50/100 %, 1 -> 0/0 %, 1.2 -> 0/0 %, 1.4 -> 0/0 %
+```
+
+</details>
+
+`playset.edit_file` {"path": "games/fox_islands.js", "old_text": "g.tune(\"gap\", 1.0,", "new_text": "g.tune(\"gap\", 0.8,"}
+
+<details><summary>result</summary>
+
+```text
+edited games/fox_islands.js: replaced 1 occurrence (first at line 5). Next: check.
+```
+
+</details>
+
+`playset.playtest` {"path": "games/fox_islands.js"}
+
+<details><summary>result</summary>
+
+```text
+fox_islands.js: beatable: novice 6/8, good 8/8, expert 8/8; fastest win 15.6 s (0 errors, 1 warning)
+  ran      28 runs (platformer bot) in 0.5 s, 469 s of play, 988x real time
+  goal     Collect every gem across the sky islands, then reach the flag
+  player   jump 2.5 m, gap 4.7 m, run 6.5 m/s, reach 4.0 m above a floor
+  wins     novice 6/8 (19 s), good 8/8 (17 s), expert 8/8 (16 s)
+  warning  falls_here: a first-timer misses the jump near (8.6, 3.4, 26.8): 3 of 8 novice runs (good 0/8, expert 0/8) leave the lip at 3 m/s and drop into the 2.0 m gap
+           why: line 26: g.spawn("floating_island", { at: p, params: { radius: r, depth: r * 1.4, seed: i + 3 } })
+           fix: shorten the gap or widen the landing, add a catch platform under it, or lengthen the run-up so players arrive faster
+```
+
+</details>
+
+**Claude:** The game can be won now: the test bots win 6 of 8 times on novice and every time on good and expert. Next I'm recording a short clip to check how it looks, then I'll export it.
+
+`playset.clip` {"path": "games/fox_islands.js", "seconds": 8, "start": 4}
+
+<details><summary>result</summary>
+
+```text
+[image: the agent looked at a rendered frame]
+[Image: source: ~/.claude/projects/-tmp-gallery-fox-islands/bef99b24-8488-44d2-9b55-4231faafc21f/tool-results/mcp-playset-blob-1798011171778-go0m6x.png]
+{"error":null,"files":["games/.playset/fox_islands-clip.gif","games/.playset/fox_islands-clip-sheet.png"]}
+```
+
+</details>
+
+**Claude:** Looks good — fox, islands, gems, ferry and checkpoint all read well. Exporting:
+
+`playset.export_web` {"path": "games/fox_islands.js", "out": "dist/fox_islands.html", "title": "Fox Sky Hop"}
+
+<details><summary>result</summary>
+
+```text
+wrote dist/fox_islands.html (3.09 MB, engine 2.19 MB packed); open it in a browser or put it on any static host
+```
+
+</details>
+
+**Claude:** I made **Fox Sky Hop** and exported it as a web page.
 
 **Files**
-- Game source: `fox_islands.js`
-- Web page: `dist/fox_islands.html`, a single file you open from disk in a browser.
-- Recorded clip: `.playset/fox_islands-clip.gif`
+- Game source: `games/fox_islands.js`
+- Web page: `dist/fox_islands.html` (3.1 MB, one self-contained file you can open straight from disk or put on any static host)
+- Gameplay clip: `games/.playset/fox_islands-clip.gif`
 
 **The game**
-- You play a fox on a chain of 9 islands floating above a sea of clouds at golden hour. The islands zig-zag and climb steadily toward the finish.
-- 14 gems sit on the 7 middle islands. You have to collect all of them before the flag on the last island counts.
-- There's a checkpoint halfway, you have 5 lives, and falling off costs a life.
-- Controls: WASD to move, Space to jump (hold it to jump higher), Shift to run.
-- It has jump sounds, dust when you land, and upbeat music.
+- You play a little fox (WASD to move, Space to jump, hold Space to jump higher, Shift to run). The fox hops along 10 floating sky islands that climb upward, with clouds below and a golden sunset sky.
+- There are 9 gems. The flag only counts once you've collected all of them.
+- One side detour: a moving wooden platform carries you to a small island with a big pink gem worth 3.
+- There's a checkpoint halfway, you get 5 lives, falling into the clouds costs a life, and upbeat music plays throughout.
+- The distance between islands is a tunable value called `gap`, set to 0.8.
 
-**Playtest results (8 bot runs per skill level)**
+**Testing**
+- At first, none of the bots could finish. I had placed two gems floating in mid-air over gaps, which drew the bots into falls, and the islands were too far apart.
+- I moved those gems onto islands and set the island spacing to the value the playtest suggested.
+- After the changes, bots won 6 of 8 runs on novice and 8 of 8 on both good and expert, in about 16–19 seconds.
+- One warning remains: novice players sometimes miss the jump onto the checkpoint island. I left it as the one tricky jump in the level.
+- I checked the recorded clip and everything looks right: the fox, islands, gems, moving platform and checkpoint.
 
-| Skill | Wins | Typical time |
-|---|---|---|
-| Novice | 6/8 | about 23 s |
-| Good | 8/8 | about 20 s |
-| Expert | 8/8 | about 17 s |
-
-**Tuning that got it there**
-- **Gap size:** the islands' solid edges are about half a metre smaller than they look, so jumps were longer than they seemed. At the first spacing no bot could win. I narrowed the gaps from 2.8 m to 1.1 m and made the middle islands a bit bigger.
-- **Floating bonus gem:** I first put a gem in the air between the first two islands, but bots kept jumping for it and falling. I took it out.
-- **Checkpoint:** the camera sometimes ended up inside it and showed a blank frame, so I moved it to a spot where that shouldn't happen. It didn't come up again in the last playtest.
-
-**Still rough**
-- The jump with a sideways step around the third island is the hardest one: 4 of 8 novice runs fell there at least once.
-- A bot that wanders aimlessly still falls off the start island. That's expected, since there are no rails at the island edges.
-
-To make it harder, raise `gap` (line 5, currently 1.1). At 2.0, novices won only 1 in 8 runs.
+One small oddity: the "Gems" counter on screen is really a score, so the pink gem adds 3 and a full run ends at 11, not 9.
 
