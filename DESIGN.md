@@ -303,8 +303,11 @@ With the span they win 8/8 at every skill. `crates/playset-script/tests/shots.rs
 load, or the previous camera's yaw) and moves the eye by the same offset as the look point, so
 it pans with the target and never rotates, whatever the player aims at. Before, the yaw was read
 back from the lagging eye each frame and drifted by up to 33 degrees while a twinstick player
-strafed. Defaults: twinstick 8 m back and 11.5 m up (55 degrees down, 14 m away), other topdown
-controllers 7 m back and 9 m up (52 degrees), so walls and characters show their sides.
+strafed. Defaults: twinstick 5.6 m back and 8 m up (55 degrees down, 9.8 m away), other topdown
+controllers 6 m back and 7.7 m up (52 degrees), so walls and characters show their sides and the
+hero passes the far-view framing goal. A call that gives only one of `distance` or `height` takes
+the other from the earlier pair (8 / 11.5 twinstick, 7 / 9 otherwise), so games that set one
+number keep the framing they were built with.
 The default lens is 30 degrees with the eye moved 1.546 times farther along the same arm, so the
 player keeps its size on screen while vertical edges lean less toward the bottom of the frame: at
 pixel (1180, 300) of 1280x720 a topdown pillar leans 26 degrees instead of 36 (28.5 instead of 39
@@ -1635,13 +1638,17 @@ camera-to-player distance count, so a far slime down a follow camera's corridor 
 `check` stands still for 3 s after its first 75 steps and takes the median of samples every 15
 steps; `playtest` samples the main bot runs every 60 steps after the first second. Thresholds: the
 player under 1/14 of the view or the median enemy under 1/25 is `camera_far`; the player over 1/3
-is `camera_close`. Sizes are reported in pixels of a 720 px view.
+is `camera_close`. Sizes are reported in pixels of a 720 px view. Far-view genres (`topdown`,
+`twinstick`) are held higher, because a gallery page shows a game about 467 px tall: the goals are
+1/8 for the player (58 px there) and 1/14 for enemies (33 px), and `camera_far` fires below 0.9 of
+either (`framing::goals`).
 
 The fix is measured, not guessed. The `g.camera.<rig>(...)` call is found in the source; its
 height and distance (or the measured eye offset when the script leaves them at the default) are
 scaled by the size ratio, the game is loaded with a line-1 prefix that wraps that `g.camera` method
 to force the new values, the player is measured again after 1.5 s idle, and up to two secant steps
-bring it within 8 % of the goal (1/10 for the player, larger when enemies would stay under 1/18;
+bring it within 8 % of the goal (1/10 for the player, larger when enemies would stay under 1/18,
+1/8 and 1/14 for far-view genres;
 1/5 for a close camera). The fix is the rewritten call with the other options kept, for example
 `line 12: g.camera.topdown(player, { height: 10, distance: 4 })  (now height 22, distance 8.5;
 measured with that camera: the robot 70 px, 1/10 of the view, skeletons about 1/10)`. Scaling

@@ -130,8 +130,8 @@ pub fn rig_defaults(kind: RigKind, ctrl: Option<CtrlKind>) -> (f32, f32, f32) {
         (RigKind::Chase, Some(CtrlKind::Kart)) => (3.6, 1.6, 58.0),
         (RigKind::Chase, _) => (7.0, 3.0, 60.0),
         (RigKind::Orbit, _) => (22.0, 10.0, 50.0),
-        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (8.0, 11.5, TOPDOWN_FOV),
-        (RigKind::TopDown, _) => (7.0, 9.0, TOPDOWN_FOV),
+        (RigKind::TopDown, Some(CtrlKind::TwinStick)) => (5.6, 8.0, TOPDOWN_FOV),
+        (RigKind::TopDown, _) => (6.0, 7.7, TOPDOWN_FOV),
         (RigKind::Side, _) => (16.0, 2.5, 45.0),
         (RigKind::Fixed, _) => (10.0, 6.0, 55.0),
     }
@@ -462,7 +462,10 @@ impl Core {
             v => rig.point = v.vec3().ok_or_else(|| format!("g.camera.{kind_name}: target must be an entity or [x, y, z], got {}.", v.describe()))?,
         }
         let ctrl = rig.target.and_then(|t| self.store.get(t)).and_then(|e| e.ctrl);
-        let (d, h, f) = rig_defaults(kind, ctrl);
+        let (mut d, mut h, f) = rig_defaults(kind, ctrl);
+        if kind == RigKind::TopDown && o.has(&["distance", "dist"]) != o.has(&["height"]) {
+            (d, h) = if ctrl == Some(CtrlKind::TwinStick) { (8.0, 11.5) } else { (7.0, 9.0) };
+        }
         rig.distance = o.num_or(&["distance", "dist"], d)?;
         rig.height = o.num_or(&["height"], h)?;
         rig.fov = o.num_or(&["fov"], f)?;

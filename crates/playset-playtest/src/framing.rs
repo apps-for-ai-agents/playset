@@ -10,9 +10,27 @@ pub const ENEMY_MIN: f32 = 1.0 / 25.0;
 pub const PLAYER_MAX: f32 = 1.0 / 3.0;
 pub const PLAYER_GOAL: f32 = 0.1;
 pub const ENEMY_GOAL: f32 = 1.0 / 18.0;
+pub const PLAYER_FAR_VIEW_GOAL: f32 = 1.0 / 8.0;
+pub const ENEMY_FAR_VIEW_GOAL: f32 = 1.0 / 14.0;
+const FAR_VIEW_SLACK: f32 = 0.9;
 pub const PLAYER_CLOSE_GOAL: f32 = 0.2;
 pub const ASPECT: f32 = 16.0 / 9.0;
 pub const VIEW_PX: u32 = 720;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Goals {
+    pub player: f32,
+    pub enemy: f32,
+    pub player_min: f32,
+    pub enemy_min: f32,
+}
+
+pub fn goals(genre: Genre) -> Goals {
+    match genre {
+        Genre::TwinStick | Genre::TopDown => Goals { player: PLAYER_FAR_VIEW_GOAL, enemy: ENEMY_FAR_VIEW_GOAL, player_min: PLAYER_FAR_VIEW_GOAL * FAR_VIEW_SLACK, enemy_min: ENEMY_FAR_VIEW_GOAL * FAR_VIEW_SLACK },
+        _ => Goals { player: PLAYER_GOAL, enemy: ENEMY_GOAL, player_min: PLAYER_MIN, enemy_min: ENEMY_MIN },
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Framing {
@@ -281,29 +299,30 @@ pub fn findings(loader: &dyn Loader, genre: Genre, m: &Measured) -> Vec<Finding>
         }
         parts.join(" and ")
     };
-    let far = m.player.is_some_and(|f| f < PLAYER_MIN) || m.enemies.is_some_and(|f| f < ENEMY_MIN);
+    let want = goals(genre);
+    let far = m.player.is_some_and(|f| f < want.player_min) || m.enemies.is_some_and(|f| f < want.enemy_min);
     let close = !far && m.player.is_some_and(|f| f > PLAYER_MAX);
     if !far && !close {
         return out;
     }
     let (code, msg) = if far {
-        ("camera_far", format!("the camera is so far away that {}; aim for the player at about 1/10 of the view height and enemies at 1/18 or more, or the action is unreadable specks", sizes()))
+        ("camera_far", format!("the camera is so far away that {}; aim for the player at about {} of the view height and enemies at {} or more, or the action is unreadable specks", sizes(), one_in(want.player), one_in(want.enemy)))
     } else {
         ("camera_close", format!("the camera is so close that {}, which hides what is ahead", sizes()))
     };
     let mut f = Finding::warning(code, msg).line(line);
     let goal = if far {
         match (m.player, m.enemies) {
-            (Some(pf), Some(ef)) => PLAYER_GOAL.max(pf * ENEMY_GOAL / ef.max(1e-4)).min(PLAYER_MAX * 0.75),
-            _ => PLAYER_GOAL,
+            (Some(pf), Some(ef)) => want.player.max(pf * want.enemy / ef.max(1e-4)).min(PLAYER_MAX * 0.75),
+            _ => want.player,
         }
     } else {
         PLAYER_CLOSE_GOAL
     };
-    let player_ok = m.player.map(|f| f >= PLAYER_GOAL * 0.9).unwrap_or(false);
+    let player_ok = m.player.map(|f| f >= want.player * FAR_VIEW_SLACK).unwrap_or(false);
     if far && player_ok {
         if let Some(ef) = m.enemies {
-            let k = ENEMY_GOAL / ef.max(1e-4);
+            let k = want.enemy / ef.max(1e-4);
             let name = m.enemy_name.unwrap_or("enemy");
             let spawn = loader.source().and_then(|src| src.lines().position(|l| l.contains(&format!("g.spawn(\"{name}\""))).map(|i| i as u32 + 1));
             let at = spawn.map(|l| format!("line {l}: ")).unwrap_or_default();
@@ -315,8 +334,8 @@ pub fn findings(loader: &dyn Loader, genre: Genre, m: &Measured) -> Vec<Finding>
                 num_after(&t, "size")
             });
             let fix = match now {
-                Some(n) => format!("{at}spawn the {name}s with size: {} instead of {} to make them about {} of the view; the camera is fine for {who}", num(n * k), num(n), one_in(ENEMY_GOAL)),
-                None => format!("{at}spawn the {name}s with size: {} to make them about {} of the view; the camera is fine for {who}", num(k), one_in(ENEMY_GOAL)),
+                Some(n) => format!("{at}spawn the {name}s with size: {} instead of {} to make them about {} of the view; the camera is fine for {who}", num(n * k), num(n), one_in(want.enemy)),
+                None => format!("{at}spawn the {name}s with size: {} to make them about {} of the view; the camera is fine for {who}", num(k), one_in(want.enemy)),
             };
             out.push(Finding::warning(code, format!("{them} are {:.0} px tall in a {px} px view ({}), too small to read next to {who} at {}", ef * px as f32, one_in(ef), one_in(m.player.unwrap_or(0.0)))).line(spawn).fix(fix));
             return out;
@@ -362,7 +381,8 @@ pub fn findings(loader: &dyn Loader, genre: Genre, m: &Measured) -> Vec<Finding>
     out
 }
 
-pub fn summary(f: &Framing, px: u32) -> String {
+pub fn summary(f: &Framing, px: u32, genre: Genre) -> String {
+    let want = goals(genre);
     let who = f.player_name.clone().unwrap_or_else(|| "player".into());
     let them = plural(f.enemy_name.as_deref());
     let mut parts = Vec::new();
@@ -377,11 +397,11 @@ pub fn summary(f: &Framing, px: u32) -> String {
         return String::new();
     }
     let mut why = Vec::new();
-    if f.player.is_some_and(|p| p < PLAYER_MIN) {
-        why.push(format!("{who} under 1/14"));
+    if f.player.is_some_and(|p| p < want.player_min) {
+        why.push(format!("{who} under {}", one_in(want.player_min)));
     }
-    if e.is_some_and(|e| e < ENEMY_MIN) {
-        why.push(format!("{them} under 1/25"));
+    if e.is_some_and(|e| e < want.enemy_min) {
+        why.push(format!("{them} under {}", one_in(want.enemy_min)));
     }
     let tag = if !why.is_empty() {
         format!(": camera_far ({}), playset check gives the camera fix", why.join(", "))

@@ -299,3 +299,23 @@ fn starter_control_hints_hold() {
     let f = playset_playtest::controls::probe(&GameLoader::from_path(&path).unwrap());
     assert!(f.is_empty(), "armed topdown: {:#?}", f.iter().map(|x| &x.message).collect::<Vec<_>>());
 }
+
+#[test]
+fn top_down_defaults_meet_the_far_view_goals() {
+    use playset_playtest::sim::{LoadOpts, Loader};
+    use playset_scene::Input;
+    let goal = playset_playtest::framing::goals(playset_playtest::world::Genre::TwinStick);
+    for hero in ["robot", "hero", "knight"] {
+        for control in ["twinstick", "topdown"] {
+            let source = format!("g.world({{ ground: \"grass\" }})\ng.spawn(\"{hero}\", {{ at: [0, 0, 0], control: \"{control}\", tag: \"player\" }})\ng.spawn(\"flag\", {{ at: [14, 0, 0], tag: \"goal\" }})\n");
+            let loader = GameLoader { path: "framing.js".into(), source };
+            let mut sim = loader.load(&LoadOpts::default()).unwrap();
+            for _ in 0..90 {
+                sim.step(&Input::default()).unwrap();
+            }
+            let seen = playset_playtest::framing::measure(&sim.observe(), Some(sim.as_ref())).unwrap();
+            let player = seen.player.unwrap();
+            assert!(player >= goal.player, "{hero} {control}: {player}");
+        }
+    }
+}
