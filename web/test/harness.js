@@ -123,6 +123,15 @@ async function runOne(browser, url, name, backend, o) {
       await page.screenshot({ path: r.shot_touch_ui })
     } else await ctx.click('#play')
     await page.waitForTimeout(500)
+    r.covered = await ctx.evaluate(() => {
+      const view = document.getElementById('view'), out = []
+      for (let i = 1; i < 10; i++) for (let j = 1; j < 6; j++) {
+        const x = innerWidth * i / 10, y = innerHeight * j / 6
+        const e = document.elementFromPoint(x, y)
+        if (e && e !== view && !e.closest('#corner, #touch')) out.push((e.id || e.className || e.tagName) + '@' + Math.round(x) + ',' + Math.round(y))
+      }
+      return out
+    })
     const a = await ctx.evaluate(() => ({ f: globalThis.__playset.frames, s: globalThis.__playset.steps, t: performance.now() }))
     const t0 = Date.now()
     const p0 = await playerPos(ctx)
@@ -304,6 +313,7 @@ async function main() {
       results.push(r)
       const errs = r.console_errors.length + r.page_errors.length
       console.log([name.padEnd(16), ('asked ' + backend).padEnd(13), ('got ' + (r.backend || '-')).padEnd(11), ('first frame ' + r.first_frame_ms + ' ms').padEnd(22), ('fps ' + (r.fps ?? '-')).padEnd(9), ('p95 ' + (r.frame_ms ? r.frame_ms.p95 : '-') + ' ms').padEnd(13), 'audio ' + (r.audio || '-') + (r.audio_peak ? ' peak ' + r.audio_peak : ''), 'state ' + r.state, 'errors ' + errs, 'restarts ' + (r.restarts || 0), 'moved keys ' + (r.moved_keys ?? '-') + (o.gamepad ? ' pad ' + (r.moved_pad ?? '-') : '') + (o.mobile ? ' touch ' + (r.moved_touch ?? '-') : '')].join('  '))
+      if (r.covered && r.covered.length) console.log('    covered: ' + r.covered.length + ' of 45 points over the canvas take the pointer: ' + r.covered.slice(0, 4).join(' '))
       for (const e of r.game_errors) console.log('    game error: ' + e.kind + ': ' + e.message + (e.line ? ' (' + e.file + ':' + e.line + ':' + e.col + ')' : ''))
       for (const e of r.console_errors.slice(0, 5)) console.log('    console.error: ' + e.slice(0, 300))
       for (const e of r.page_errors.slice(0, 5)) console.log('    pageerror: ' + e.slice(0, 300))

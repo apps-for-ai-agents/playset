@@ -20,7 +20,7 @@ canvas#view{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;displa
 .layer>*{pointer-events:auto}
 [hidden]{display:none!important}
 #loader{background:radial-gradient(120% 90% at 50% 40%,#1c2136 0%,var(--ink) 70%);flex-direction:column;gap:22px;transition:opacity .45s ease}
-#loader.gone{opacity:0;pointer-events:none}
+#loader.gone,#loader.gone>*{pointer-events:none}#loader.gone{opacity:0}
 .mark{display:flex;align-items:center;gap:12px;font-weight:800;font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
 .mark i{width:22px;height:22px;border-radius:7px;background:conic-gradient(from 210deg,var(--accent),var(--accent2),#e93d82,var(--accent));box-shadow:0 0 24px rgba(255,178,36,.45);animation:spin 2.4s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}

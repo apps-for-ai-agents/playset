@@ -320,8 +320,9 @@
 
   const down = new Set()
   const held = new Map()
-  const latch = (k) => held.set(k, performance.now() + 50)
-  const tapped = (k) => (held.get(k) || 0) > performance.now()
+  const fresh = new Set()
+  const latch = (k) => { held.set(k, performance.now() + 50); fresh.add(k) }
+  const tapped = (k) => fresh.has(k) || (held.get(k) || 0) > performance.now()
   const axes = new Float32Array(14)
   const mouse = { x: 0.5, y: 0.5, valid: false, left: false, right: false }
   const touch = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, btn: new Set() }
@@ -443,6 +444,7 @@
     let keys = ''
     for (const c of down) keys += (keys ? ' ' : '') + keyName(c)
     rt.set_input(axes, keys)
+    fresh.clear()
   }
 
   function setupTouch(c) {
@@ -688,7 +690,8 @@
     startAudio()
     if (controls && controls.look === 'mouse' && canvas.requestPointerLock) { try { canvas.requestPointerLock() } catch (e) {} }
     canvas.focus()
-    if (coarse) enableTouch()
+    if (coarse && pointerGame()) $('corner').classList.add('touch')
+    else if (coarse) enableTouch()
     else armIdle()
     last = performance.now()
     acc = 0

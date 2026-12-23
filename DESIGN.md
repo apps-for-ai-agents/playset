@@ -1830,16 +1830,27 @@ the page ships no font files.
 - move: WASD or arrows; `move_dir[1] > 0` is forward. Diagonals are normalised.
 - jump Space; fire left mouse button or F; action E; alt Shift or right mouse button; pause Esc or P.
 - `pointer` is the mouse position in [0, 1] from the top-left corner (core's `pointer_ray`
-  convention), `pointer_down` the left button, held for at least 50 ms after it goes down. A
-  trackpad tap or a scripted click sends down and up within one frame; before the latch the
-  core never saw the button down, and `g.onClick` games ignored those clicks.
+  convention), `pointer_down` the left button, held for at least 50 ms after it goes down and
+  until one simulation step has read it, whichever is later. A trackpad tap or a scripted click
+  sends down and up within one frame; before the latch the core never saw the button down, and
+  `g.onClick` games ignored those clicks. The step rule covers frames longer than 50 ms (a slow
+  phone at 15 fps), where a time-only latch expired before the next step.
 - `keys` holds layout-independent lowercase names from `KeyboardEvent.code` (`w`, `e`, `1`,
   `space`, `arrowup`, `shift`), which is what `Core::key_down` compares.
 - Gamepad (standard mapping): left stick or d-pad move, right stick `aim` (with `aim_active`),
   A jump, B action, X or RT fire, Y, bumpers or LT alt, Start pause; radial dead zone 0.15.
 - Touch: the first touch shows a floating stick on the left half (radius 56 px) and round buttons
   on the right for the actions the game declares, jump largest. A pointer game (controls `kind`
-  `pointer`) gets no stick or buttons: a tap is a click at that spot.
+  `pointer`) gets no stick or buttons, on the first tap or at Play on a coarse pointer: a tap is a
+  click at that spot. Before this the Play tap on a phone showed the stick, whose zone took every
+  tap on the left half of the screen. The sound and fullscreen pill stays visible there, since no
+  mouse movement can wake it from idle.
+- The loading screen fades to opacity 0 and stops taking the pointer, its logo, bar and text
+  included. `.layer>*` sets `pointer-events: auto` on every layer's children, so before this the
+  invisible bar and text swallowed clicks in a band across the middle of the screen for the whole
+  game: in Bunny Bop the title click there and the centre holes never registered.
+  `web/test/harness.js` samples 45 points after Play and prints any that hit something other
+  than the canvas, the corner pill or the touch controls.
 Arrow keys, Space and Tab do not scroll the page; focus loss releases every key.
 
 **Controls hint.** From `Runtime::controls()`, which turns `Core::player_controls()` into labels
