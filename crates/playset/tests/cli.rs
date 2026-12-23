@@ -20,3 +20,32 @@ fn help_lists_every_command_with_what_it_does() {
     assert_eq!(code, 2);
     assert!(err.contains("playtest"), "{err}");
 }
+
+fn site_with(n: usize) -> String {
+    let dir = std::env::temp_dir().join(format!("playset-site-test-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for i in 0..n {
+        let g = dir.join("games").join(format!("g{i}"));
+        std::fs::create_dir_all(&g).unwrap();
+        std::fs::write(g.join("game.js"), format!("g.title(\"Game {i}\")\ng.world({{ ground: \"grass\" }})\n")).unwrap();
+        std::fs::write(g.join("meta.json"), format!("{{\"title\": \"Game {i}\", \"order\": {i}, \"prompt\": \"make game {i}\"}}")).unwrap();
+    }
+    let games = dir.join("games");
+    let out = dir.join("site");
+    let (code, _, err) = playset(&["site", games.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    assert_eq!(code, 0, "{err}");
+    let index = std::fs::read_to_string(out.join("index.html")).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    index
+}
+
+#[test]
+fn seven_gallery_cards_fill_their_rows() {
+    let index = site_with(7);
+    assert_eq!(index.matches("class=\"card feature\"").count(), 1, "one featured card");
+    let first = index.find("<article").unwrap();
+    assert_eq!(index[first..].find("class=\"card feature\""), Some("<article ".len()), "the featured card is the first one");
+    assert!(index.contains(".card.feature{grid-column:1/-1"), "the featured card spans the whole row");
+    let six = site_with(6);
+    assert_eq!(six.matches("card feature").count(), 0);
+}

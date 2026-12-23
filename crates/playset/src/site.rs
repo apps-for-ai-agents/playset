@@ -69,7 +69,11 @@ fn made_line(meta: &Value) -> String {
     format!("Made by Claude Code in {mins} min from {asks}, {turns} agent turns.")
 }
 
-fn card(e: &Entry) -> String {
+pub fn feature_first(count: usize) -> bool {
+    count >= 7 && (count - 1) % 6 == 0
+}
+
+fn card(e: &Entry, feature: bool) -> String {
     let cover = match &e.cover {
         Some(c) => format!("<img src=\"{}/{}\" alt=\"\" loading=\"lazy\" decoding=\"async\">", e.slug, html_escape(c)),
         None => format!("<div class=\"ph\"><span>{}</span></div>", html_escape(&e.title.chars().next().unwrap_or('?').to_string())),
@@ -86,14 +90,15 @@ fn card(e: &Entry) -> String {
         (m, None) => format!("<p class=\"made\">{}</p>", html_escape(m)),
     };
     format!(
-        "<article class=\"card\"><a class=\"cover\" href=\"{slug}/\" aria-label=\"Play {t}\">{cover}<span class=\"go\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.4 0-1.8L8.6 3.7C7.9 3.3 7 3.8 7 4.6z\"/></svg></span></a><div class=\"body\"><h2><a href=\"{slug}/\">{t}</a></h2>{prompt}{followups}{made}<div class=\"foot\"><a class=\"play\" href=\"{slug}/\">Play</a><span class=\"size\">{mb:.1} MB, one file</span></div></div></article>",
+        "<article class=\"card{feat}\"><a class=\"cover\" href=\"{slug}/\" aria-label=\"Play {t}\">{cover}<span class=\"go\"><svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.4 0-1.8L8.6 3.7C7.9 3.3 7 3.8 7 4.6z\"/></svg></span></a><div class=\"body\"><h2><a href=\"{slug}/\">{t}</a></h2>{prompt}{followups}{made}<div class=\"foot\"><a class=\"play\" href=\"{slug}/\">Play</a><span class=\"size\">{mb:.1} MB, one file</span></div></div></article>",
         slug = e.slug,
         t = html_escape(&e.title),
         cover = cover,
         prompt = prompt,
         followups = followups,
         made = made,
-        mb = e.bytes as f64 / 1e6
+        mb = e.bytes as f64 / 1e6,
+        feat = if feature { " feature" } else { "" }
     )
 }
 
@@ -148,7 +153,8 @@ pub fn build(games: &Path, out: &Path) -> Result<Vec<String>, String> {
         entries.push(Entry { slug, title: o.title.clone(), prompt, followups, made, source, cover, bytes: html.len(), order: meta["order"].as_i64().unwrap_or(0) });
     }
     entries.sort_by(|a, b| a.order.cmp(&b.order).then(a.title.to_lowercase().cmp(&b.title.to_lowercase())));
-    let cards: String = entries.iter().map(card).collect::<Vec<_>>().join("\n");
+    let feature = feature_first(entries.len());
+    let cards: String = entries.iter().enumerate().map(|(i, e)| card(e, feature && i == 0)).collect::<Vec<_>>().join("\n");
     let count = format!("{} game{}", entries.len(), if entries.len() == 1 { "" } else { "s" });
     let index = INDEX.replace("{{CARDS}}", &cards).replace("{{COUNT}}", &count).replace("{{VERSION}}", env!("CARGO_PKG_VERSION"));
     std::fs::write(out.join("index.html"), index).map_err(|e| format!("cannot write index: {e}"))?;
