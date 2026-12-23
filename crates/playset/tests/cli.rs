@@ -21,7 +21,7 @@ fn help_lists_every_command_with_what_it_does() {
     assert!(err.contains("playtest"), "{err}");
 }
 
-fn site_with(n: usize) -> String {
+fn site_with(n: usize) -> Option<String> {
     let dir = std::env::temp_dir().join(format!("playset-site-test-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for i in 0..n {
@@ -33,19 +33,24 @@ fn site_with(n: usize) -> String {
     let games = dir.join("games");
     let out = dir.join("site");
     let (code, _, err) = playset(&["site", games.to_str().unwrap(), "-o", out.to_str().unwrap()]);
+    if code != 0 && err.contains("built without the web runtime") {
+        let _ = std::fs::remove_dir_all(&dir);
+        eprintln!("skipped: this playset binary has no web runtime");
+        return None;
+    }
     assert_eq!(code, 0, "{err}");
     let index = std::fs::read_to_string(out.join("index.html")).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
-    index
+    Some(index)
 }
 
 #[test]
 fn seven_gallery_cards_fill_their_rows() {
-    let index = site_with(7);
+    let Some(index) = site_with(7) else { return };
     assert_eq!(index.matches("class=\"card feature\"").count(), 1, "one featured card");
     let first = index.find("<article").unwrap();
     assert_eq!(index[first..].find("class=\"card feature\""), Some("<article ".len()), "the featured card is the first one");
     assert!(index.contains(".card.feature{grid-column:1/-1"), "the featured card spans the whole row");
-    let six = site_with(6);
+    let six = site_with(6).unwrap();
     assert_eq!(six.matches("card feature").count(), 0);
 }

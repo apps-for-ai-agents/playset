@@ -79,6 +79,12 @@ jobs:
       - name: Build the single-file web runtime
         if: ${{ hashFiles('web/build.sh') != '' }}
         run: bash web/build.sh
+      - name: Linux packages for the native build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev
+      - name: Command line tests with the web runtime built in
+        run: cargo test --locked -p playset --test cli
       - name: Sizes
         run: |
           for f in target/wasm32-unknown-unknown/wasm/playset_web.wasm web/dist/playset-web.html; do
