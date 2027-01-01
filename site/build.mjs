@@ -186,7 +186,8 @@ for (const g of games) {
     `<meta name="twitter:description" content="${esc(g.description)}">`,
     ...ld.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`),
     PATCH_STYLE,
-    `<script>(()=>{const t=document.title;Object.defineProperty(document,'title',{configurable:true,get(){return t},set(){}})})()</script>`
+    `<script>(()=>{const t=document.title;Object.defineProperty(document,'title',{configurable:true,get(){return t},set(){}})})()</script>`,
+    '<script data-goatcounter="https://mikamika06.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
   ].join('\n')
   let html = read(file)
   if (html.includes('<link rel="canonical"')) { console.error(`${g.slug}: already patched, build into a fresh folder`); process.exit(1) }
