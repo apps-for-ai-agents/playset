@@ -10,8 +10,8 @@ if (!out) {
   console.error('usage: node site/build.mjs <out-dir>')
   process.exit(2)
 }
-const BASE = 'https://mikamika06.github.io/playset/'
-const REPO = 'https://github.com/mikamika06/playset'
+const BASE = 'https://apps-for-ai-agents.github.io/playset/'
+const REPO = 'https://github.com/apps-for-ai-agents/playset'
 const read = (p) => readFileSync(p, 'utf8')
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const text = (html) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()

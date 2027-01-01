@@ -7,7 +7,7 @@ file that plays in any browser.
 
 ![Claude Code makes a canyon flying game from one sentence; Playset's check catches a soft-lock and its playtest calls the game too easy; Claude adds rock spires and tunes them until novice bots win 5 of 8; the game plays in a browser](docs/hero.gif)
 
-**[Play the gallery in your browser](https://mikamika06.github.io/playset/)**: 7 games, each
+**[Play the gallery in your browser](https://apps-for-ai-agents.github.io/playset/)**: 7 games, each
 made by Claude Code from one sentence with only Playset's tools, in 1 to 12 minutes for $0.34 to $1.25 each.
 Every transcript is in the repo.
 
@@ -16,10 +16,10 @@ server and web exporter in one binary.
 
 ```sh
 # macOS (Apple silicon)
-curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz
+curl -L https://github.com/apps-for-ai-agents/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz
 claude mcp add playset -- "$PWD/playset-macos-arm64/playset" mcp
 # Linux x86_64
-curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz
+curl -L https://github.com/apps-for-ai-agents/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz
 claude mcp add playset -- "$PWD/playset-linux-x86_64/playset" mcp
 ```
 
@@ -27,7 +27,7 @@ Windows x86_64: download `playset-windows-x86_64.zip` from the latest release. I
 binary downloaded in a browser, run `xattr -d com.apple.quarantine playset-macos-arm64/playset`
 once (curl does not set that flag). From source, with Rust, Node,
 `cargo install wasm-bindgen-cli --version 0.2.130` and `wasm-opt` on the path:
-`git clone https://github.com/mikamika06/playset && cd playset && bash web/build.sh && cargo build --release -p playset`.
+`git clone https://github.com/apps-for-ai-agents/playset && cd playset && bash web/build.sh && cargo build --release -p playset`.
 
 Then ask: *"Use playset to make a kart racing game on a tropical island where I race five rivals
 over three laps, then export it as a web page."* What the agent gets back is a report like this
@@ -93,13 +93,13 @@ tenth of the cost, and its difficulty was measured, not guessed. How it was run 
 
 | | Game | The prompt | Made in |
 |---|---|---|---|
-| <a href="https://mikamika06.github.io/playset/canyon-flyer/"><img src="gallery/canyon-flyer/cover.jpg" width="220" alt="Canyon Ringrunner: a small yellow plane flies toward golden rings over a low-poly red desert canyon at sunset"></a> | **[Canyon Ringrunner](https://mikamika06.github.io/playset/canyon-flyer/)** <br>[transcript](gallery/canyon-flyer/transcript.md) | Use playset to make a flying game where I pilot a little plane through rings across a red desert canyon at sunset, then export it as a web page. | 2 min, 1 prompt, 20 agent turns |
-| <a href="https://mikamika06.github.io/playset/island-kart/"><img src="gallery/island-kart/cover.jpg" width="220" alt="Palm Cove Grand Prix: a red kart chases rival karts down a palm-lined island track on lap 1 of 3"></a> | **[Palm Cove Grand Prix](https://mikamika06.github.io/playset/island-kart/)** <br>[transcript](gallery/island-kart/transcript.md) | Use playset to make a kart racing game on a tropical island where I race five rivals over three laps, then export it as a web page. | 2 min, 1 prompt, 27 agent turns |
-| <a href="https://mikamika06.github.io/playset/fox-islands/"><img src="gallery/fox-islands/cover.jpg" width="220" alt="Fox Sky Hop: a fox on a floating grass island in the sky, with gems and a checkered finish arch ahead"></a> | **[Fox Sky Hop](https://mikamika06.github.io/playset/fox-islands/)** <br>[transcript](gallery/fox-islands/transcript.md) | Use playset to make a 3D platformer where a little fox hops across floating sky islands collecting gems to reach a flag, then export it as a web page. | 1 min, 1 prompt, 21 agent turns |
-| <a href="https://mikamika06.github.io/playset/sky-marble/"><img src="gallery/sky-marble/cover.jpg" width="220" alt="Sky Marble: a glass marble on a green track floating among the clouds, with ramps ahead"></a> | **[Sky Marble](https://mikamika06.github.io/playset/sky-marble/)** <br>[transcript](gallery/sky-marble/transcript.md) | Use playset to make a marble game where I roll a glass marble down a twisting track in the sky, past ramps and spinning bars, to reach the goal, then export it as a web page. | 12 min, 1 prompt, 25 agent turns |
-| <a href="https://mikamika06.github.io/playset/space-run/"><img src="gallery/space-run/cover.jpg" width="220" alt="Asteroid Run: a small spaceship flies through a dark asteroid field"></a> | **[Asteroid Run](https://mikamika06.github.io/playset/space-run/)** <br>[transcript](gallery/space-run/transcript.md) | Use playset to make a game where I fly a little spaceship through an asteroid field to reach a space station, then export it as a web page. | 1 min, 1 prompt, 21 agent turns |
-| <a href="https://mikamika06.github.io/playset/skeleton-siege/"><img src="gallery/skeleton-siege/cover.jpg" width="220" alt="Skeleton Siege: a little robot in a stone courtyard fights skeletons on wave 4 of 5"></a> | **[Skeleton Siege](https://mikamika06.github.io/playset/skeleton-siege/)** <br>[transcript](gallery/skeleton-siege/transcript.md) | Use playset to make a twin-stick shooter where a little robot defends a castle courtyard from waves of skeletons, then export it as a web page. | 7 min, 1 prompt, 59 agent turns |
-| <a href="https://mikamika06.github.io/playset/bunny-garden/"><img src="gallery/bunny-garden/cover.jpg" width="220" alt="Bunny Bop: a fenced vegetable garden with nine holes and carrots, and a bunny being bopped"></a> | **[Bunny Bop](https://mikamika06.github.io/playset/bunny-garden/)** <br>[transcript](gallery/bunny-garden/transcript.md) | Use playset to make a click-to-play game where I bop the bunnies popping out of a vegetable garden before they eat all the carrots, then export it as a web page. | 1 min, 1 prompt, 27 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/canyon-flyer/"><img src="gallery/canyon-flyer/cover.jpg" width="220" alt="Canyon Ringrunner: a small yellow plane flies toward golden rings over a low-poly red desert canyon at sunset"></a> | **[Canyon Ringrunner](https://apps-for-ai-agents.github.io/playset/canyon-flyer/)** <br>[transcript](gallery/canyon-flyer/transcript.md) | Use playset to make a flying game where I pilot a little plane through rings across a red desert canyon at sunset, then export it as a web page. | 2 min, 1 prompt, 20 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/island-kart/"><img src="gallery/island-kart/cover.jpg" width="220" alt="Palm Cove Grand Prix: a red kart chases rival karts down a palm-lined island track on lap 1 of 3"></a> | **[Palm Cove Grand Prix](https://apps-for-ai-agents.github.io/playset/island-kart/)** <br>[transcript](gallery/island-kart/transcript.md) | Use playset to make a kart racing game on a tropical island where I race five rivals over three laps, then export it as a web page. | 2 min, 1 prompt, 27 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/fox-islands/"><img src="gallery/fox-islands/cover.jpg" width="220" alt="Fox Sky Hop: a fox on a floating grass island in the sky, with gems and a checkered finish arch ahead"></a> | **[Fox Sky Hop](https://apps-for-ai-agents.github.io/playset/fox-islands/)** <br>[transcript](gallery/fox-islands/transcript.md) | Use playset to make a 3D platformer where a little fox hops across floating sky islands collecting gems to reach a flag, then export it as a web page. | 1 min, 1 prompt, 21 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/sky-marble/"><img src="gallery/sky-marble/cover.jpg" width="220" alt="Sky Marble: a glass marble on a green track floating among the clouds, with ramps ahead"></a> | **[Sky Marble](https://apps-for-ai-agents.github.io/playset/sky-marble/)** <br>[transcript](gallery/sky-marble/transcript.md) | Use playset to make a marble game where I roll a glass marble down a twisting track in the sky, past ramps and spinning bars, to reach the goal, then export it as a web page. | 12 min, 1 prompt, 25 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/space-run/"><img src="gallery/space-run/cover.jpg" width="220" alt="Asteroid Run: a small spaceship flies through a dark asteroid field"></a> | **[Asteroid Run](https://apps-for-ai-agents.github.io/playset/space-run/)** <br>[transcript](gallery/space-run/transcript.md) | Use playset to make a game where I fly a little spaceship through an asteroid field to reach a space station, then export it as a web page. | 1 min, 1 prompt, 21 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/skeleton-siege/"><img src="gallery/skeleton-siege/cover.jpg" width="220" alt="Skeleton Siege: a little robot in a stone courtyard fights skeletons on wave 4 of 5"></a> | **[Skeleton Siege](https://apps-for-ai-agents.github.io/playset/skeleton-siege/)** <br>[transcript](gallery/skeleton-siege/transcript.md) | Use playset to make a twin-stick shooter where a little robot defends a castle courtyard from waves of skeletons, then export it as a web page. | 7 min, 1 prompt, 59 agent turns |
+| <a href="https://apps-for-ai-agents.github.io/playset/bunny-garden/"><img src="gallery/bunny-garden/cover.jpg" width="220" alt="Bunny Bop: a fenced vegetable garden with nine holes and carrots, and a bunny being bopped"></a> | **[Bunny Bop](https://apps-for-ai-agents.github.io/playset/bunny-garden/)** <br>[transcript](gallery/bunny-garden/transcript.md) | Use playset to make a click-to-play game where I bop the bunnies popping out of a vegetable garden before they eat all the carrots, then export it as a web page. | 1 min, 1 prompt, 27 agent turns |
 
 Each game folder in [`gallery/`](gallery) holds the game, the exact prompt, the time, the number
 of agent turns, the cost, and the full transcript of the Claude Code session. Every run started

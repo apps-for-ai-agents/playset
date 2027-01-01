@@ -2157,7 +2157,7 @@ and the project's `.pck`.
   `web/build.sh` once that script exists, and reports the sizes.
 
 `.github/workflows/release.yml` runs on tags `v*`. Asset names never change between versions, so
-`https://github.com/mikamika06/playset/releases/latest/download/<asset>` links stay valid:
+`https://github.com/apps-for-ai-agents/playset/releases/latest/download/<asset>` links stay valid:
 
 | asset | built on | target |
 |---|---|---|

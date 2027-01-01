@@ -2,17 +2,17 @@
 <div class="tabs" role="tablist" aria-label="Operating system" hidden><button type="button" role="tab" aria-selected="true">macOS</button><button type="button" role="tab" aria-selected="false">Linux</button><button type="button" role="tab" aria-selected="false">Windows</button></div>
 <div class="panel" role="tabpanel" aria-label="macOS">
 <h3>macOS (Apple silicon)</h3>
-<div class="code"><pre><span class="cmd">curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz</span>
+<div class="code"><pre><span class="cmd">curl -L https://github.com/apps-for-ai-agents/playset/releases/latest/download/playset-macos-arm64.tar.gz | tar xz</span>
 <span class="cmd">claude mcp add playset -- "$PWD/playset-macos-arm64/playset" mcp</span></pre><button class="copy" type="button" aria-label="Copy commands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></button></div>
 <p class="small" style="margin-top:12px">If macOS refuses a binary downloaded in a browser, run <code>xattr -d com.apple.quarantine playset-macos-arm64/playset</code> once (curl does not set that flag).</p>
 </div>
 <div class="panel" role="tabpanel" aria-label="Linux">
 <h3>Linux x86_64</h3>
-<div class="code"><pre><span class="cmd">curl -L https://github.com/mikamika06/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz</span>
+<div class="code"><pre><span class="cmd">curl -L https://github.com/apps-for-ai-agents/playset/releases/latest/download/playset-linux-x86_64.tar.gz | tar xz</span>
 <span class="cmd">claude mcp add playset -- "$PWD/playset-linux-x86_64/playset" mcp</span></pre><button class="copy" type="button" aria-label="Copy commands"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></button></div>
 </div>
 <div class="panel" role="tabpanel" aria-label="Windows">
 <h3>Windows x86_64</h3>
-<p class="small">Download <code>playset-windows-x86_64.zip</code> from the <a href="https://github.com/mikamika06/playset/releases/latest">latest release</a> and unpack it; the folder holds <code>playset.exe</code>. Add it the same way, with <code>claude mcp add playset -- &lt;folder&gt;\playset.exe mcp</code>. Windows builds come from the release workflow.</p>
+<p class="small">Download <code>playset-windows-x86_64.zip</code> from the <a href="https://github.com/apps-for-ai-agents/playset/releases/latest">latest release</a> and unpack it; the folder holds <code>playset.exe</code>. Add it the same way, with <code>claude mcp add playset -- &lt;folder&gt;\playset.exe mcp</code>. Windows builds come from the release workflow.</p>
 </div>
 </div>
